@@ -128,7 +128,8 @@ export const WIKI_TOPICS = [
         tips: [
           'Use <strong>Anomaly Breach</strong> when you heavily out-stat enemies to leap +2 Zones per Boss clear.',
           'Switch to <strong>Relic Nebula</strong> before sleeping or working to safely farm 2.8× Relic Shards and +50% Overdrive charge without getting stuck.',
-          'Switching Sectors mid-zone queues the new route until your next Zone clear or squad respawn (preventing mid-fight HP or free-skip exploits).',
+          'Switching Sectors mid-zone queues the new route until your next Zone clear or squad respawn (preventing mid-fight HP or free-skip exploits). Queuing <strong>Relic Nebula</strong> mid-zone keeps you on the current Zone at Cell 1 after the Boss dies instead of advancing past it.',
+          'Set <strong>Auto-Nebula at Zone X</strong> below the Rift Sectors bar to automatically enter Relic Nebula upon reaching your target farming Zone (persists across prestiges!).',
         ],
       },
     ],

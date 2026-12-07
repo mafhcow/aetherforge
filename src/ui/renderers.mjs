@@ -646,6 +646,14 @@ export function renderFocus(state) {
     : `Focus Speed: ${fmt(state, mults.focusSpeedMult)}× · Echo Memory gives ${4 + (state.collapse.perks.echo_imprint || 0) * 2}× catch-up.`;
   $('focus-pool-label').textContent = `Free: ${free} / ${maxFocus}`;
 
+  const imprintBonus = 4 + (state.collapse.perks.echo_imprint || 0) * 2;
+  const odAllowed =
+    state.challenges.active !== 'shattered_time' && state.challenges.active !== 'void_eclipse';
+  const odMult =
+    odAllowed && state.overdrive.active && state.overdrive.bankSeconds > 0
+      ? BALANCE.overdriveMult
+      : 1;
+
   for (const ch of FOCUS_CHANNELS) {
     const refs = dom.focusNodes[ch.id];
     const lvl = state.focus.levels[ch.id] || 0;
@@ -656,6 +664,19 @@ export function renderFocus(state) {
     const pct = Math.min(100, (prog / needed) * 100);
     const eff = ch.effectPerLevel(lvl);
     const echoActive = lvl < best;
+    const echoMult = echoActive ? imprintBonus : 1;
+    const rate = alloc * mults.focusSpeedMult * echoMult * odMult;
+    const remaining = Math.max(0, needed - prog);
+
+    let etaLabel;
+    if (isLocked) {
+      etaLabel = 'Locked';
+    } else if (alloc <= 0 || rate <= 0) {
+      etaLabel = 'Paused';
+    } else {
+      const etaSec = remaining / rate;
+      etaLabel = etaSec < 1 ? '<1s' : `ETA ${formatDuration(Math.ceil(etaSec))}`;
+    }
 
     refs.lvl.textContent = ` Lv.${lvl}`;
     refs.echo.classList.toggle('hidden', !echoActive);
@@ -669,13 +690,13 @@ export function renderFocus(state) {
 
     refs.fill.style.width = `${pct.toFixed(1)}%`;
     refs.eff.textContent = ch.formatEffect(eff);
-    refs.pct.textContent = `${pct.toFixed(0)}%`;
+    refs.pct.textContent = `${pct.toFixed(0)}% · ${etaLabel}`;
 
     setTip(
       refs.row,
       `${ch.name} (Lv.${lvl})`,
       `${ch.desc} Allocating more Focus fills the bar faster. Highest level ever reached (Lv.${best}) leaves an Echo Imprint for faster post-Collapse recovery.`,
-      `Progress: ${fmt(state, prog, 0)} / ${fmt(state, needed, 0)} · Effect: ${ch.formatEffect(eff)}`
+      `Progress: ${fmt(state, prog, 0)} / ${fmt(state, needed, 0)} (${etaLabel}) · Effect: ${ch.formatEffect(eff)}`
     );
   }
 }
@@ -832,11 +853,33 @@ export function renderRift(state) {
       btn,
       `Rift Sector: ${sec.name}${isQueued ? ' (Queued)' : ''}`,
       isQueued
-        ? `Queued: activates on next Zone clear or squad respawn. ${sec.desc}`
+        ? sec.id === 'nebula'
+          ? `Queued: activates on next Zone clear (staying on Zone ${state.rift.zone}!) or squad respawn. ${sec.desc}`
+          : `Queued: activates on next Zone clear or squad respawn. ${sec.desc}`
         : sec.desc,
       `Enemies: ${sec.hpMult}× HP / ${sec.atkMult}× ATK · Loot: ${sec.lootMult}× · Zone Skip: +${sec.zoneSkip} · Overdrive: ${sec.odMult}×`
     );
   }
+
+  const autoNebZone = state.rift.autoNebulaZone || 0;
+  const autoNebInput = $('input-auto-nebula');
+  if (autoNebInput && document.activeElement !== autoNebInput) {
+    const desired = autoNebZone > 0 ? String(autoNebZone) : '';
+    if (autoNebInput.value !== desired) autoNebInput.value = desired;
+  }
+  const autoNebStatus = $('auto-nebula-status');
+  if (autoNebStatus) {
+    autoNebStatus.textContent = autoNebZone > 0 ? `Active: Z${autoNebZone}` : 'Off';
+    autoNebStatus.className = `badge ${autoNebZone > 0 ? '' : 'amber'}`;
+  }
+  const autoNebClear = $('btn-auto-nebula-clear');
+  if (autoNebClear) autoNebClear.disabled = autoNebZone <= 0;
+  setTip(
+    $('auto-nebula-row'),
+    'Auto-Nebula Target Zone',
+    'Automatically switches to Relic Nebula upon reaching this Zone (persists across prestiges). Also, queuing Relic Nebula mid-zone keeps you on the current Zone after killing its Boss.',
+    autoNebZone > 0 ? `Currently set to Zone ${autoNebZone}` : 'Currently Off (enter a Zone number and click Set)'
+  );
   for (const st of RIFT_STANCES) {
     dom.stanceNodes[st.id].classList.toggle('active', st.id === state.rift.stance);
   }

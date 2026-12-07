@@ -14,7 +14,7 @@
         <div>
           <div class="brand-title-row">
             <h1>AETHERFORGE</h1>
-            <span class="version-badge" id="game-version">v1.2.0</span>
+            <span class="version-badge" id="game-version">v1.3.0</span>
           </div>
           <div class="subtitle" id="phase-label">Phase I · The Ignition</div>
         </div>
@@ -194,6 +194,13 @@
             <div class="stance-section">
               <div class="section-label">Rift Sector Route (Choose per check-in)</div>
               <div class="sector-grid" id="sector-grid"></div>
+              <div class="auto-nebula-row" id="auto-nebula-row">
+                <label for="input-auto-nebula" class="muted small">Auto-Nebula at Zone:</label>
+                <input type="number" id="input-auto-nebula" class="input-compact" min="0" step="1" placeholder="Off" />
+                <button class="chip accent" id="btn-auto-nebula-set">Set</button>
+                <button class="chip" id="btn-auto-nebula-clear">Off</button>
+                <span class="badge" id="auto-nebula-status">Off</span>
+              </div>
             </div>
 
             <div class="stance-section">

@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - _No unreleased changes yet._
 
+## [1.3.0] - 2026-12-07
+
+### Added
+- **Focus Channel Level-Up ETA**: Added live level-up ETA alongside the completion percentage on all Focus Channels (accounting for Focus speed, Echo Memory catch-up, and active Overdrive).
+- **Auto-Nebula at Zone X**: Added a persistent `Auto-Nebula at Zone` setting in Rift Expeditions that automatically switches to Relic Nebula upon reaching your target Zone (persists across prestiges).
+
+### Changed
+- **Seamless Relic Nebula Queueing**: Queuing Relic Nebula mid-zone now activates at Cell 1 of the *same* Zone after clearing its Boss instead of advancing past your intended farming Zone.
+
 ## [1.2.0] - 2026-12-07
 
 ### Added
@@ -49,7 +58,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/mafhcow/aetherforge/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/mafhcow/aetherforge/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/mafhcow/aetherforge/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/mafhcow/aetherforge/releases/tag/v1.0.0

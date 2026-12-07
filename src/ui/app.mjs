@@ -17,6 +17,7 @@ import {
   buildConstructs,
   setStance,
   setSector,
+  setAutoNebulaZone,
   getRelicUpgradeCost,
   buyRelicUpgrade,
   placeGridNode,
@@ -802,12 +803,49 @@ function bindEvents() {
     const secName = RIFT_SECTORS.find((s) => s.id === secId)?.name || secId;
     if (res === 'queued') {
       flashElement(btn);
-      showToast(`Queued ${secName} — activates on next Zone clear or squad respawn.`, 'info');
+      showToast(
+        secId === 'nebula'
+          ? `Queued ${secName} — will stay on Zone ${state.rift.zone} after Boss clear or respawn.`
+          : `Queued ${secName} — activates on next Zone clear or squad respawn.`,
+        'info'
+      );
     } else if (res === 'applied') {
       flashElement(btn);
       showToast(`Switched Rift Sector to ${secName}.`, 'success');
     }
     renderRift(state);
+  });
+
+  const applyAutoNebulaInput = () => {
+    const input = $('input-auto-nebula');
+    const raw = input.value.trim();
+    const val = raw === '' ? 0 : Number(raw);
+    const stored = setAutoNebulaZone(state, val);
+    input.value = stored > 0 ? String(stored) : '';
+    input.blur();
+    flashElement($('btn-auto-nebula-set'));
+    showToast(
+      stored > 0 ? `Auto-Nebula set for Zone ${stored}.` : 'Auto-Nebula turned OFF.',
+      stored > 0 ? 'success' : 'info'
+    );
+    performSave();
+    renderAll();
+  };
+
+  $('btn-auto-nebula-set').addEventListener('click', applyAutoNebulaInput);
+  $('input-auto-nebula').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      applyAutoNebulaInput();
+    }
+  });
+  $('btn-auto-nebula-clear').addEventListener('click', () => {
+    setAutoNebulaZone(state, 0);
+    $('input-auto-nebula').value = '';
+    flashElement($('btn-auto-nebula-clear'));
+    showToast('Auto-Nebula turned OFF.', 'info');
+    performSave();
+    renderAll();
   });
 
   $('stance-grid').addEventListener('click', (e) => {

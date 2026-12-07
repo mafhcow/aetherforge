@@ -32,6 +32,16 @@ export function setSector(state, sectorId) {
   return 'queued';
 }
 
+export function setAutoNebulaZone(state, zone) {
+  const num = Math.floor(Number(zone) || 0);
+  const val = Number.isFinite(num) && num >= 1 ? num : 0;
+  state.rift.autoNebulaZone = val;
+  if (val > 0 && state.rift.zone >= val && state.rift.sector !== 'nebula') {
+    setSector(state, 'nebula');
+  }
+  return val;
+}
+
 export function getConstructCost(state) {
   return BALANCE.constructBaseCostAether * Math.pow(BALANCE.constructCostScale, state.rift.constructs);
 }
@@ -260,12 +270,27 @@ export function stepRiftCombat(
           }
         }
 
-        // Core Corridor advances +1, Anomaly Breach leaps +2, Relic Nebula loops current Zone for safe idle farming
-        state.rift.zone += sector.zoneSkip;
-        state.rift.cell = 1;
-        if (state.rift.pendingSector) {
-          state.rift.sector = state.rift.pendingSector;
+        if (state.rift.pendingSector === 'nebula') {
+          // Queued Relic Nebula stays on clearedZone to immediately begin farming it
+          state.rift.sector = 'nebula';
           state.rift.pendingSector = null;
+          state.rift.cell = 1;
+        } else {
+          // Core Corridor advances +1, Anomaly Breach leaps +2, Relic Nebula loops current Zone for safe idle farming
+          state.rift.zone += sector.zoneSkip;
+          state.rift.cell = 1;
+          if (state.rift.pendingSector) {
+            state.rift.sector = state.rift.pendingSector;
+            state.rift.pendingSector = null;
+          }
+          if (
+            state.rift.autoNebulaZone > 0 &&
+            state.rift.zone >= state.rift.autoNebulaZone &&
+            state.rift.sector !== 'nebula'
+          ) {
+            state.rift.sector = 'nebula';
+            state.rift.pendingSector = null;
+          }
         }
         state.rift.constructHp = Math.min(cStats.maxHp, state.rift.constructHp + cStats.maxHp * 0.4);
         if (onZoneCleared) onZoneCleared(clearedZone);

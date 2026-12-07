@@ -9,6 +9,7 @@ import {
   allocateFocus,
   buildConstructs,
   setSector,
+  setAutoNebulaZone,
   placeGridNode,
   saveGridLoadout,
   loadGridLoadout,
@@ -575,4 +576,44 @@ test('rift sector mid-fight swap queues pendingSector until zone clear or respaw
   tick(s, 2);
   assert.equal(s.rift.sector, 'nebula', 'Queued Nebula sector should activate on squad respawn');
   assert.equal(s.rift.pendingSector, null);
+});
+
+test('queuing Relic Nebula stays on current Zone and Auto-Nebula switches on arrival & persists', () => {
+  // 1. Queuing nebula mid-zone stays on Zone X after killing Zone X's Boss
+  const s = createInitialState(1000);
+  s.milestones.riftUnlocked = true;
+  s.rift.constructs = 25;
+  s.rift.sector = 'core';
+  s.rift.zone = 2;
+  s.rift.cell = 15;
+  s.rift.enemyMaxHp = 100;
+  s.rift.enemyHp = 50;
+
+  assert.equal(setSector(s, 'nebula'), 'queued');
+  tick(s, 10);
+  assert.equal(s.rift.maxZoneRun, 2, 'Cleared Zone 2 should be credited to maxZoneRun');
+  assert.equal(s.rift.maxZoneAll, 2, 'Cleared Zone 2 should be credited to maxZoneAll');
+  assert.equal(s.rift.zone, 2, 'Queuing Relic Nebula should stay on Zone 2 instead of advancing to Zone 3');
+  assert.equal(s.rift.sector, 'nebula', 'Relic Nebula should activate after Zone 2 Boss dies');
+  assert.equal(s.rift.pendingSector, null);
+
+  // 2. Auto-Nebula at Zone 3 pushes Zones 1->2 in Core, auto-switches at Zone 3, loops Zone 3, and persists across Collapse
+  const s2 = createInitialState(1000);
+  s2.milestones.riftUnlocked = true;
+  s2.aether = 1e15;
+  buildConstructs(s2, 35);
+  assert.equal(setAutoNebulaZone(s2, 3), 3);
+  assert.equal(s2.rift.sector, 'core', 'Should stay in Core Corridor before reaching Zone 3');
+
+  tick(s2, 240);
+  assert.equal(s2.rift.zone, 3, 'Should reach Zone 3 and loop it instead of advancing to Zone 4');
+  assert.equal(s2.rift.sector, 'nebula', 'Should auto-switch to Relic Nebula upon arriving at Zone 3');
+  assert.ok(s2.rift.maxZoneRun >= 3, 'Looping Zone 3 in Nebula should credit Zone 3 clears');
+
+  // Persists across Collapse
+  s2.rift.maxZoneRun = 10;
+  s2.rift.maxZoneAll = 10;
+  doCollapse(s2);
+  assert.equal(s2.rift.autoNebulaZone, 3, 'autoNebulaZone should persist across Collapse');
+  assert.equal(setAutoNebulaZone(s2, 0), 0, 'Setting 0 should turn Auto-Nebula Off');
 });
