@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - _No unreleased changes yet._
 
+## [1.3.1] - 2026-12-07
+
+### Fixed
+- **Anomaly Breach Skipped-Zone Credit**: Fixed Anomaly Breach `+2` Zone skips not crediting the bypassed zone toward `maxZoneRun` / `maxZoneAll`, Collapse/Prestige unlocks, Challenge goals, and Grid Node unlocks (e.g., leaping Zone 9 → 11 now immediately credits Zone 10 and unlocks Collapse).
+- **Auto-Nebula `Set` Button Input Race**: Fixed clicking `Set` on Auto-Nebula clearing the typed Zone input on blur during the 50ms render tick before `click` fired, which caused it to always turn Auto-Nebula off.
+
 ## [1.3.0] - 2026-12-07
 
 ### Added
@@ -58,7 +64,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v1.3.1...HEAD
+[1.3.1]: https://github.com/mafhcow/aetherforge/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/mafhcow/aetherforge/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/mafhcow/aetherforge/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/mafhcow/aetherforge/compare/v1.0.0...v1.1.0

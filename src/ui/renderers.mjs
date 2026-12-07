@@ -201,6 +201,7 @@ const dom = {
   statValNodes: [],
   lastLogSig: '',
   lastBreakdownSig: '',
+  lastAutoNebulaSynced: null,
 };
 
 function buildAutomationStripDom() {
@@ -863,9 +864,11 @@ export function renderRift(state) {
 
   const autoNebZone = state.rift.autoNebulaZone || 0;
   const autoNebInput = $('input-auto-nebula');
-  if (autoNebInput && document.activeElement !== autoNebInput) {
-    const desired = autoNebZone > 0 ? String(autoNebZone) : '';
-    if (autoNebInput.value !== desired) autoNebInput.value = desired;
+  if (autoNebInput && autoNebZone !== dom.lastAutoNebulaSynced) {
+    dom.lastAutoNebulaSynced = autoNebZone;
+    if (document.activeElement !== autoNebInput) {
+      autoNebInput.value = autoNebZone > 0 ? String(autoNebZone) : '';
+    }
   }
   const autoNebStatus = $('auto-nebula-status');
   if (autoNebStatus) {

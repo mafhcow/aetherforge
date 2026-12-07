@@ -248,36 +248,40 @@ export function stepRiftCombat(
       if (eStats.isBoss || state.rift.cell + cellAdvance > BALANCE.cellsPerZone) {
         const sector = getSector(state.rift.sector);
         const clearedZone = state.rift.zone;
-        if (clearedZone > state.rift.maxZoneRun) state.rift.maxZoneRun = clearedZone;
-        if (clearedZone > state.rift.maxZoneAll) state.rift.maxZoneAll = clearedZone;
+        const stayForNebula = state.rift.pendingSector === 'nebula';
+        const advance = stayForNebula ? 0 : sector.zoneSkip;
+        const highestCleared = advance > 1 ? clearedZone + advance - 1 : clearedZone;
 
-        if (clearedZone >= BALANCE.spireVictoryZone && !state.eternity.spireCleared) {
+        if (highestCleared > state.rift.maxZoneRun) state.rift.maxZoneRun = highestCleared;
+        if (highestCleared > state.rift.maxZoneAll) state.rift.maxZoneAll = highestCleared;
+
+        if (highestCleared >= BALANCE.spireVictoryZone && !state.eternity.spireCleared) {
           state.eternity.spireCleared = true;
-          if (onSpireCleared) onSpireCleared(clearedZone);
+          if (onSpireCleared) onSpireCleared(highestCleared);
         }
 
-        if (clearedZone >= BALANCE.omegaVictoryZone && !state.transcendence.omegaCleared) {
+        if (highestCleared >= BALANCE.omegaVictoryZone && !state.transcendence.omegaCleared) {
           state.transcendence.omegaCleared = true;
-          if (onOmegaCleared) onOmegaCleared(clearedZone);
+          if (onOmegaCleared) onOmegaCleared(highestCleared);
         }
 
         if (state.challenges.active) {
           const ch = CHALLENGES.find((c) => c.id === state.challenges.active);
-          if (ch && clearedZone >= ch.goalZone && !state.challenges.completed[ch.id]) {
+          if (ch && highestCleared >= ch.goalZone && !state.challenges.completed[ch.id]) {
             state.challenges.completed[ch.id] = true;
             state.challenges.active = null;
             if (onChallengeCompleted) onChallengeCompleted(ch);
           }
         }
 
-        if (state.rift.pendingSector === 'nebula') {
+        if (stayForNebula) {
           // Queued Relic Nebula stays on clearedZone to immediately begin farming it
           state.rift.sector = 'nebula';
           state.rift.pendingSector = null;
           state.rift.cell = 1;
         } else {
           // Core Corridor advances +1, Anomaly Breach leaps +2, Relic Nebula loops current Zone for safe idle farming
-          state.rift.zone += sector.zoneSkip;
+          state.rift.zone += advance;
           state.rift.cell = 1;
           if (state.rift.pendingSector) {
             state.rift.sector = state.rift.pendingSector;
@@ -293,7 +297,7 @@ export function stepRiftCombat(
           }
         }
         state.rift.constructHp = Math.min(cStats.maxHp, state.rift.constructHp + cStats.maxHp * 0.4);
-        if (onZoneCleared) onZoneCleared(clearedZone);
+        if (onZoneCleared) onZoneCleared(highestCleared);
       } else {
         state.rift.cell += cellAdvance;
       }

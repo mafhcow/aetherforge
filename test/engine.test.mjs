@@ -17,6 +17,7 @@ import {
   importGridBlueprint,
   harvestIncubator,
   upgradeIncubatorTier,
+  canCollapse,
   doCollapse,
   buyPerk,
   doConverge,
@@ -616,4 +617,24 @@ test('queuing Relic Nebula stays on current Zone and Auto-Nebula switches on arr
   doCollapse(s2);
   assert.equal(s2.rift.autoNebulaZone, 3, 'autoNebulaZone should persist across Collapse');
   assert.equal(setAutoNebulaZone(s2, 0), 0, 'Setting 0 should turn Auto-Nebula Off');
+});
+
+test('Anomaly Breach +2 zone skip credits bypassed zone toward maxZone and Collapse unlock', () => {
+  const s = createInitialState(1000);
+  s.milestones.riftUnlocked = true;
+  s.rift.constructs = 1000;
+  s.rift.sector = 'breach';
+  s.rift.zone = 9;
+  s.rift.cell = 15;
+  s.rift.maxZoneRun = 8;
+  s.rift.maxZoneAll = 8;
+  s.rift.enemyMaxHp = 100;
+  s.rift.enemyHp = 1;
+
+  assert.equal(canCollapse(s), false);
+  tick(s, 2);
+  assert.equal(s.rift.zone, 11, 'Clearing Zone 9 in Breach should leap to Zone 11');
+  assert.ok(s.rift.maxZoneRun >= 10, 'Bypassed Zone 10 should be credited to maxZoneRun');
+  assert.ok(s.rift.maxZoneAll >= 10, 'Bypassed Zone 10 should be credited to maxZoneAll');
+  assert.equal(canCollapse(s), true, 'Collapse should immediately unlock after leaping Zone 9 -> 11');
 });
