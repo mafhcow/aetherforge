@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AETHERFORGE — Spoiler-Free Codex &amp; Wiki</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="wiki.css" />
+</head>
+<body>
+  <div class="wiki-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-sigil">📖</div>
+        <div>
+          <div class="brand-title-row">
+            <h1>AETHERFORGE CODEX</h1>
+            <span class="version-badge" id="wiki-version">v1.0.0</span>
+          </div>
+          <div class="subtitle" id="spoiler-status">Spoiler Shield Active</div>
+        </div>
+      </div>
+
+      <div class="wiki-header-controls">
+        <div class="buy-mode-group" id="phase-pills"></div>
+        <a href="index.html" class="btn-ghost" style="text-decoration:none;">← Return to Game</a>
+      </div>
+    </header>
+
+    <div class="wiki-layout">
+      <aside class="wiki-sidebar card">
+        <input id="wiki-search" type="search" class="wiki-search" placeholder="Search unlocked guides..." />
+        <nav id="wiki-nav" class="wiki-nav"></nav>
+      </aside>
+
+      <main class="wiki-main card" id="wiki-content"></main>
+    </div>
+  </div>
+
+  <script type="module" src="src/wiki/wikiApp.mjs"></script>
+</body>
+</html>

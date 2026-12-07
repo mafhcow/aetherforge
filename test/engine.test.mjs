@@ -1,0 +1,457 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { createInitialState } from '../src/engine/state.mjs';
+import {
+  tick,
+  clickAether,
+  buyTier,
+  allocateFocus,
+  buildConstructs,
+  setSector,
+  placeGridNode,
+  saveGridLoadout,
+  loadGridLoadout,
+  harvestIncubator,
+  upgradeIncubatorTier,
+  doCollapse,
+  buyPerk,
+  doConverge,
+  doEternity,
+  doTranscend,
+  buyTranscendenceUpgrade,
+  hasTranscendenceMilestone,
+  getCurrentPhase,
+  applyOfflineProgress,
+  computeMultipliers,
+  getGridDimension,
+} from '../src/engine/engine.mjs';
+import { evaluateGrid } from '../src/engine/grid.mjs';
+import { migrateSaveState } from '../src/engine/migrations.mjs';
+import {
+  encodeSave,
+  decodeSave,
+  saveToCookies,
+  loadFromCookies,
+  clearSavedData,
+} from '../src/engine/save.mjs';
+
+function createMockDocument() {
+  const jar = new Map();
+  return {
+    get cookie() {
+      return [...jar.entries()].map(([k, v]) => `${k}=${v}`).join('; ');
+    },
+    set cookie(str) {
+      const [pair, ...attrs] = str.split(';').map((s) => s.trim());
+      const idx = pair.indexOf('=');
+      if (idx === -1) return;
+      const key = pair.slice(0, idx);
+      const val = pair.slice(idx + 1);
+      const maxAgeAttr = attrs.find((a) => a.toLowerCase().startsWith('max-age='));
+      if (maxAgeAttr && Number(maxAgeAttr.split('=')[1]) <= 0) {
+        jar.delete(key);
+      } else {
+        jar.set(key, val);
+      }
+    },
+    jar,
+  };
+}
+
+test('cascading forge tiers produce lower tiers and Aether', () => {
+  const s = createInitialState(1000);
+  s.aether = 1000;
+  s.totalAetherRun = 1000;
+  assert.equal(buyTier(s, 0, 1), 1);
+  assert.equal(buyTier(s, 1, 1), 1);
+
+  const t0Before = s.tiers[0].amount;
+  const aetherBefore = s.aether;
+  tick(s, 10);
+
+  assert.ok(s.tiers[0].amount > t0Before, 'Tier 2 should produce Tier 1');
+  assert.ok(s.aether > aetherBefore, 'Tier 1 should produce Aether');
+});
+
+test('focus channels level up and use Echo Memory catch-up after Collapse', () => {
+  const s = createInitialState(1000);
+  s.milestones.focusUnlocked = true;
+  assert.equal(allocateFocus(s, 'overclock', 10), true);
+  tick(s, 15);
+  assert.ok(s.focus.levels.overclock >= 2, 'Overclocking should level up');
+  const prevBest = s.focus.bestLevels.overclock;
+
+  // Simulate post-collapse state where bestLevels is preserved
+  s.focus.levels.overclock = 0;
+  s.focus.progress.overclock = 0;
+  tick(s, 4);
+  assert.ok(s.focus.levels.overclock >= 2, `Echo Memory (best=${prevBest}) should accelerate catch-up`);
+});
+
+test('resonance grid adjacency amplifiers and mirror nodes compute properly', () => {
+  const s = createInitialState(1000);
+  s.milestones.gridUnlocked = true;
+  s.grid.unlockedNodes = ['catalyst', 'amplifier', 'mirror'];
+  // Place Amplifier in center (4), Catalyst at top (1), Mirror at bottom (7)
+  // Actually Mirror copies adjacent non-Mirror: put Catalyst at 1, Amplifier at 4, Mirror at 0 (adjacent to 1)
+  assert.equal(placeGridNode(s, 1, 'catalyst'), true);
+  assert.equal(placeGridNode(s, 4, 'amplifier'), true);
+  assert.equal(placeGridNode(s, 0, 'mirror'), true);
+
+  const g = evaluateGrid(s, 1.0);
+  assert.ok(g.forgeMult > 2.5, `Expected boosted forgeMult > 2.5, got ${g.forgeMult}`);
+  assert.equal(g.cellEffective[0].copied, 'catalyst', 'Mirror should copy adjacent Catalyst');
+  assert.ok(g.cellPower[1] >= 1.5, 'Catalyst adjacent to Amplifier should have >= 1.5x power');
+});
+
+test('rift combat defeats enemies, drops relic shards, and advances zones', () => {
+  const s = createInitialState(1000);
+  s.milestones.riftUnlocked = true;
+  s.aether = 1e6;
+  assert.ok(buildConstructs(s, 10) === 10);
+  tick(s, 120);
+  assert.ok(s.rift.kills > 0, 'Constructs should defeat Rift enemies');
+  assert.ok(s.rift.relicShards > 0, 'Enemies should drop Relic Shards');
+  assert.ok(s.rift.maxZoneRun >= 1, 'Squad should clear Zone 1');
+});
+
+test('collapse resets run state, grants shards, and allows perk purchases', () => {
+  const s = createInitialState(1000);
+  s.rift.maxZoneRun = 11;
+  s.rift.maxZoneAll = 11;
+  s.totalAetherRun = 2e6;
+
+  const gained = doCollapse(s);
+  assert.ok(gained >= 3, `Expected >= 3 shards at Zone 11, got ${gained}`);
+  assert.equal(s.collapse.count, 1);
+  assert.equal(s.rift.zone, 1);
+  assert.equal(s.tiers[0].bought, 0);
+
+  assert.equal(buyPerk(s, 'spark_memory'), true);
+  assert.equal(s.collapse.perks.spark_memory, 1);
+});
+
+test('convergence preserves automation perks and grants chronons', () => {
+  const s = createInitialState(1000);
+  s.collapse.perks.auto_forge = 1;
+  s.collapse.perks.spark_memory = 5;
+  s.rift.maxZoneRun = 25;
+  s.totalAetherRun = 1e16;
+
+  const chronons = doConverge(s);
+  assert.ok(chronons >= 1, 'Should earn Chronons on Convergence');
+  assert.equal(s.collapse.perks.auto_forge, 1, 'Automation perk should persist across Convergence');
+  assert.equal(s.collapse.perks.spark_memory, 0, 'Standard Collapse perks should reset');
+});
+
+test('cookie autosave chunks large saves and import/export validates checksum', () => {
+  const s = createInitialState(12345);
+  for (let i = 0; i < 10; i++) clickAether(s);
+  s.aether = 987654.32;
+  s.rift.maxZoneAll = 14;
+
+  // Test import/export string
+  const exported = encodeSave(s);
+  assert.ok(exported.startsWith('AF5:'));
+  const decoded = decodeSave(exported);
+  assert.equal(decoded.aether, s.aether);
+  assert.equal(decoded.rift.maxZoneAll, 14);
+
+  // Tampering fails checksum
+  assert.throws(() => decodeSave(exported.slice(0, -3) + 'AAA'), /checksum/i);
+
+  // Test chunked cookie save/load
+  const doc = createMockDocument();
+  const res = saveToCookies(s, doc);
+  assert.equal(res.ok, true);
+  assert.equal(res.storage, 'cookie');
+  assert.ok(doc.jar.has('af_save_meta'));
+
+  const loaded = loadFromCookies(doc);
+  assert.equal(loaded.storage, 'cookie');
+  assert.equal(loaded.state.aether, s.aether);
+  assert.equal(loaded.state.rift.maxZoneAll, 14);
+
+  clearSavedData(doc);
+  assert.equal(doc.jar.size, 0);
+});
+
+test('offline progress grants Aether and Overdrive charge', () => {
+  const s = createInitialState(1000);
+  s.aether = 100;
+  buyTier(s, 0, 5);
+  s.lastTickAt = 1000;
+  const report = applyOfflineProgress(s, 1000 + 600_000); // 10 minutes
+  assert.equal(report.elapsedSec, 600);
+  assert.ok(report.aetherGained > 0);
+  assert.ok(report.overdriveGained > 0);
+  assert.ok(Number.isFinite(computeMultipliers(s).forgeMult));
+});
+
+test('thermal grid loadouts, 4x4 expansion, and parallel timeline II work together', () => {
+  const s = createInitialState(1000);
+  s.milestones.gridUnlocked = true;
+  s.grid.unlockedNodes = ['catalyst', 'amplifier', 'chronometer', 'void_conduit'];
+  s.convergence.count = 1;
+  s.convergence.upgrades.grid_expand_4 = 1;
+  assert.equal(getGridDimension(s), 4);
+
+  // Build an idle cryo loadout and save it
+  placeGridNode(s, 0, 'chronometer');
+  placeGridNode(s, 1, 'chronometer');
+  assert.equal(saveGridLoadout(s, 'idle'), true);
+
+  // Switch to push loadout with high-heat nodes
+  loadGridLoadout(s, 'push');
+  placeGridNode(s, 5, 'amplifier');
+  placeGridNode(s, 6, 'void_conduit');
+  placeGridNode(s, 9, 'void_conduit');
+  const g = evaluateGrid(s, 1.0);
+  assert.equal(g.parallelActive, true, 'Convergence should activate Parallel Timeline II from saved idle loadout');
+  assert.ok(g.chronoGen > 0, 'Background idle Chronometers should generate Overdrive');
+});
+
+test('rift sectors alter loot and zone skipping', () => {
+  const s = createInitialState(1000);
+  s.milestones.riftUnlocked = true;
+  s.aether = 1e9;
+  buildConstructs(s, 20);
+  assert.equal(setSector(s, 'breach'), true);
+  tick(s, 60);
+  assert.ok(s.rift.zone >= 3, 'Anomaly Breach should leap +2 zones on Boss clear');
+});
+
+test('temporal incubators mature overnight and auto-harvest after Eternity', () => {
+  const s = createInitialState(1000);
+  s.milestones.incubatorsUnlocked = true;
+  s.rift.maxZoneAll = 20;
+  s.collapse.shards = 100;
+  assert.equal(upgradeIncubatorTier(s, 'forge_seed'), true);
+  // Simulate 2 hours (200% overcharge on 1h cycle)
+  tick(s, 7200);
+  const gained = harvestIncubator(s, 'forge_seed');
+  assert.ok(gained > 2, 'Overcharged harvest should grant substantial permanent points');
+
+  // After Eternity #1, auto-harvest triggers automatically
+  s.rift.maxZoneRun = 68;
+  s.totalAetherRun = 1e40;
+  assert.ok(doEternity(s) >= 1);
+  const beforeCount = s.incubators.forge_seed.harvestCount;
+  tick(s, 4000);
+  assert.ok(s.incubators.forge_seed.harvestCount > beforeCount, 'Eternity Milestone 1 should auto-harvest Incubators');
+});
+
+test('spatial boss hazards and thermal flux tempering interact with resonance grid', () => {
+  const s = createInitialState(1000);
+  s.milestones.gridUnlocked = true;
+  s.grid.unlockedNodes = ['catalyst', 'amplifier', 'chronometer', 'void_conduit'];
+
+  // Zone 5: Solar Flare (+3 ambient Heat)
+  s.rift.zone = 5;
+  placeGridNode(s, 4, 'void_conduit'); // +3 heat -> total 6 (at cap)
+  placeGridNode(s, 1, 'void_conduit'); // +3 heat -> total 9 (overheated by 3!)
+  const g5 = evaluateGrid(s, 1.0);
+  assert.equal(g5.hazard.id, 'solar_flare');
+  assert.equal(g5.isOverheated, true);
+
+  // Ticking while overheated builds Thermal Flux tempering
+  tick(s, 20);
+  assert.ok(s.grid.thermalFlux > 0, 'Overheated circuit should accumulate Thermal Flux');
+  assert.ok(evaluateGrid(s, 1.0).thermalTemperMult > 1.0, 'Thermal Flux should temper Grid efficiency');
+
+  // Zone 10: Cryo Lock freezes bottom row unless adjacent to Coolant
+  s.rift.zone = 10;
+  placeGridNode(s, 7, 'catalyst'); // bottom center (row 2, col 1)
+  const g10Frozen = evaluateGrid(s, 1.0);
+  assert.equal(g10Frozen.hazard.id, 'cryo_lock');
+  assert.equal(g10Frozen.frozenCells[7], true, 'Bottom row cell without adjacent Coolant should be frozen');
+
+  // Place Cryo Chronometer adjacent at cell 6 (row 2, col 0) -> thaws cell 7!
+  placeGridNode(s, 6, 'chronometer');
+  const g10Thawed = evaluateGrid(s, 1.0);
+  assert.equal(g10Thawed.frozenCells[7], false, 'Adjacent Coolant should thaw Cryo-Locked cell');
+});
+
+test('legacy v1, v2, v3, and v4 save states migrate forward to v5 without data loss', () => {
+  // Frozen v1 save structure (9-cell grid, no sector, no incubators, no eternity, no thermalFlux, no transcendence)
+  const legacyV1 = {
+    version: 1,
+    aether: 123456,
+    totalAetherRun: 250000,
+    tiers: [{ amount: 42, bought: 15 }, { amount: 5, bought: 5 }],
+    rift: { zone: 8, cell: 3, maxZoneRun: 7, maxZoneAll: 9, constructs: 6 },
+    grid: {
+      cells: ['catalyst', 'amplifier', null, null, 'bastion_core', null, null, null, null],
+      unlockedNodes: ['catalyst', 'amplifier', 'bastion_core'],
+    },
+    collapse: { count: 1, shards: 12, totalShards: 20, perks: { spark_memory: 2 } },
+  };
+
+  const migratedV1 = migrateSaveState(legacyV1);
+  assert.equal(migratedV1.version, 5);
+  assert.equal(migratedV1.aether, 123456);
+  assert.equal(migratedV1.tiers.length, 14, 'Should expand 2 legacy tiers to full 14-tier array');
+  assert.equal(migratedV1.tiers[0].bought, 15);
+  assert.equal(migratedV1.grid.cells.length, 36, 'Should expand 9-cell v1 grid to 36-cell v4 array');
+  assert.equal(migratedV1.grid.cells[0], 'catalyst', 'Should preserve existing v1 node placements');
+  assert.equal(migratedV1.grid.cells[4], 'bastion_core');
+  assert.equal(migratedV1.rift.sector, 'core', 'Should default missing rift sector');
+  assert.equal(migratedV1.grid.thermalFlux, 0, 'Should initialize thermalFlux');
+  assert.equal(migratedV1.collapse.perks.spark_memory, 2);
+  assert.equal(migratedV1.transcendence.count, 0, 'Should initialize transcendence state');
+  assert.equal(migratedV1.collapse.autoEnabled.relics, true);
+
+  // Must tick cleanly with no NaN/exceptions
+  tick(migratedV1, 30);
+  assert.ok(Number.isFinite(migratedV1.aether) && migratedV1.aether > 123456);
+
+  // Frozen v2 save structure (25-cell grid, no thermalFlux, no transcendence)
+  const legacyV2 = {
+    version: 2,
+    aether: 5e20,
+    rift: { zone: 30, cell: 1, maxZoneAll: 32, sector: 'nebula', constructs: 12 },
+    grid: { cells: Array(25).fill(null), unlockedNodes: ['catalyst'], activeLoadout: 'idle' },
+  };
+  const migratedV2 = migrateSaveState(legacyV2);
+  assert.equal(migratedV2.version, 5);
+  assert.equal(migratedV2.rift.sector, 'nebula');
+  assert.equal(migratedV2.grid.thermalFlux, 0);
+  assert.equal(migratedV2.grid.cells.length, 36);
+  tick(migratedV2, 10);
+  assert.ok(Number.isFinite(migratedV2.aether));
+
+  // Frozen v3 save structure (25-cell grid + thermalFlux, no transcendence)
+  const v3Cells = Array(25).fill(null);
+  v3Cells[12] = 'void_conduit';
+  v3Cells[24] = 'omega_relay';
+  const legacyV3 = {
+    version: 3,
+    aether: 1e42,
+    totalAetherRun: 1e42,
+    rift: { zone: 75, cell: 5, maxZoneRun: 74, maxZoneAll: 78, sector: 'breach', constructs: 40 },
+    grid: {
+      cells: v3Cells,
+      unlockedNodes: ['void_conduit', 'omega_relay'],
+      activeLoadout: 'push',
+      thermalFlux: 420,
+      loadouts: {
+        push: v3Cells.slice(),
+        idle: Array(25).fill(null),
+        harvest: Array(25).fill(null),
+      },
+    },
+    eternity: { count: 2, essence: 15, totalEssence: 25, upgrades: { grid_expand_5: 1 }, spireCleared: false },
+  };
+  const migratedV3 = migrateSaveState(legacyV3);
+  assert.equal(migratedV3.version, 5);
+  assert.equal(migratedV3.grid.cells.length, 36, 'v3 25-cell grid should expand to 36 cells');
+  assert.equal(migratedV3.grid.cells[12], 'void_conduit');
+  assert.equal(migratedV3.grid.cells[24], 'omega_relay');
+  assert.equal(migratedV3.grid.loadouts.push.length, 36);
+  assert.equal(migratedV3.grid.thermalFlux, 420);
+  assert.equal(migratedV3.eternity.upgrades.grid_expand_5, 1);
+  assert.equal(migratedV3.transcendence.count, 0);
+  assert.equal(migratedV3.transcendence.omegaCleared, false);
+  tick(migratedV3, 15);
+  assert.ok(Number.isFinite(migratedV3.aether));
+
+  // Frozen v4 save structure (36-cell grid + transcendence, no seenTutorials)
+  const v4Cells = Array(36).fill(null);
+  v4Cells[0] = 'catalyst';
+  v4Cells[35] = 'omega_core';
+  const legacyV4 = {
+    version: 4,
+    aether: 1e70,
+    totalAetherRun: 1e70,
+    rift: { zone: 110, cell: 2, maxZoneRun: 109, maxZoneAll: 112, sector: 'core', constructs: 80 },
+    grid: {
+      cells: v4Cells,
+      unlockedNodes: ['catalyst', 'omega_core'],
+      activeLoadout: 'push',
+      thermalFlux: 1200,
+      loadouts: {
+        push: v4Cells.slice(),
+        idle: Array(36).fill(null),
+        harvest: Array(36).fill(null),
+      },
+    },
+    milestones: {
+      focusUnlocked: true,
+      riftUnlocked: true,
+      gridUnlocked: true,
+      collapseUnlocked: true,
+      incubatorsUnlocked: true,
+      convergenceUnlocked: true,
+      eternityUnlocked: false,
+      transcendenceUnlocked: false,
+    },
+    transcendence: { count: 1, cores: 42, totalCores: 50, upgrades: { grid_expand_6: 1 }, omegaCleared: false },
+  };
+  const migratedV4 = migrateSaveState(legacyV4);
+  assert.equal(migratedV4.version, 5);
+  assert.equal(migratedV4.grid.cells[35], 'omega_core');
+  assert.equal(migratedV4.transcendence.cores, 42);
+  assert.equal(migratedV4.seenTutorials.focus, true, 'Unlocked focus milestone should be marked seen');
+  assert.equal(migratedV4.seenTutorials.rift, true, 'Unlocked rift milestone should be marked seen');
+  assert.equal(migratedV4.seenTutorials.grid, true, 'Unlocked grid milestone should be marked seen');
+  assert.equal(migratedV4.seenTutorials.convergence, true, 'Unlocked convergence milestone should be marked seen');
+  assert.equal(migratedV4.seenTutorials.eternity, undefined, 'Locked eternity milestone should remain unseen');
+  assert.equal(migratedV4.seenTutorials.transcendence, undefined, 'Locked transcendence milestone should remain unseen');
+  tick(migratedV4, 10);
+  assert.ok(Number.isFinite(migratedV4.aether));
+});
+
+test('transcendence, 6x6 grid matrix VI, auto-relics, and parallel timeline III work together', () => {
+  const s = createInitialState(1000);
+  s.milestones.gridUnlocked = true;
+  s.milestones.riftUnlocked = true;
+  s.rift.maxZoneRun = 105;
+  s.rift.maxZoneAll = 105;
+  s.totalAetherRun = 1e70;
+  s.eternity.upgrades.grid_expand_5 = 1;
+  s.convergence.upgrades.grid_expand_4 = 1;
+
+  const cores = doTranscend(s);
+  assert.ok(cores >= 1, 'Transcendence at Zone 105 should grant Cosmic Cores');
+  assert.equal(s.transcendence.count, 1);
+  assert.equal(hasTranscendenceMilestone(s, 'auto_relics'), true);
+  assert.equal(s.eternity.upgrades.grid_expand_5, 1, '5x5 grid expansion should persist across Transcendence');
+  assert.equal(getCurrentPhase(s), 8);
+
+  // Auto-Relic Upgrades should purchase relic upgrades automatically on tick
+  s.rift.relicShards = 1000;
+  tick(s, 1);
+  assert.ok(
+    s.rift.relicCombatLvl + s.rift.relicForgeLvl + s.rift.relicFocusLvl > 0,
+    'Auto-Relic milestone should buy Relic upgrades'
+  );
+
+  // Buy 6x6 Grid Matrix VI & Parallel Timeline III
+  s.transcendence.cores = 500;
+  assert.equal(buyTranscendenceUpgrade(s, 'grid_expand_6'), true);
+  assert.equal(getGridDimension(s), 6);
+  assert.equal(buyTranscendenceUpgrade(s, 'parallel_timeline_3'), true);
+  assert.equal(getCurrentPhase(s), 9);
+
+  s.grid.unlockedNodes = ['cosmic_cryo', 'timeline_anchor', 'omega_core', 'astral_prism'];
+
+  // Save idle loadout (cryo)
+  placeGridNode(s, 0, 'cosmic_cryo');
+  saveGridLoadout(s, 'idle');
+
+  // Save harvest loadout (timeline_anchor)
+  placeGridNode(s, 0, 'timeline_anchor');
+  saveGridLoadout(s, 'harvest');
+
+  // Switch to push loadout (omega_core at cell 35 — 6x6 corner!)
+  loadGridLoadout(s, 'push');
+  assert.equal(placeGridNode(s, 35, 'omega_core'), true, 'Should place node in 6x6 cell 35');
+
+  const g = evaluateGrid(s, 1.0);
+  assert.equal(g.dim, 6);
+  assert.equal(g.parallelActive, true, 'Parallel Timeline II (idle) should be active');
+  assert.equal(g.parallelHarvestActive, true, 'Parallel Timeline III (harvest) should be active');
+  assert.ok(g.coreMult > 1.0, 'Harvest Timeline Anchor should boost Cosmic Core multiplier');
+  assert.ok(g.chronoGen > 0, 'Idle Zero-Point Cryo should generate Overdrive');
+});

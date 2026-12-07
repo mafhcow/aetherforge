@@ -1,0 +1,409 @@
+/**
+ * Dynamic Resonance Circuit Grid evaluator (3x3 -> 4x4 -> 5x5 -> 6x6).
+ * Features:
+ *  - Orthogonal adjacency Amplifiers, Omega Relays, Omega Cores, and Echo Mirrors.
+ *  - Thermal Load (Heat vs. Coolant): Staying cool grants +25% Focus & Incubator Stability;
+ *    Overheating grants +20% extra Forge & Combat per excess Heat at the cost of Construct HP & Focus speed!
+ *  - Zone Flux Anomalies: Every 5 zones shifts which row/slot is supercharged (+40%).
+ *  - Parallel Timeline II (unlocked at Convergence): Passively runs your saved 'idle' loadout in the background!
+ *  - Parallel Timeline III (unlocked at Transcendence): Passively runs BOTH 'idle' AND 'harvest' loadouts alongside Push!
+ */
+
+import { GRID_NODES } from './config.mjs';
+
+export function getGridDimension(state) {
+  if ((state.transcendence?.upgrades?.grid_expand_6 || 0) > 0) return 6;
+  if ((state.eternity?.upgrades?.grid_expand_5 || 0) > 0) return 5;
+  if ((state.convergence?.upgrades?.grid_expand_4 || 0) > 0) return 4;
+  return 3;
+}
+
+export function getThermalCap(dim) {
+  return dim === 6 ? 27 : dim === 5 ? 18 : dim === 4 ? 11 : 6;
+}
+
+export function getMaxCopiesPerNode(state) {
+  let copies = 2;
+  if (state.challenges?.completed?.hollow_circuit) copies += 1;
+  if ((state.transcendence?.count || 0) >= 4) copies += 1;
+  if (state.challenges?.completed?.cosmic_entropy) copies += 1;
+  return copies;
+}
+
+export const MAX_COPIES_PER_NODE = 2;
+
+const NEIGHBOR_CACHE = {};
+for (const dim of [3, 4, 5, 6]) {
+  const table = new Array(dim * dim);
+  for (let index = 0; index < dim * dim; index++) {
+    const row = Math.floor(index / dim);
+    const col = index % dim;
+    const out = [];
+    if (row > 0) out.push((row - 1) * dim + col);
+    if (row < dim - 1) out.push((row + 1) * dim + col);
+    if (col > 0) out.push(row * dim + (col - 1));
+    if (col < dim - 1) out.push(row * dim + (col + 1));
+    table[index] = out;
+  }
+  NEIGHBOR_CACHE[dim] = table;
+}
+
+export function getNeighbors(index, dim = 3) {
+  const cached = NEIGHBOR_CACHE[dim];
+  if (cached && index >= 0 && index < cached.length) return cached[index];
+  const row = Math.floor(index / dim);
+  const col = index % dim;
+  const out = [];
+  if (row > 0) out.push((row - 1) * dim + col);
+  if (row < dim - 1) out.push((row + 1) * dim + col);
+  if (col > 0) out.push(row * dim + (col - 1));
+  if (col < dim - 1) out.push(row * dim + (col + 1));
+  return out;
+}
+
+/**
+ * Returns the active Zone Flux Anomaly that supercharges specific cells (+40%)
+ * so optimal layouts shift dynamically as you push through Rift Zones.
+ */
+export function getZoneFluxAnomaly(zone, dim) {
+  const phase = Math.floor(Math.max(0, zone - 1) / 5) % 3;
+  if (phase === 0) {
+    return {
+      name: 'Crown Surge (Top Row +40%)',
+      isBoosted: (idx) => Math.floor(idx / dim) === 0,
+    };
+  }
+  if (phase === 1) {
+    const center = Math.floor(dim / 2);
+    return {
+      name: 'Core Spine (Center Col +40%)',
+      isBoosted: (idx) => idx % dim === center,
+    };
+  }
+  return {
+    name: 'Diagonal Flux (Main Diagonal +40%)',
+    isBoosted: (idx) => Math.floor(idx / dim) === idx % dim,
+  };
+}
+
+/**
+ * Spatial Rift Boss Hazards (active every 5th Zone: Z5, Z10, Z15, ...).
+ * Directly couples Rift combat to your Resonance Circuit board!
+ */
+export function getBossCircuitHazard(zone) {
+  if (zone < 5 || zone % 5 !== 0) {
+    return { id: 'none', name: 'None', ambientHeat: 0, anomalyMult: 1.4, freezesBottomRow: false };
+  }
+  const mod = zone % 15;
+  if (mod === 5) {
+    return {
+      id: 'solar_flare',
+      name: 'Solar Flare (+3 Ambient Heat)',
+      ambientHeat: 3,
+      anomalyMult: 1.4,
+      freezesBottomRow: false,
+    };
+  }
+  if (mod === 10) {
+    return {
+      id: 'cryo_lock',
+      name: 'Cryo Lock (-3 Heat · Bottom Row Frozen unless Coolant-adjacent)',
+      ambientHeat: -3,
+      anomalyMult: 1.4,
+      freezesBottomRow: true,
+    };
+  }
+  return {
+    id: 'phase_storm',
+    name: 'Phase Storm (Zone Flux Surge doubled to +90%!)',
+    ambientHeat: 0,
+    anomalyMult: 1.9,
+    freezesBottomRow: false,
+  };
+}
+
+export function getThermalTemperMult(thermalFlux = 0) {
+  return 1 + Math.log10(1 + Math.max(0, thermalFlux)) * 0.14;
+}
+
+const MIRROR_PRIORITY = [
+  'omega_core',
+  'astral_prism',
+  'void_conduit',
+  'timeline_anchor',
+  'quantum_core',
+  'cosmic_cryo',
+  'siphon',
+  'temporal_nexus',
+  'singularity_lens',
+  'catalyst',
+  'bastion_core',
+  'chronometer',
+  'prism',
+  'omega_relay',
+  'amplifier',
+];
+
+function evaluateCells(cells, dim, maxZone, zone, globalGridMult, thermalFlux = 0) {
+  const totalCells = dim * dim;
+  const anomaly = getZoneFluxAnomaly(zone, dim);
+  const hazard = getBossCircuitHazard(zone);
+  const temperMult = getThermalTemperMult(thermalFlux);
+
+  let forgeAdd = 0;
+  let combatAdd = 0;
+  let focusAdd = 0;
+  let costDivAdd = 0;
+  let shardAdd = 0;
+  let chrononAdd = 0;
+  let essenceAdd = 0;
+  let coreAdd = 0;
+  let lootAdd = 0;
+  let incubatorAdd = 0;
+  let chronoGen = 0;
+  let totalHeat = hazard.ambientHeat;
+
+  const frozenCells = Array(totalCells).fill(false);
+  if (hazard.freezesBottomRow) {
+    const startBottom = (dim - 1) * dim;
+    for (let i = startBottom; i < totalCells; i++) {
+      const hasAdjacentCoolant = getNeighbors(i, dim).some((n) => {
+        const nid = cells[n];
+        return nid && (GRID_NODES[nid]?.heat || 0) < 0;
+      });
+      const selfCoolant = cells[i] && (GRID_NODES[cells[i]]?.heat || 0) < 0;
+      if (!hasAdjacentCoolant && !selfCoolant) {
+        frozenCells[i] = true;
+      }
+    }
+  }
+
+  const cellEffective = Array(totalCells).fill(null);
+
+  for (let i = 0; i < totalCells; i++) {
+    const nodeId = cells[i];
+    if (!nodeId || !GRID_NODES[nodeId] || frozenCells[i]) continue;
+    totalHeat += GRID_NODES[nodeId].heat || 0;
+
+    if (nodeId === 'mirror') {
+      const neighbors = getNeighbors(i, dim)
+        .map((n) => cells[n])
+        .filter((id) => id && id !== 'mirror' && GRID_NODES[id]);
+      if (neighbors.length === 0) {
+        cellEffective[i] = { id: 'mirror', copied: null };
+      } else {
+        neighbors.sort((a, b) => {
+          const pa = MIRROR_PRIORITY.indexOf(a);
+          const pb = MIRROR_PRIORITY.indexOf(b);
+          return (pa === -1 ? 99 : pa) - (pb === -1 ? 99 : pb);
+        });
+        cellEffective[i] = { id: 'mirror', copied: neighbors[0] };
+      }
+    } else {
+      cellEffective[i] = { id: nodeId, copied: nodeId };
+    }
+  }
+
+  const cellPower = Array(totalCells).fill(0);
+
+  for (let i = 0; i < totalCells; i++) {
+    const eff = cellEffective[i];
+    if (!eff || !eff.copied) continue;
+
+    const neighbors = getNeighbors(i, dim);
+    let ampBoost = 0;
+    let ampCount = 0;
+    let nonEmptyNeighbors = 0;
+
+    for (const n of neighbors) {
+      if (cells[n]) nonEmptyNeighbors++;
+      const nEff = cellEffective[n];
+      if (nEff && nEff.copied) {
+        const nb = GRID_NODES[nEff.copied]?.baseEffect?.neighborBoost;
+        if (nb) {
+          ampBoost += nb;
+          ampCount++;
+        }
+      }
+    }
+
+    const anomalyMult = anomaly.isBoosted(i) ? hazard.anomalyMult : 1.0;
+    const totalMult = (1 + ampBoost) * anomalyMult * globalGridMult * temperMult;
+    cellPower[i] = totalMult;
+
+    const node = GRID_NODES[eff.copied];
+    const b = node.baseEffect;
+
+    if (b.forgeMult) {
+      const synergyBonus = eff.copied === 'catalyst' ? nonEmptyNeighbors * 0.25 : 0;
+      forgeAdd += (b.forgeMult + synergyBonus) * totalMult;
+    }
+    if (b.forgePerZone) forgeAdd += b.forgePerZone * maxZone * totalMult;
+    if (b.combatMult) combatAdd += b.combatMult * totalMult;
+    if (b.combatPerZone) combatAdd += b.combatPerZone * maxZone * totalMult;
+    if (b.focusMult) focusAdd += b.focusMult * totalMult;
+    if (b.chronoGen) chronoGen += b.chronoGen * totalMult;
+    if (b.costDiv) costDivAdd += (b.costDiv + ampCount * 0.15) * totalMult;
+    if (b.shardMult) shardAdd += b.shardMult * totalMult;
+    if (b.chrononMult) chrononAdd += b.chrononMult * totalMult;
+    if (b.essenceMult) essenceAdd += b.essenceMult * totalMult;
+    if (b.coreMult) coreAdd += b.coreMult * totalMult;
+    if (b.lootMult) lootAdd += b.lootMult * totalMult;
+    if (b.incubatorMult) incubatorAdd += b.incubatorMult * totalMult;
+  }
+
+  // Thermal load tradeoff
+  const thermalCap = getThermalCap(dim);
+  const overheat = Math.max(0, totalHeat - thermalCap);
+  const isOverheated = overheat > 0;
+  const thermalOutputMult = isOverheated ? 1 + overheat * 0.20 : 1.0;
+  const thermalHpMult = isOverheated ? Math.max(0.45, 1 - overheat * 0.10) : 1.0;
+  const thermalIdleMult = isOverheated ? Math.max(0.50, 1 - overheat * 0.08) : 1.25; // +25% stability when cool!
+
+  return {
+    dim,
+    anomaly,
+    hazard,
+    frozenCells,
+    thermalFlux,
+    thermalTemperMult: temperMult,
+    heat: totalHeat,
+    thermalCap,
+    overheat,
+    isOverheated,
+    thermalHpMult,
+    forgeMult: (1 + forgeAdd) * thermalOutputMult,
+    combatMult: (1 + combatAdd) * thermalOutputMult,
+    focusSpeedMult: (1 + focusAdd) * thermalIdleMult,
+    costDivisor: 1 + costDivAdd,
+    shardMult: 1 + shardAdd,
+    chrononMult: 1 + chrononAdd,
+    essenceMult: 1 + essenceAdd,
+    coreMult: 1 + coreAdd,
+    lootMult: 1 + lootAdd,
+    incubatorSpeedMult: (1 + incubatorAdd) * thermalIdleMult,
+    chronoGen,
+    cellPower,
+    cellEffective,
+  };
+}
+
+export function evaluateGrid(state, globalGridMult = 1.0) {
+  const dim = getGridDimension(state);
+  const totalCells = dim * dim;
+
+  if (state.challenges?.active === 'hollow_circuit' || state.challenges?.active === 'void_eclipse') {
+    return {
+      dim,
+      anomaly: getZoneFluxAnomaly(state.rift.zone, dim),
+      hazard: getBossCircuitHazard(state.rift.zone),
+      frozenCells: Array(totalCells).fill(false),
+      thermalFlux: state.grid.thermalFlux || 0,
+      thermalTemperMult: 1,
+      heat: 0,
+      thermalCap: getThermalCap(dim),
+      overheat: 0,
+      isOverheated: false,
+      thermalHpMult: 1,
+      forgeMult: 1,
+      combatMult: 1,
+      focusSpeedMult: 1,
+      costDivisor: 1,
+      shardMult: 1,
+      chrononMult: 1,
+      essenceMult: 1,
+      coreMult: 1,
+      lootMult: 1,
+      incubatorSpeedMult: 1,
+      chronoGen: 0,
+      parallelActive: false,
+      parallelWeight: 0,
+      parallelHarvestActive: false,
+      parallelHarvestWeight: 0,
+      cellPower: Array(totalCells).fill(0),
+      cellEffective: Array(totalCells).fill(null),
+    };
+  }
+
+  const primary = evaluateCells(
+    state.grid.cells,
+    dim,
+    Math.max(0, state.rift.maxZoneRun),
+    state.rift.zone,
+    globalGridMult,
+    state.grid.thermalFlux || 0
+  );
+
+  // Parallel Timeline II (unlocked on Convergence / upgraded on Eternity & Transcendence):
+  // Passively runs your saved 'idle' loadout alongside your active circuit!
+  const parallelWeight =
+    (state.transcendence?.count || 0) > 0
+      ? 0.80
+      : (state.eternity?.count || 0) > 0
+      ? 0.65
+      : (state.convergence?.count || 0) > 0
+      ? 0.35
+      : 0;
+
+  const idleCells = state.grid.loadouts?.idle;
+  const hasIdleLoadout = Array.isArray(idleCells) && idleCells.some((c) => c !== null);
+
+  if (parallelWeight > 0 && hasIdleLoadout && state.grid.activeLoadout !== 'idle') {
+    const bg = evaluateCells(
+      idleCells,
+      dim,
+      Math.max(0, state.rift.maxZoneRun),
+      state.rift.zone,
+      globalGridMult * parallelWeight
+    );
+    primary.focusSpeedMult += (bg.focusSpeedMult - 1);
+    primary.incubatorSpeedMult += (bg.incubatorSpeedMult - 1);
+    primary.chronoGen += bg.chronoGen;
+    primary.forgeMult += (bg.forgeMult - 1) * 0.5;
+    primary.parallelActive = true;
+    primary.parallelWeight = parallelWeight;
+  } else {
+    primary.parallelActive = false;
+    primary.parallelWeight = parallelWeight;
+  }
+
+  // Parallel Timeline III (Phase IX, unlocked via Transcendence upgrade):
+  // Passively runs your saved 'harvest' loadout alongside BOTH Push and Idle!
+  const hasParallel3 = (state.transcendence?.upgrades?.parallel_timeline_3 || 0) > 0;
+  const parallelHarvestWeight = hasParallel3 ? 0.60 : 0;
+  const harvestCells = state.grid.loadouts?.harvest;
+  const hasHarvestLoadout = Array.isArray(harvestCells) && harvestCells.some((c) => c !== null);
+
+  if (parallelHarvestWeight > 0 && hasHarvestLoadout && state.grid.activeLoadout !== 'harvest') {
+    const bgH = evaluateCells(
+      harvestCells,
+      dim,
+      Math.max(0, state.rift.maxZoneRun),
+      state.rift.zone,
+      globalGridMult * parallelHarvestWeight
+    );
+    primary.shardMult += (bgH.shardMult - 1);
+    primary.chrononMult += (bgH.chrononMult - 1);
+    primary.essenceMult += (bgH.essenceMult - 1);
+    primary.coreMult += (bgH.coreMult - 1);
+    primary.lootMult += (bgH.lootMult - 1);
+    primary.forgeMult += (bgH.forgeMult - 1) * 0.5;
+    primary.combatMult += (bgH.combatMult - 1) * 0.5;
+    primary.parallelHarvestActive = true;
+    primary.parallelHarvestWeight = parallelHarvestWeight;
+  } else {
+    primary.parallelHarvestActive = false;
+    primary.parallelHarvestWeight = parallelHarvestWeight;
+  }
+
+  return primary;
+}
+
+export function countPlacedNode(state, nodeId) {
+  const limit = getGridDimension(state) ** 2;
+  let count = 0;
+  for (let i = 0; i < limit; i++) {
+    if (state.grid.cells[i] === nodeId) count++;
+  }
+  return count;
+}

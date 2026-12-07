@@ -1,0 +1,559 @@
+/**
+ * Core deterministic simulation loop, Forge/Focus/Grid/Overdrive actions,
+ * and public facade re-exporting all domain engine modules.
+ */
+
+import { BALANCE, FORGE_TIERS, FOCUS_CHANNELS, GRID_NODES } from './config.mjs';
+import { countPlacedNode, getGridDimension, getMaxCopiesPerNode } from './grid.mjs';
+import {
+  isIncubatorUnlocked,
+  getIncubatorTierCost,
+  getIncubatorMaturity,
+  getIncubatorYield,
+  getIncubatorEffects,
+  harvestIncubator,
+  harvestAllReadyIncubators,
+  upgradeIncubatorTier,
+  stepIncubators,
+} from './incubators.mjs';
+import {
+  computeMultipliers,
+  isTierUnlocked,
+  getTierCost,
+  getTierBulkCost,
+  getTierProduction,
+  getClickAether,
+  getMaxFocus,
+  getAllocatedFocusTotal,
+  getUnassignedFocus,
+  getFocusChannelCost,
+  getStance,
+} from './multipliers.mjs';
+import {
+  getConstructCost,
+  getConstructStats,
+  getEnemyStats,
+  getRelicUpgradeCost,
+  getSector,
+  setSector,
+  buildConstructs,
+  setStance,
+  buyRelicUpgrade,
+  stepRiftCombat,
+} from './rift.mjs';
+import {
+  addLog,
+  getPerkCost,
+  getMetaUpgradeCost,
+  getEternityUpgradeCost,
+  getTranscendenceUpgradeCost,
+  hasEternityMilestone,
+  hasTranscendenceMilestone,
+  getCurrentPhase,
+  canCollapse,
+  getCollapseReward,
+  canConverge,
+  getConvergenceReward,
+  canEternity,
+  getEternityReward,
+  canTranscend,
+  getTranscendenceReward,
+  doCollapse,
+  buyPerk,
+  startChallenge,
+  abandonChallenge,
+  doConverge,
+  buyMetaUpgrade,
+  doEternity,
+  buyEternityUpgrade,
+  doTranscend,
+  buyTranscendenceUpgrade,
+} from './prestige.mjs';
+
+export {
+  getGridDimension,
+  getMaxCopiesPerNode,
+  isIncubatorUnlocked,
+  getIncubatorTierCost,
+  getIncubatorMaturity,
+  getIncubatorYield,
+  getIncubatorEffects,
+  harvestIncubator,
+  harvestAllReadyIncubators,
+  upgradeIncubatorTier,
+  computeMultipliers,
+  isTierUnlocked,
+  getTierCost,
+  getTierBulkCost,
+  getTierProduction,
+  getClickAether,
+  getMaxFocus,
+  getAllocatedFocusTotal,
+  getUnassignedFocus,
+  getFocusChannelCost,
+  getStance,
+  getConstructCost,
+  getConstructStats,
+  getEnemyStats,
+  getRelicUpgradeCost,
+  getSector,
+  setSector,
+  buildConstructs,
+  setStance,
+  buyRelicUpgrade,
+  addLog,
+  getPerkCost,
+  getMetaUpgradeCost,
+  getEternityUpgradeCost,
+  getTranscendenceUpgradeCost,
+  hasEternityMilestone,
+  hasTranscendenceMilestone,
+  getCurrentPhase,
+  canCollapse,
+  getCollapseReward,
+  canConverge,
+  getConvergenceReward,
+  canEternity,
+  getEternityReward,
+  canTranscend,
+  getTranscendenceReward,
+  doCollapse,
+  buyPerk,
+  startChallenge,
+  abandonChallenge,
+  doConverge,
+  buyMetaUpgrade,
+  doEternity,
+  buyEternityUpgrade,
+  doTranscend,
+  buyTranscendenceUpgrade,
+};
+
+function checkUnlocks(state) {
+  if (!state.milestones.focusUnlocked && state.totalAetherRun >= BALANCE.focusUnlockAether) {
+    state.milestones.focusUnlocked = true;
+    addLog(state, 'Focus Pool awakened! Allocate Focus across Resonance Channels.');
+  }
+  if (!state.milestones.riftUnlocked && state.totalAetherRun >= BALANCE.riftUnlockAether) {
+    state.milestones.riftUnlocked = true;
+    addLog(state, 'Rift Expeditions unlocked! Build Constructs to breach Zone 1.');
+  }
+  if (!state.milestones.gridUnlocked && state.rift.maxZoneAll >= BALANCE.gridUnlockZone) {
+    state.milestones.gridUnlocked = true;
+    addLog(state, '3×3 Resonance Grid unlocked! Place Nodes for adjacency synergies.');
+  }
+  if (!state.milestones.collapseUnlocked && canCollapse(state)) {
+    state.milestones.collapseUnlocked = true;
+    addLog(state, 'Singularity Collapse available! Reset for Singularity Shards & Perks.');
+  }
+  if (!state.milestones.incubatorsUnlocked && state.rift.maxZoneAll >= BALANCE.incubatorUnlockZone) {
+    state.milestones.incubatorsUnlocked = true;
+    addLog(state, 'Temporal Incubators unlocked! Grow permanent multipliers over hours & overnight.');
+  }
+  if (!state.milestones.convergenceUnlocked && canConverge(state)) {
+    state.milestones.convergenceUnlocked = true;
+    addLog(state, 'Convergence threshold reached! Ascend for Chronons.');
+  }
+  if (!state.milestones.eternityUnlocked && canEternity(state)) {
+    state.milestones.eternityUnlocked = true;
+    addLog(state, 'Eternity Horizon unlocked! Transcend for Eternity Essence & Milestones.');
+  }
+  if (!state.milestones.transcendenceUnlocked && canTranscend(state)) {
+    state.milestones.transcendenceUnlocked = true;
+    addLog(state, 'Transcendence unlocked! Ascend beyond the Spire for Cosmic Cores & 6×6 Matrix.');
+  }
+
+  for (const node of Object.values(GRID_NODES)) {
+    if (state.rift.maxZoneAll >= node.unlockZone && !state.grid.unlockedNodes.includes(node.id)) {
+      state.grid.unlockedNodes.push(node.id);
+      addLog(state, `Discovered Resonance Node: ${node.name} (Zone ${node.unlockZone}).`);
+    }
+  }
+}
+
+function stepAutomation(state, mults = null) {
+  const perks = state.collapse.perks;
+  const auto = state.collapse.autoEnabled;
+  const focusLocked =
+    state.challenges.active === 'silent_forge' ||
+    state.challenges.active === 'singularity_debt' ||
+    state.challenges.active === 'omega_gauntlet';
+
+  if (perks.auto_focus > 0 && auto.focus && state.milestones.focusUnlocked && !focusLocked) {
+    const free = getUnassignedFocus(state);
+    if (free > 0) {
+      for (let i = 0; i < free; i++) {
+        let minCh = FOCUS_CHANNELS[0].id;
+        let minVal = state.focus.allocated[minCh];
+        for (const ch of FOCUS_CHANNELS) {
+          if (state.focus.allocated[ch.id] < minVal) {
+            minVal = state.focus.allocated[ch.id];
+            minCh = ch.id;
+          }
+        }
+        state.focus.allocated[minCh] += 1;
+      }
+    }
+  }
+
+  if (perks.auto_forge > 0 && auto.forge) {
+    buyMaxTiers(state, mults);
+  }
+
+  if (perks.auto_construct > 0 && auto.construct && state.milestones.riftUnlocked) {
+    let guard = 0;
+    while (guard < 5 && getConstructCost(state) <= state.aether * 0.35) {
+      buildConstructs(state, 1);
+      guard++;
+    }
+  }
+
+  // Transcendence Milestone 1: Auto-Relic Upgrades
+  if (hasTranscendenceMilestone(state, 'auto_relics') && auto.relics !== false && state.milestones.riftUnlocked) {
+    let rGuard = 0;
+    while (rGuard < 10) {
+      rGuard++;
+      const costs = [
+        { type: 'combat', cost: getRelicUpgradeCost(state.rift.relicCombatLvl) },
+        { type: 'forge', cost: getRelicUpgradeCost(state.rift.relicForgeLvl) },
+        { type: 'focus', cost: getRelicUpgradeCost(state.rift.relicFocusLvl) },
+      ].sort((a, b) => a.cost - b.cost);
+      if (state.rift.relicShards >= costs[0].cost) {
+        buyRelicUpgrade(state, costs[0].type);
+      } else {
+        break;
+      }
+    }
+  }
+}
+
+function tickSingleStep(state, rawDt) {
+  if (rawDt <= 0) return;
+
+  const mults = computeMultipliers(state);
+
+  // Overdrive time dilation (disabled during Shattered Time & Void Eclipse challenges)
+  let effectiveDt = rawDt;
+  const overdriveAllowed =
+    state.challenges.active !== 'shattered_time' && state.challenges.active !== 'void_eclipse';
+  if (overdriveAllowed && state.overdrive.active && state.overdrive.bankSeconds > 0) {
+    const used = Math.min(rawDt, state.overdrive.bankSeconds);
+    state.overdrive.bankSeconds = Math.max(0, state.overdrive.bankSeconds - used);
+    effectiveDt = used * BALANCE.overdriveMult + (rawDt - used);
+    if (state.overdrive.bankSeconds <= 0) {
+      state.overdrive.active = false;
+    }
+  } else {
+    state.overdrive.bankSeconds = Math.min(
+      mults.overdriveCap,
+      state.overdrive.bankSeconds + rawDt * mults.overdriveGenPerSec
+    );
+  }
+
+  state.totalPlayTime += rawDt;
+  state.runTime += rawDt;
+
+  // 1. Cascading Forge Tiers (top-down)
+  for (let i = FORGE_TIERS.length - 1; i >= 1; i--) {
+    const prod = getTierProduction(state, i, mults);
+    if (prod > 0) {
+      state.tiers[i - 1].amount += prod * effectiveDt;
+    }
+  }
+  const aetherProd = getTierProduction(state, 0, mults);
+  if (aetherProd > 0) {
+    const gain = aetherProd * effectiveDt;
+    state.aether += gain;
+    state.totalAetherRun += gain;
+    state.totalAetherAll += gain;
+    if (state.totalAetherRun > state.bestAetherRun) {
+      state.bestAetherRun = state.totalAetherRun;
+    }
+  }
+
+  // 2. Focus Channels
+  const focusLocked =
+    state.challenges.active === 'silent_forge' ||
+    state.challenges.active === 'singularity_debt' ||
+    state.challenges.active === 'omega_gauntlet';
+  if (state.milestones.focusUnlocked && !focusLocked) {
+    const imprintBonus = 4 + (state.collapse.perks.echo_imprint || 0) * 2;
+    for (const ch of FOCUS_CHANNELS) {
+      const alloc = state.focus.allocated[ch.id] || 0;
+      if (alloc <= 0) continue;
+
+      let remainingTime = effectiveDt;
+      let safety = 0;
+      while (remainingTime > 0 && safety < 30) {
+        safety++;
+        const lvl = state.focus.levels[ch.id] || 0;
+        const best = state.focus.bestLevels[ch.id] || 0;
+        const echoMult = lvl < best ? imprintBonus : 1;
+        const rate = alloc * mults.focusSpeedMult * echoMult;
+        const needed = getFocusChannelCost(ch, lvl) - state.focus.progress[ch.id];
+        const timeToLevel = needed / rate;
+
+        if (remainingTime >= timeToLevel) {
+          remainingTime -= timeToLevel;
+          state.focus.levels[ch.id] = lvl + 1;
+          state.focus.progress[ch.id] = 0;
+          if (lvl + 1 > best) {
+            state.focus.bestLevels[ch.id] = lvl + 1;
+          }
+        } else {
+          state.focus.progress[ch.id] += rate * remainingTime;
+          remainingTime = 0;
+        }
+      }
+    }
+  }
+
+  // 3. Temporal Incubators (real/offline time growth) & Thermal Flux Transmutation
+  stepIncubators(state, rawDt, mults);
+  if (state.milestones.gridUnlocked && mults.grid.isOverheated) {
+    state.grid.thermalFlux = (state.grid.thermalFlux || 0) + mults.grid.overheat * 0.5 * rawDt;
+  }
+
+  // 4. Eternity Milestone 3: Passive Singularity Stream (5%/min of pending Shards & Chronons)
+  if (hasEternityMilestone(state, 'passive_prestige')) {
+    const frac = (rawDt / 60) * 0.05;
+    const pendingShards = getCollapseReward(state, mults);
+    if (pendingShards > 0) {
+      const addS = pendingShards * frac;
+      state.collapse.shards += addS;
+      state.collapse.totalShards += addS;
+    }
+    const pendingChronons = getConvergenceReward(state, mults);
+    if (pendingChronons > 0) {
+      const addC = pendingChronons * frac;
+      state.convergence.chronons += addC;
+      state.convergence.totalChronons += addC;
+    }
+  }
+
+  // 4b. Transcendence Milestone 3: Passive Eternity Stream (5%/min of pending Eternity Essence)
+  if (hasTranscendenceMilestone(state, 'passive_eternity')) {
+    const frac = (rawDt / 60) * 0.05;
+    const pendingEssence = getEternityReward(state, mults);
+    if (pendingEssence > 0) {
+      const addE = pendingEssence * frac;
+      state.eternity.essence += addE;
+      state.eternity.totalEssence += addE;
+    }
+  }
+
+  // 5. Rift Expeditions combat
+  stepRiftCombat(state, effectiveDt, mults, {
+    onZoneCleared: () => checkUnlocks(state),
+    onChallengeCompleted: (ch) =>
+      addLog(state, `Challenge completed: ${ch.name}! Permanent reward unlocked.`),
+    onSpireCleared: (z) =>
+      addLog(state, `VICTORY! Cleared Zone ${z} — The Singularity Spire is complete! Transcendence awaits.`),
+    onOmegaCleared: (z) =>
+      addLog(state, `OMEGA VICTORY! Cleared Zone ${z} — The Omega Horizon is conquered! Endless Omega Mode unlocked.`),
+  });
+
+  // 6. Unlocks & Automation
+  checkUnlocks(state);
+  stepAutomation(state, mults);
+}
+
+/**
+ * Advances game state by dtSeconds deterministically.
+ * Large intervals (e.g., 8-hour sleep offline catch-up) are sub-stepped for accuracy.
+ */
+export function tick(state, dtSeconds) {
+  if (!Number.isFinite(dtSeconds) || dtSeconds <= 0) return;
+
+  if (dtSeconds <= 5.0) {
+    tickSingleStep(state, dtSeconds);
+    return;
+  }
+
+  const maxSteps = dtSeconds <= 1800 ? 5 : dtSeconds <= 3600 ? 10 : 50;
+  const stepSize = Math.max(5.0, dtSeconds / maxSteps);
+  let remaining = dtSeconds;
+  while (remaining > 0) {
+    const dt = Math.min(stepSize, remaining);
+    tickSingleStep(state, dt);
+    remaining -= dt;
+  }
+}
+
+export function applyOfflineProgress(state, now = Date.now()) {
+  const elapsedSec = Math.max(0, (now - (state.lastTickAt || now)) / 1000);
+  state.lastTickAt = now;
+  if (elapsedSec < 2) {
+    return { elapsedSec: 0, aetherGained: 0, zonesGained: 0, overdriveGained: 0 };
+  }
+
+  // Support up to 7 days of continuous offline progress for long-form idle play!
+  const capped = Math.min(elapsedSec, 86400 * 7);
+  const beforeAether = state.aether;
+  const beforeZone = state.rift.maxZoneRun;
+  const beforeBank = state.overdrive.bankSeconds;
+
+  const wasOverdrive = state.overdrive.active;
+  state.overdrive.active = false;
+
+  tick(state, capped);
+
+  const mults = computeMultipliers(state);
+  state.overdrive.bankSeconds = Math.min(
+    mults.overdriveCap,
+    state.overdrive.bankSeconds + capped * 0.05
+  );
+  state.overdrive.active = wasOverdrive && state.overdrive.bankSeconds > 0;
+
+  return {
+    elapsedSec: capped,
+    aetherGained: Math.max(0, state.aether - beforeAether),
+    zonesGained: Math.max(0, state.rift.maxZoneRun - beforeZone),
+    overdriveGained: Math.max(0, state.overdrive.bankSeconds - beforeBank),
+  };
+}
+
+// --- Forge, Focus, Grid & Overdrive Actions ---
+
+export function clickAether(state) {
+  const gain = getClickAether(state);
+  state.aether += gain;
+  state.totalAetherRun += gain;
+  state.totalAetherAll += gain;
+  if (state.totalAetherRun > state.bestAetherRun) {
+    state.bestAetherRun = state.totalAetherRun;
+  }
+  checkUnlocks(state);
+  return gain;
+}
+
+export function buyTier(state, tierId, count = 1, precomputedMults = null) {
+  if (!isTierUnlocked(state, tierId)) return 0;
+  const mults = precomputedMults || computeMultipliers(state);
+
+  let boughtNow = 0;
+  if (count === 'max') {
+    while (boughtNow < 100) {
+      const cost = getTierCost(state, tierId, mults);
+      if (state.aether < cost) break;
+      state.aether -= cost;
+      state.tiers[tierId].amount += 1;
+      state.tiers[tierId].bought += 1;
+      boughtNow++;
+    }
+  } else {
+    const n = Math.max(1, Number(count) || 1);
+    const totalCost = getTierBulkCost(state, tierId, n, mults);
+    if (state.aether >= totalCost) {
+      state.aether -= totalCost;
+      state.tiers[tierId].amount += n;
+      state.tiers[tierId].bought += n;
+      boughtNow = n;
+    }
+  }
+
+  return boughtNow;
+}
+
+export function buyMaxTiers(state, precomputedMults = null) {
+  const mults = precomputedMults || computeMultipliers(state);
+  let totalBought = 0;
+  for (let i = FORGE_TIERS.length - 1; i >= 0; i--) {
+    if (isTierUnlocked(state, i)) {
+      totalBought += buyTier(state, i, 'max', mults);
+    }
+  }
+  return totalBought;
+}
+
+export function allocateFocus(state, channelId, delta) {
+  if (!state.milestones.focusUnlocked) return false;
+  if (!(channelId in state.focus.allocated)) return false;
+
+  const current = state.focus.allocated[channelId];
+  if (delta > 0) {
+    const free = getUnassignedFocus(state);
+    const add = Math.min(delta, free);
+    if (add <= 0) return false;
+    state.focus.allocated[channelId] = current + add;
+    return true;
+  } else if (delta < 0) {
+    const sub = Math.min(-delta, current);
+    if (sub <= 0) return false;
+    state.focus.allocated[channelId] = current - sub;
+    return true;
+  }
+  return false;
+}
+
+export function clearAllFocus(state) {
+  for (const ch of FOCUS_CHANNELS) {
+    state.focus.allocated[ch.id] = 0;
+  }
+}
+
+export function balanceAllFocus(state) {
+  if (!state.milestones.focusUnlocked) return;
+  clearAllFocus(state);
+  const total = getMaxFocus(state);
+  const base = Math.floor(total / FOCUS_CHANNELS.length);
+  let rem = total % FOCUS_CHANNELS.length;
+  for (const ch of FOCUS_CHANNELS) {
+    state.focus.allocated[ch.id] = base + (rem > 0 ? 1 : 0);
+    if (rem > 0) rem--;
+  }
+}
+
+export function placeGridNode(state, cellIndex, nodeId) {
+  if (!state.milestones.gridUnlocked) return false;
+  const maxCells = getGridDimension(state) ** 2;
+  if (cellIndex < 0 || cellIndex >= maxCells) return false;
+
+  if (nodeId === null) {
+    state.grid.cells[cellIndex] = null;
+    return true;
+  }
+
+  if (!GRID_NODES[nodeId] || !state.grid.unlockedNodes.includes(nodeId)) return false;
+  if (state.grid.cells[cellIndex] === nodeId) return true;
+
+  const placed = countPlacedNode(state, nodeId);
+  if (placed >= getMaxCopiesPerNode(state)) return false;
+
+  state.grid.cells[cellIndex] = nodeId;
+  return true;
+}
+
+export function clearGrid(state) {
+  state.grid.cells = Array(36).fill(null);
+}
+
+export function saveGridLoadout(state, name) {
+  if (!state.grid.loadouts || !(name in state.grid.loadouts)) return false;
+  state.grid.loadouts[name] = state.grid.cells.slice(0, 36);
+  state.grid.activeLoadout = name;
+  return true;
+}
+
+export function loadGridLoadout(state, name) {
+  if (!state.grid.loadouts || !Array.isArray(state.grid.loadouts[name])) return false;
+  state.grid.cells = state.grid.loadouts[name].slice(0, 36);
+  state.grid.activeLoadout = name;
+  return true;
+}
+
+export function toggleOverdrive(state) {
+  if (state.challenges.active === 'shattered_time' || state.challenges.active === 'void_eclipse') {
+    state.overdrive.active = false;
+    return false;
+  }
+  if (state.overdrive.active) {
+    state.overdrive.active = false;
+    return false;
+  }
+  if (state.overdrive.bankSeconds >= 1) {
+    state.overdrive.active = true;
+    return true;
+  }
+  return false;
+}

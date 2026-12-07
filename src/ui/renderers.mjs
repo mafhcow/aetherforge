@@ -1,0 +1,1893 @@
+/**
+ * Persistent-DOM view renderers for every Aetherforge panel.
+ *
+ * CRITICAL DESIGN PRINCIPLE: Never overwrite interactive button containers with
+ * `.innerHTML` on the 20 FPS tick loop — doing so destroys buttons between
+ * mousedown and mouseup and cancels human clicks and hover tooltips!
+ * Instead, each panel lazily initializes its DOM structure once (or only when
+ * structural layout changes, such as 3x3 -> 4x4 -> 5x5 grid expansion) and
+ * patches text, widths, disabled flags, classes, and tooltip data in-place.
+ */
+
+import {
+  GAME_VERSION,
+  BALANCE,
+  FORGE_TIERS,
+  FOCUS_CHANNELS,
+  RIFT_STANCES,
+  RIFT_SECTORS,
+  GRID_NODES,
+  INCUBATORS,
+  COLLAPSE_PERKS,
+  CHALLENGES,
+  CONVERGENCE_UPGRADES,
+  ETERNITY_UPGRADES,
+  ETERNITY_MILESTONES,
+  TRANSCENDENCE_UPGRADES,
+  TRANSCENDENCE_MILESTONES,
+} from '../engine/config.mjs';
+import {
+  computeMultipliers,
+  isTierUnlocked,
+  getTierCost,
+  getTierBulkCost,
+  getTierProduction,
+  getClickAether,
+  getConstructCost,
+  getConstructStats,
+  getEnemyStats,
+  getRelicUpgradeCost,
+  getPerkCost,
+  getMetaUpgradeCost,
+  getEternityUpgradeCost,
+  getTranscendenceUpgradeCost,
+  getMaxFocus,
+  getUnassignedFocus,
+  getFocusChannelCost,
+  getGridDimension,
+  getMaxCopiesPerNode,
+  isIncubatorUnlocked,
+  getIncubatorTierCost,
+  getIncubatorMaturity,
+  getIncubatorYield,
+  getCurrentPhase,
+  canCollapse,
+  getCollapseReward,
+  canConverge,
+  getConvergenceReward,
+  canEternity,
+  getEternityReward,
+  hasEternityMilestone,
+  canTranscend,
+  getTranscendenceReward,
+  hasTranscendenceMilestone,
+} from '../engine/engine.mjs';
+import { countPlacedNode } from '../engine/grid.mjs';
+import { formatNumber, formatDuration } from '../engine/format.mjs';
+
+const $ = (id) => document.getElementById(id);
+
+function fmt(state, val, dec = 2) {
+  return formatNumber(val, state.settings.notation || 'standard', dec);
+}
+
+function setTip(el, title, body, formula = '') {
+  if (!el) return;
+  el.dataset.tipTitle = title;
+  el.dataset.tipBody = body;
+  el.dataset.tipFormula = formula;
+}
+
+function calcMaxAffordable(currency, currentLvl, maxLvl, costFn, cap = 200) {
+  let remaining = currency;
+  let lvl = currentLvl;
+  let count = 0;
+  let totalCost = 0;
+  while (count < cap && lvl < maxLvl) {
+    const c = costFn(lvl);
+    if (!Number.isFinite(c) || c <= 0 || remaining < c) break;
+    remaining -= c;
+    totalCost += c;
+    lvl += 1;
+    count += 1;
+  }
+  return { count, totalCost };
+}
+
+function getMaxAffordableTier(state, tierId, mults) {
+  const tier = FORGE_TIERS[tierId];
+  const extraScale =
+    state.challenges.active === 'entropy_surge'
+      ? 0.05
+      : state.challenges.active === 'singularity_debt'
+      ? 0.08
+      : state.challenges.active === 'cosmic_entropy'
+      ? 0.12
+      : 0;
+  const r = tier.costScale + extraScale;
+  let cost = getTierCost(state, tierId, mults);
+  let remaining = state.aether;
+  let count = 0;
+  let totalSpent = 0;
+  while (count < 100 && remaining >= cost) {
+    remaining -= cost;
+    totalSpent += cost;
+    cost *= r;
+    count++;
+  }
+  return { count, totalSpent, nextSingle: getTierCost(state, tierId, mults) };
+}
+
+function getNextGoalText(state) {
+  if (!state.milestones.focusUnlocked) {
+    return `Next Goal: Gather ${fmt(state, BALANCE.focusUnlockAether, 0)} Aether to unlock Focus Channels`;
+  }
+  if (!state.milestones.riftUnlocked) {
+    return `Next Goal: Gather ${fmt(state, BALANCE.riftUnlockAether, 0)} Aether to unlock Rift Expeditions`;
+  }
+  if (!state.milestones.gridUnlocked) {
+    return `Next Goal: Clear Rift Zone ${BALANCE.gridUnlockZone} to unlock the 3×3 Resonance Circuit Grid`;
+  }
+  if (!state.milestones.collapseUnlocked && state.collapse.count === 0) {
+    return `Next Goal: Clear Rift Zone ${BALANCE.collapseUnlockZone} to unlock Singularity Collapse`;
+  }
+  if (!state.milestones.incubatorsUnlocked) {
+    return `Next Goal: Clear Rift Zone ${BALANCE.incubatorUnlockZone} to unlock Temporal Incubators`;
+  }
+  if (!state.milestones.convergenceUnlocked && state.convergence.count === 0) {
+    return `Next Goal: Clear Zone ${BALANCE.convergenceUnlockZone} & ${fmt(state, BALANCE.convergenceUnlockAether)} Aether for Temporal Convergence`;
+  }
+  if (!state.milestones.eternityUnlocked && state.eternity.count === 0) {
+    return `Next Goal: Clear Zone ${BALANCE.eternityUnlockZone} & ${fmt(state, BALANCE.eternityUnlockAether)} Aether for Eternity Horizon`;
+  }
+  if (!state.milestones.transcendenceUnlocked && (state.transcendence?.count || 0) === 0) {
+    return `Next Goal: Conquer Zone ${BALANCE.transcendenceUnlockZone} & ${fmt(state, BALANCE.transcendenceUnlockAether)} Aether for Cosmic Transcendence (Best: Zone ${state.rift.maxZoneAll})`;
+  }
+  if (state.rift.maxZoneAll < 135) {
+    return `Next Goal: Push to Rift Zone 135 & unlock 6×6 Grid + Parallel Timeline III (Best: Zone ${state.rift.maxZoneAll})`;
+  }
+  if (state.rift.maxZoneAll < 166) {
+    return `Next Goal: Reach Rift Zone 166 to enter the Omega Horizon (Best: Zone ${state.rift.maxZoneAll})`;
+  }
+  if (!state.transcendence?.omegaCleared) {
+    return `Final Goal: Conquer Rift Zone ${BALANCE.omegaVictoryZone} — The Omega Horizon (Best: Zone ${state.rift.maxZoneAll})`;
+  }
+  return `Endless Omega Mode · Highest Zone: ${state.rift.maxZoneAll}`;
+}
+
+// --- Persistent DOM Caches ---
+const dom = {
+  autoStripBuilt: false,
+  autoStripNodes: {},
+  autoRelicBtn: null,
+  autoRelicText: null,
+  autoHarvestPill: null,
+  tiersBuilt: false,
+  tierNodes: [],
+  focusBuilt: false,
+  focusNodes: {},
+  riftCellsBuilt: false,
+  riftCellNodes: [],
+  sectorsBuilt: false,
+  sectorNodes: {},
+  stancesBuilt: false,
+  stanceNodes: {},
+  relicsBuilt: false,
+  relicNodes: {},
+  gridDimBuilt: 0,
+  gridCellNodes: [],
+  gridSummaryBuilt: false,
+  gridSummaryNodes: null,
+  loadoutTipsSet: false,
+  paletteBuilt: false,
+  paletteNodes: {},
+  incBuilt: false,
+  incNodes: {},
+  perksBuilt: false,
+  perkNodes: {},
+  challengesBuilt: false,
+  challengeNodes: {},
+  metaBuilt: false,
+  metaNodes: {},
+  eternityUpBuilt: false,
+  eternityUpNodes: {},
+  eternityMsBuilt: false,
+  eternityMsNodes: {},
+  transcendUpBuilt: false,
+  transcendUpNodes: {},
+  transcendMsBuilt: false,
+  transcendMsNodes: {},
+  statsBuilt: false,
+  statValNodes: [],
+  lastLogSig: '',
+  lastBreakdownSig: '',
+};
+
+function buildAutomationStripDom() {
+  const host = $('auto-strip-pills');
+  if (!host) return;
+  host.innerHTML = '';
+  dom.autoStripNodes = {};
+  const autoPerks = COLLAPSE_PERKS.filter((p) => p.isAutomation);
+  for (const p of autoPerks) {
+    const key = p.id.replace('auto_', '');
+    const shortName = p.name.replace(/^Automation:\s*/i, '');
+    const btn = document.createElement('button');
+    btn.className = 'auto-pill hidden';
+    btn.dataset.autoToggle = key;
+    btn.innerHTML = `<span class="auto-dot"></span><span class="auto-pill-text"></span>`;
+    host.appendChild(btn);
+    dom.autoStripNodes[p.id] = {
+      key,
+      shortName,
+      perk: p,
+      btn,
+      text: btn.querySelector('.auto-pill-text'),
+    };
+  }
+  const relicBtn = document.createElement('button');
+  relicBtn.className = 'auto-pill hidden';
+  relicBtn.dataset.autoToggle = 'relics';
+  relicBtn.innerHTML = `<span class="auto-dot"></span><span class="auto-pill-text"></span>`;
+  host.appendChild(relicBtn);
+  dom.autoRelicBtn = relicBtn;
+  dom.autoRelicText = relicBtn.querySelector('.auto-pill-text');
+
+  const harvestPill = document.createElement('span');
+  harvestPill.className = 'auto-pill passive hidden';
+  harvestPill.innerHTML = `<span class="auto-dot"></span><span>Auto-Harvest: ACTIVE</span>`;
+  setTip(
+    harvestPill,
+    'Auto-Harvest (Eternity Milestone 1)',
+    'Automatically harvests Temporal Incubators at 100% maturity while online or offline.'
+  );
+  host.appendChild(harvestPill);
+  dom.autoHarvestPill = harvestPill;
+  dom.autoStripBuilt = true;
+}
+
+export function renderAutomationStrip(state) {
+  const strip = $('automation-strip');
+  if (!strip) return;
+  if (!dom.autoStripBuilt) buildAutomationStripDom();
+
+  let anyVisible = false;
+  for (const [perkId, refs] of Object.entries(dom.autoStripNodes)) {
+    const owned = (state.collapse?.perks?.[perkId] || 0) > 0;
+    refs.btn.classList.toggle('hidden', !owned);
+    if (!owned) continue;
+    anyVisible = true;
+    const on = Boolean(state.collapse?.autoEnabled?.[refs.key]);
+    refs.btn.classList.toggle('on', on);
+    refs.btn.classList.toggle('off', !on);
+    refs.text.textContent = `${refs.shortName}: ${on ? 'ON' : 'OFF'}`;
+    setTip(
+      refs.btn,
+      `${refs.perk.name} (${on ? 'ON' : 'OFF'})`,
+      `${refs.perk.desc} Click to toggle ${on ? 'OFF' : 'ON'}.`
+    );
+  }
+
+  const hasAutoRelics = hasTranscendenceMilestone(state, 'auto_relics');
+  if (dom.autoRelicBtn) {
+    dom.autoRelicBtn.classList.toggle('hidden', !hasAutoRelics);
+    if (hasAutoRelics) {
+      anyVisible = true;
+      const on = state.collapse?.autoEnabled?.relics !== false;
+      dom.autoRelicBtn.classList.toggle('on', on);
+      dom.autoRelicBtn.classList.toggle('off', !on);
+      dom.autoRelicText.textContent = `Auto-Relics: ${on ? 'ON' : 'OFF'}`;
+      setTip(
+        dom.autoRelicBtn,
+        `Auto-Relic Upgrades (${on ? 'ON' : 'OFF'})`,
+        `Transcendence Milestone 1: Automatically purchases affordable Relic Shard upgrades every tick. Click to toggle ${on ? 'OFF' : 'ON'}.`
+      );
+    }
+  }
+
+  const hasAutoHarvest = hasEternityMilestone(state, 'auto_harvest');
+  if (dom.autoHarvestPill) {
+    dom.autoHarvestPill.classList.toggle('hidden', !hasAutoHarvest);
+    if (hasAutoHarvest) anyVisible = true;
+  }
+
+  strip.classList.toggle('hidden', !anyVisible);
+}
+
+export function renderSaveBadge(lastSaveAt, lastSaveStorage) {
+  const secAgo = Math.floor((Date.now() - lastSaveAt) / 1000);
+  const target = lastSaveStorage === 'cookie' ? 'Cookies' : 'Local';
+  $('save-status').textContent = `Saved (${target}) · ${secAgo}s ago`;
+}
+
+export function renderHeader(state, { lastSaveAt, lastSaveStorage }) {
+  const mults = computeMultipliers(state);
+  const aetherRate = getTierProduction(state, 0, mults) * (state.overdrive.active ? BALANCE.overdriveMult : 1);
+
+  $('hdr-aether').textContent = fmt(state, state.aether);
+  $('hdr-aether-rate').textContent = `+${fmt(state, aetherRate)}/s`;
+
+  const goalEl = $('goal-banner-text');
+  if (goalEl) goalEl.textContent = getNextGoalText(state);
+
+  const PHASE_LABELS = [
+    'Phase I · The Ignition',
+    'Phase II · Resonance Circuit',
+    'Phase III · Singularity Collapse',
+    'Phase IV · Temporal Convergence',
+    'Phase V · Astral Sanctum',
+    'Phase VI · Eternity Horizon',
+    'Phase VII · The Singularity Spire',
+    'Phase VIII · Cosmic Transcendence',
+    'Phase IX · Parallel Timeline III',
+    'Phase X · Omega Horizon',
+  ];
+  const phaseNum = getCurrentPhase(state);
+  $('phase-label').textContent = PHASE_LABELS[Math.max(0, Math.min(PHASE_LABELS.length - 1, phaseNum - 1))];
+
+  const verEl = $('game-version');
+  if (verEl && verEl.textContent !== `v${GAME_VERSION}`) {
+    verEl.textContent = `v${GAME_VERSION}`;
+  }
+
+  const transCount = state.transcendence?.count || 0;
+
+  $('hdr-zone-pill').classList.toggle('hidden', !state.milestones.riftUnlocked);
+  if (state.milestones.riftUnlocked) {
+    $('hdr-zone').textContent = `Z${state.rift.zone} · ${state.rift.cell}/${BALANCE.cellsPerZone}`;
+    $('hdr-relics').textContent = `${fmt(state, state.rift.relicShards, 0)} Relics`;
+  }
+
+  const showShards = state.milestones.collapseUnlocked || state.collapse.count > 0 || state.convergence.count > 0 || state.eternity.count > 0 || transCount > 0;
+  $('hdr-shards-pill').classList.toggle('hidden', !showShards);
+  if (showShards) {
+    $('hdr-shards').textContent = fmt(state, state.collapse.shards, 0);
+    const next = getCollapseReward(state, mults);
+    $('hdr-shards-next').textContent = next > 0 ? `+${fmt(state, next, 0)} on Collapse` : `Reach Zone ${BALANCE.collapseUnlockZone}`;
+  }
+
+  const showChronons = state.milestones.convergenceUnlocked || state.convergence.count > 0 || state.eternity.count > 0 || transCount > 0;
+  $('hdr-chronons-pill').classList.toggle('hidden', !showChronons);
+  if (showChronons) {
+    $('hdr-chronons').textContent = fmt(state, state.convergence.chronons, 0);
+    const nextC = getConvergenceReward(state, mults);
+    $('hdr-chronons-next').textContent = nextC > 0 ? `+${fmt(state, nextC, 0)} on Converge` : `Zone ${BALANCE.convergenceUnlockZone}`;
+  }
+
+  const showEternity = state.milestones.eternityUnlocked || state.eternity.count > 0 || transCount > 0;
+  $('hdr-eternity-pill').classList.toggle('hidden', !showEternity);
+  if (showEternity) {
+    $('hdr-eternity').textContent = fmt(state, state.eternity.essence, 0);
+    const nextE = getEternityReward(state, mults);
+    $('hdr-eternity-next').textContent = nextE > 0 ? `+${fmt(state, nextE, 0)} on Eternity` : `Zone ${BALANCE.eternityUnlockZone}`;
+  }
+
+  const showCores = state.milestones.transcendenceUnlocked || transCount > 0;
+  $('hdr-cores-pill').classList.toggle('hidden', !showCores);
+  if (showCores) {
+    $('hdr-cores').textContent = fmt(state, state.transcendence?.cores || 0, 0);
+    const nextT = getTranscendenceReward(state, mults);
+    $('hdr-cores-next').textContent = nextT > 0 ? `+${fmt(state, nextT, 0)} on Transcend` : `Zone ${BALANCE.transcendenceUnlockZone}`;
+  }
+
+  const odBtn = $('btn-overdrive');
+  odBtn.classList.toggle('active', state.overdrive.active);
+  $('od-label').textContent = state.overdrive.active
+    ? `OVERDRIVE ${BALANCE.overdriveMult}× (${Math.ceil(state.overdrive.bankSeconds)}s)`
+    : `Overdrive: ${Math.floor(state.overdrive.bankSeconds)}s / ${mults.overdriveCap}s`;
+  setTip(
+    odBtn,
+    'Temporal Overdrive (Hotkey: O)',
+    'Spend stored Overdrive seconds to accelerate Forge production, Focus training, and Rift combat by 3.5×. Charges passively (+' +
+      mults.overdriveGenPerSec.toFixed(2) +
+      's/s) and stores an extra 5% of offline time.',
+    `Bank: ${Math.floor(state.overdrive.bankSeconds)}s / ${mults.overdriveCap}s`
+  );
+
+  const chBanner = $('challenge-banner');
+  if (state.challenges.active) {
+    const ch = CHALLENGES.find((c) => c.id === state.challenges.active);
+    chBanner.classList.remove('hidden');
+    $('challenge-banner-text').textContent = `Active Challenge: ${ch.name} — Goal: Clear Zone ${ch.goalZone} (Current Best: ${state.rift.maxZoneRun})`;
+  } else {
+    chBanner.classList.add('hidden');
+  }
+
+  renderSaveBadge(lastSaveAt, lastSaveStorage);
+}
+
+export function renderTabs(state, activeTab, { riftSubTab = 'expeditions', prestigeSubTab = 'collapse' } = {}) {
+  const transCount = state.transcendence?.count || 0;
+  const showInc = state.milestones.incubatorsUnlocked || state.convergence.count > 0 || state.eternity.count > 0 || transCount > 0;
+  const anyRipe = showInc && INCUBATORS.some((inc) => isIncubatorUnlocked(state, inc) && getIncubatorMaturity(state, inc) >= 1.0);
+
+  $('tab-btn-rift').classList.toggle('hidden', !state.milestones.riftUnlocked);
+  $('tab-btn-rift').classList.toggle('pulse', anyRipe && activeTab !== 'rift');
+
+  const riftSubWrap = $('rift-subtabs');
+  if (riftSubWrap) {
+    riftSubWrap.classList.toggle('hidden', !showInc);
+    $('subtab-rift-incubators').classList.toggle('pulse', anyRipe && !(activeTab === 'rift' && riftSubTab === 'incubators'));
+  }
+
+  $('tab-btn-grid').classList.toggle('hidden', !state.milestones.gridUnlocked);
+
+  const showCollapse = state.milestones.collapseUnlocked || state.collapse.count > 0 || state.convergence.count > 0 || state.eternity.count > 0 || transCount > 0;
+  const showConv = state.milestones.convergenceUnlocked || state.convergence.count > 0 || state.eternity.count > 0 || transCount > 0 || state.rift.maxZoneAll >= 22;
+  const showEter = state.milestones.eternityUnlocked || state.eternity.count > 0 || transCount > 0 || state.rift.maxZoneAll >= 60;
+  const showTrans = state.milestones.transcendenceUnlocked || transCount > 0 || state.eternity?.spireCleared || state.rift.maxZoneAll >= 92;
+
+  const readyCollapse = showCollapse && canCollapse(state);
+  const readyConv = showConv && canConverge(state);
+  const readyEter = showEter && canEternity(state);
+  const readyTrans = showTrans && canTranscend(state);
+
+  const showPrestige = showCollapse || showConv || showEter || showTrans;
+  $('tab-btn-prestige').classList.toggle('hidden', !showPrestige);
+  $('tab-btn-prestige').classList.toggle('pulse', (readyCollapse || readyConv || readyEter || readyTrans) && activeTab !== 'prestige');
+
+  $('subtab-prestige-collapse').classList.toggle('hidden', !showCollapse);
+  $('subtab-prestige-collapse').classList.toggle('pulse', readyCollapse && !(activeTab === 'prestige' && prestigeSubTab === 'collapse'));
+
+  $('subtab-prestige-convergence').classList.toggle('hidden', !showConv);
+  $('subtab-prestige-convergence').classList.toggle('pulse', readyConv && !(activeTab === 'prestige' && prestigeSubTab === 'convergence'));
+
+  $('subtab-prestige-eternity').classList.toggle('hidden', !showEter);
+  $('subtab-prestige-eternity').classList.toggle('pulse', readyEter && !(activeTab === 'prestige' && prestigeSubTab === 'eternity'));
+
+  $('subtab-prestige-transcendence').classList.toggle('hidden', !showTrans);
+  $('subtab-prestige-transcendence').classList.toggle('pulse', readyTrans && !(activeTab === 'prestige' && prestigeSubTab === 'transcendence'));
+}
+
+function buildForgeDom() {
+  const host = $('tiers-list');
+  host.innerHTML = '';
+  dom.tierNodes = FORGE_TIERS.map((tier) => {
+    const row = document.createElement('div');
+    row.className = 'tier-row';
+    row.innerHTML = `
+      <div>
+        <div class="tier-top">
+          <span class="tier-tag">${tier.short}</span>
+          <span class="tier-name">${tier.name}</span>
+          <span class="muted tier-counts"></span>
+        </div>
+        <div class="tier-meta">
+          <span class="tier-desc"></span>
+          <span class="tier-prod"></span>
+        </div>
+        <div class="tier-milestone-bar">
+          <div class="tier-milestone-fill"></div>
+        </div>
+      </div>
+      <button class="btn-primary btn-buy-tier" data-tier-buy="${tier.id}"></button>
+    `;
+    host.appendChild(row);
+    return {
+      row,
+      counts: row.querySelector('.tier-counts'),
+      desc: row.querySelector('.tier-desc'),
+      prod: row.querySelector('.tier-prod'),
+      barWrap: row.querySelector('.tier-milestone-bar'),
+      barFill: row.querySelector('.tier-milestone-fill'),
+      btn: row.querySelector('.btn-buy-tier'),
+    };
+  });
+  dom.tiersBuilt = true;
+}
+
+export function renderForge(state) {
+  if (!dom.tiersBuilt) buildForgeDom();
+
+  const mults = computeMultipliers(state);
+  $('gather-amount').textContent = `+${fmt(state, getClickAether(state, mults))} Aether`;
+  setTip(
+    $('btn-gather'),
+    'Condense Aether (Hotkey: Space)',
+    'Manually gather raw Aether. Scales with your Forge Output and Spark Emitter production so manual clicks stay useful early on.'
+  );
+
+  // Sync buy mode active chip
+  for (const el of $('buy-mode-group').querySelectorAll('[data-buy]')) {
+    el.classList.toggle('active', el.dataset.buy === state.settings.buyMode);
+  }
+
+  const mode = state.settings.buyMode;
+  let lockedTiersShown = 0;
+  FORGE_TIERS.forEach((tier, i) => {
+    const refs = dom.tierNodes[i];
+    const unlocked = isTierUnlocked(state, tier.id);
+    const entry = state.tiers[tier.id];
+
+    refs.row.classList.toggle('locked', !unlocked);
+
+    if (!unlocked) {
+      if (lockedTiersShown >= 2) {
+        refs.row.classList.add('hidden');
+        return;
+      }
+      lockedTiersShown++;
+      refs.row.classList.remove('hidden');
+      refs.counts.textContent = '';
+      refs.desc.textContent = `Unlocks at Rift Zone ${tier.unlockZone} & ${fmt(state, tier.unlockAether * 0.5)} Aether`;
+      refs.prod.textContent = '';
+      refs.barWrap.classList.add('hidden');
+      refs.btn.disabled = true;
+      refs.btn.textContent = 'Locked';
+      setTip(
+        refs.row,
+        `${tier.name} (${tier.short}) — Locked`,
+        tier.desc,
+        `Requires Rift Zone ${tier.unlockZone} & ${fmt(state, tier.unlockAether * 0.5)} Aether in a single run.`
+      );
+      return;
+    }
+
+    refs.row.classList.remove('hidden');
+
+    refs.barWrap.classList.remove('hidden');
+    const prod = getTierProduction(state, tier.id, mults);
+    const targetName = tier.id === 0 ? 'Aether/s' : `${FORGE_TIERS[tier.id - 1].short}/s`;
+    const milestones = Math.floor(entry.bought / tier.milestoneStep);
+    const progressInStep = entry.bought % tier.milestoneStep;
+    const pct = (progressInStep / tier.milestoneStep) * 100;
+    const milestoneBonus =
+      milestones <= 10
+        ? Math.pow(tier.milestoneMult, milestones)
+        : Math.pow(tier.milestoneMult, 10) * Math.pow(1 + (milestones - 10) * 0.5, 2);
+
+    refs.counts.textContent = `×${fmt(state, entry.amount, 1)} (${entry.bought} bought · ${fmt(state, milestoneBonus, 1)}×)`;
+    refs.desc.textContent = `${tier.desc} `;
+    refs.prod.textContent = `+${fmt(state, prod)} ${targetName}`;
+    refs.barFill.style.width = `${pct}%`;
+
+    let affordable = false;
+    let label = '';
+    if (mode === 'max') {
+      const maxInfo = getMaxAffordableTier(state, tier.id, mults);
+      affordable = maxInfo.count > 0;
+      label =
+        maxInfo.count > 0
+          ? `Buy Max (+${maxInfo.count}) · ${fmt(state, maxInfo.totalSpent)}`
+          : `Buy Max (${fmt(state, maxInfo.nextSingle)})`;
+    } else {
+      const n = Number(mode) || 1;
+      const cost = getTierBulkCost(state, tier.id, n, mults);
+      affordable = state.aether >= cost;
+      label = `Buy ×${n} (${fmt(state, cost)})`;
+    }
+
+    refs.btn.disabled = !affordable;
+    refs.btn.textContent = label;
+
+    setTip(
+      refs.row,
+      `${tier.name} (${tier.short})`,
+      `${tier.desc} Every ${tier.milestoneStep} purchased multiplies this tier's output by ${tier.milestoneMult}× (${progressInStep}/${tier.milestoneStep} to next milestone).`,
+      `Base Prod: ${tier.baseProd}/s · Cost Scale: ${tier.costScale}× · Current Output: +${fmt(state, prod)} ${targetName}`
+    );
+  });
+}
+
+function buildFocusDom() {
+  const host = $('focus-list');
+  host.innerHTML = '';
+  dom.focusNodes = {};
+  for (const ch of FOCUS_CHANNELS) {
+    const row = document.createElement('div');
+    row.className = 'focus-row';
+    row.innerHTML = `
+      <div class="focus-row-head">
+        <div>
+          <span class="focus-name" style="color:${ch.color}">${ch.name}</span>
+          <span class="muted focus-lvl"> Lv.0</span>
+          <span class="focus-echo hidden"></span>
+        </div>
+        <div class="focus-alloc-btns">
+          <button class="chip" data-focus-ch="${ch.id}" data-focus-delta="-5">-5</button>
+          <button class="chip" data-focus-ch="${ch.id}" data-focus-delta="-1">-</button>
+          <span class="focus-pool-pill focus-alloc-val">0</span>
+          <button class="chip" data-focus-ch="${ch.id}" data-focus-delta="1">+</button>
+          <button class="chip" data-focus-ch="${ch.id}" data-focus-delta="5">+5</button>
+        </div>
+      </div>
+      <div class="focus-bar-track">
+        <div class="focus-bar-fill" style="background:${ch.color}"></div>
+      </div>
+      <div class="focus-row-foot">
+        <span class="focus-eff"></span>
+        <span class="focus-pct">0%</span>
+      </div>
+    `;
+    host.appendChild(row);
+    const btns = row.querySelectorAll('button');
+    dom.focusNodes[ch.id] = {
+      row,
+      lvl: row.querySelector('.focus-lvl'),
+      echo: row.querySelector('.focus-echo'),
+      allocVal: row.querySelector('.focus-alloc-val'),
+      btnSub5: btns[0],
+      btnSub1: btns[1],
+      btnAdd1: btns[2],
+      btnAdd5: btns[3],
+      fill: row.querySelector('.focus-bar-fill'),
+      eff: row.querySelector('.focus-eff'),
+      pct: row.querySelector('.focus-pct'),
+    };
+  }
+  dom.focusBuilt = true;
+}
+
+export function renderFocus(state) {
+  const unlocked = state.milestones.focusUnlocked;
+  $('focus-locked').classList.toggle('hidden', unlocked);
+  $('focus-list').classList.toggle('hidden', !unlocked);
+  $('focus-controls').classList.toggle('hidden', !unlocked);
+  if (!unlocked) {
+    const reqText = `${fmt(state, BALANCE.focusUnlockAether, 0)} Aether`;
+    $('focus-subtitle').textContent = `Unlocks at ${reqText}. Allocate Focus to continuously train multipliers.`;
+    const reqEl = $('focus-locked-req');
+    if (reqEl) reqEl.textContent = reqText;
+    return;
+  }
+
+  if (!dom.focusBuilt) buildFocusDom();
+
+  const maxFocus = getMaxFocus(state);
+  const free = getUnassignedFocus(state);
+  const mults = computeMultipliers(state);
+  const isLocked =
+    state.challenges.active === 'silent_forge' ||
+    state.challenges.active === 'singularity_debt' ||
+    state.challenges.active === 'omega_gauntlet';
+
+  $('focus-subtitle').textContent = isLocked
+    ? 'LOCKED by active Challenge!'
+    : `Focus Speed: ${fmt(state, mults.focusSpeedMult)}× · Echo Memory gives ${4 + (state.collapse.perks.echo_imprint || 0) * 2}× catch-up.`;
+  $('focus-pool-label').textContent = `Free: ${free} / ${maxFocus}`;
+
+  for (const ch of FOCUS_CHANNELS) {
+    const refs = dom.focusNodes[ch.id];
+    const lvl = state.focus.levels[ch.id] || 0;
+    const best = state.focus.bestLevels[ch.id] || 0;
+    const alloc = state.focus.allocated[ch.id] || 0;
+    const prog = state.focus.progress[ch.id] || 0;
+    const needed = getFocusChannelCost(ch, lvl);
+    const pct = Math.min(100, (prog / needed) * 100);
+    const eff = ch.effectPerLevel(lvl);
+    const echoActive = lvl < best;
+
+    refs.lvl.textContent = ` Lv.${lvl}`;
+    refs.echo.classList.toggle('hidden', !echoActive);
+    if (echoActive) refs.echo.textContent = `Echo → Lv.${best}`;
+
+    refs.allocVal.textContent = String(alloc);
+    refs.btnSub5.disabled = alloc <= 0;
+    refs.btnSub1.disabled = alloc <= 0;
+    refs.btnAdd1.disabled = free <= 0 || isLocked;
+    refs.btnAdd5.disabled = free <= 0 || isLocked;
+
+    refs.fill.style.width = `${pct.toFixed(1)}%`;
+    refs.eff.textContent = ch.formatEffect(eff);
+    refs.pct.textContent = `${pct.toFixed(0)}%`;
+
+    setTip(
+      refs.row,
+      `${ch.name} (Lv.${lvl})`,
+      `${ch.desc} Allocating more Focus fills the bar faster. Highest level ever reached (Lv.${best}) leaves an Echo Imprint for faster post-Collapse recovery.`,
+      `Progress: ${fmt(state, prog, 0)} / ${fmt(state, needed, 0)} · Effect: ${ch.formatEffect(eff)}`
+    );
+  }
+}
+
+function buildRiftDom() {
+  if (!dom.riftCellsBuilt) {
+    const host = $('rift-cells');
+    host.innerHTML = '';
+    dom.riftCellNodes = [];
+    for (let c = 1; c <= BALANCE.cellsPerZone; c++) {
+      const el = document.createElement('div');
+      el.className = 'zone-cell' + (c === BALANCE.cellsPerZone ? ' boss' : '');
+      el.textContent = c === BALANCE.cellsPerZone ? '★' : '';
+      host.appendChild(el);
+      dom.riftCellNodes.push(el);
+    }
+    dom.riftCellsBuilt = true;
+  }
+
+  if (!dom.sectorsBuilt) {
+    const host = $('sector-grid');
+    host.innerHTML = '';
+    dom.sectorNodes = {};
+    for (const sec of RIFT_SECTORS) {
+      const btn = document.createElement('button');
+      btn.className = 'stance-btn';
+      btn.dataset.sector = sec.id;
+      btn.textContent = sec.name;
+      setTip(
+        btn,
+        `Rift Sector: ${sec.name}`,
+        sec.desc,
+        `Enemies: ${sec.hpMult}× HP / ${sec.atkMult}× ATK · Loot: ${sec.lootMult}× · Zone Skip: +${sec.zoneSkip} · Overdrive: ${sec.odMult}×`
+      );
+      host.appendChild(btn);
+      dom.sectorNodes[sec.id] = btn;
+    }
+    dom.sectorsBuilt = true;
+  }
+
+  if (!dom.stancesBuilt) {
+    const host = $('stance-grid');
+    host.innerHTML = '';
+    dom.stanceNodes = {};
+    for (const st of RIFT_STANCES) {
+      const btn = document.createElement('button');
+      btn.className = 'stance-btn';
+      btn.dataset.stance = st.id;
+      btn.textContent = st.name;
+      setTip(
+        btn,
+        `Squad Stance: ${st.name}`,
+        st.desc,
+        `ATK: ${st.atkMult}× · DEF/HP: ${st.defMult}× · Loot: ${st.lootMult}×`
+      );
+      host.appendChild(btn);
+      dom.stanceNodes[st.id] = btn;
+    }
+    dom.stancesBuilt = true;
+  }
+
+  if (!dom.relicsBuilt) {
+    const host = $('relic-list');
+    host.innerHTML = '';
+    dom.relicNodes = {};
+    const items = [
+      { id: 'forge', name: 'Relic Resonator' },
+      { id: 'combat', name: 'Aether Plating' },
+      { id: 'focus', name: 'Neural Conduit' },
+    ];
+    for (const item of items) {
+      const row = document.createElement('div');
+      row.className = 'upgrade-row';
+      row.innerHTML = `
+        <div>
+          <h4>${item.name} <span class="muted relic-lvl">Lv.0</span></h4>
+          <p class="muted relic-desc"></p>
+        </div>
+        <div class="upgrade-actions">
+          <button class="btn-primary" data-relic="${item.id}"></button>
+          <button class="btn-max-sm" data-relic-max="${item.id}">Max</button>
+        </div>
+      `;
+      host.appendChild(row);
+      dom.relicNodes[item.id] = {
+        row,
+        lvl: row.querySelector('.relic-lvl'),
+        desc: row.querySelector('.relic-desc'),
+        btn: row.querySelector('[data-relic]'),
+        btnMax: row.querySelector('[data-relic-max]'),
+      };
+    }
+    dom.relicsBuilt = true;
+  }
+}
+
+export function renderRift(state) {
+  buildRiftDom();
+
+  const mults = computeMultipliers(state);
+  const cStats = getConstructStats(state, mults);
+  const eStats = getEnemyStats(state);
+
+  $('rift-zone-title').textContent = `Rift Zone ${state.rift.zone} (Cell ${state.rift.cell}/${BALANCE.cellsPerZone})`;
+  $('rift-max-zone').textContent = `Best Zone: ${state.rift.maxZoneRun} (Ever: ${state.rift.maxZoneAll})`;
+
+  for (let c = 1; c <= BALANCE.cellsPerZone; c++) {
+    const cellEl = dom.riftCellNodes[c - 1];
+    cellEl.classList.toggle('cleared', c < state.rift.cell);
+    cellEl.classList.toggle('current', c === state.rift.cell);
+  }
+
+  $('rift-construct-count').textContent = String(state.rift.constructs);
+  $('rift-construct-atk').textContent = `${fmt(state, cStats.attack)} ATK · ${mults.attackSpeed.toFixed(2)}/s`;
+  const cPct = cStats.maxHp > 0 ? Math.max(0, Math.min(100, (state.rift.constructHp / cStats.maxHp) * 100)) : 0;
+  $('rift-construct-hp-bar').style.width = `${cPct}%`;
+  $('rift-construct-hp-text').textContent = `${fmt(state, state.rift.constructHp)} / ${fmt(state, cStats.maxHp)} HP`;
+
+  $('rift-enemy-name').textContent = eStats.isBoss ? `★ Zone ${state.rift.zone} Boss` : `Rift Sentinel #${state.rift.cell}`;
+  $('rift-enemy-atk').textContent = `${fmt(state, eStats.attack)} ATK`;
+  const ePct = state.rift.enemyMaxHp > 0 ? Math.max(0, Math.min(100, (state.rift.enemyHp / state.rift.enemyMaxHp) * 100)) : 0;
+  $('rift-enemy-hp-bar').style.width = `${ePct}%`;
+  $('rift-enemy-hp-text').textContent = `${fmt(state, state.rift.enemyHp)} / ${fmt(state, state.rift.enemyMaxHp)} HP`;
+
+  setTip(
+    $('rift-construct-card'),
+    'Construct Squad Combat Stats',
+    'Click to open the full live step-by-step Rift Combat Breakdown (ATK, HP, and Attack Speed multipliers).'
+  );
+  setTip(
+    $('rift-enemy-card'),
+    eStats.isBoss ? `Zone ${state.rift.zone} Boss Stats` : `Rift Sentinel #${state.rift.cell} Stats`,
+    'Click to open the full live step-by-step Rift Combat Breakdown (Enemy scaling, Zone Walls, Sector, and Relic Shard drop multipliers).'
+  );
+
+  $('rift-status-badge').textContent =
+    state.rift.constructs === 0
+      ? 'DEPLOY'
+      : state.rift.respawnTimer > 0
+      ? `REFORM ${state.rift.respawnTimer.toFixed(1)}s`
+      : 'ENGAGED';
+
+  const curSector = state.rift.sector || 'core';
+  for (const sec of RIFT_SECTORS) {
+    dom.sectorNodes[sec.id].classList.toggle('active', sec.id === curSector);
+  }
+  for (const st of RIFT_STANCES) {
+    dom.stanceNodes[st.id].classList.toggle('active', st.id === state.rift.stance);
+  }
+
+  const cCost = getConstructCost(state);
+  $('construct-cost').textContent = fmt(state, cCost);
+  $('btn-build-construct').disabled = state.aether < cCost;
+  $('btn-build-construct-max').disabled = state.aether < cCost;
+  setTip(
+    $('btn-build-construct'),
+    'Deploy Construct (+1)',
+    'Adds 1 Construct to your Rift Squad, boosting total Attack and Max HP (with a +2% squad synergy per Construct).',
+    `Next Cost: ${fmt(state, cCost)} Aether`
+  );
+  setTip(
+    $('btn-build-construct-max'),
+    'Deploy Max Constructs',
+    'Deploys as many Constructs as your current Aether can afford (up to 50 per click).'
+  );
+
+  $('relic-shard-count').textContent = `${fmt(state, state.rift.relicShards, 0)} Shards`;
+  const relicData = [
+    {
+      id: 'forge',
+      lvl: state.rift.relicForgeLvl,
+      desc: `+55% Forge Output per level (Current: ${(1 + state.rift.relicForgeLvl * 0.55).toFixed(2)}×)`,
+      tip: 'Run-long upgrade spent with Relic Shards. Multiplies all Aether Conduit output.',
+    },
+    {
+      id: 'combat',
+      lvl: state.rift.relicCombatLvl,
+      desc: `+65% Construct Attack & HP per level (Current: ${(1 + state.rift.relicCombatLvl * 0.65).toFixed(2)}×)`,
+      tip: 'Run-long upgrade spent with Relic Shards. Multiplies Construct Attack and Max HP.',
+    },
+    {
+      id: 'focus',
+      lvl: state.rift.relicFocusLvl,
+      desc: `+2 Max Focus & +15% Focus Speed per level (Current: +${state.rift.relicFocusLvl * 2} Focus)`,
+      tip: 'Run-long upgrade spent with Relic Shards. Expands your Focus Pool and speeds up all 4 channels.',
+    },
+  ];
+  let anyRelicAffordable = false;
+  for (const r of relicData) {
+    const refs = dom.relicNodes[r.id];
+    const cost = getRelicUpgradeCost(r.lvl);
+    const maxInfo = calcMaxAffordable(state.rift.relicShards, r.lvl, Infinity, getRelicUpgradeCost);
+    if (maxInfo.count > 0) anyRelicAffordable = true;
+    refs.lvl.textContent = `Lv.${r.lvl}`;
+    refs.desc.textContent = r.desc;
+    refs.btn.disabled = state.rift.relicShards < cost;
+    refs.btn.textContent = `${fmt(state, cost, 0)} Shards`;
+    refs.btnMax.disabled = maxInfo.count <= 0;
+    refs.btnMax.textContent = maxInfo.count > 0 ? `Max (+${maxInfo.count})` : 'Max';
+    setTip(
+      refs.row,
+      refs.row.querySelector('h4').textContent,
+      r.tip,
+      `Next Cost: ${fmt(state, cost, 0)} Relic Shards${maxInfo.count > 0 ? ` · Max Affordable: +${maxInfo.count} (${fmt(state, maxInfo.totalCost, 0)} Shards)` : ''}`
+    );
+  }
+  const relicBuyAllBtn = $('btn-relic-buy-all');
+  if (relicBuyAllBtn) {
+    relicBuyAllBtn.disabled = !anyRelicAffordable;
+    setTip(
+      relicBuyAllBtn,
+      'Buy All Max Relic Upgrades',
+      'Repeatedly purchases the cheapest affordable Relic Enhancement across Forge, Combat, and Focus until out of Shards.'
+    );
+  }
+}
+
+function buildGridDom(dim) {
+  const gridEl = $('resonance-grid');
+  gridEl.innerHTML = '';
+  gridEl.style.gridTemplateColumns = `repeat(${dim}, 1fr)`;
+  gridEl.style.maxWidth = dim === 6 ? '540px' : dim === 5 ? '500px' : dim === 4 ? '440px' : '380px';
+  gridEl.classList.toggle('dim-6', dim >= 6);
+  dom.gridCellNodes = [];
+  for (let i = 0; i < dim * dim; i++) {
+    const btn = document.createElement('button');
+    btn.className = 'grid-cell';
+    btn.dataset.cell = String(i);
+    btn.innerHTML = `
+      <span class="grid-cell-power"></span>
+      <span class="grid-cell-symbol"></span>
+      <span class="grid-cell-name"></span>
+    `;
+    gridEl.appendChild(btn);
+    dom.gridCellNodes.push({
+      btn,
+      power: btn.querySelector('.grid-cell-power'),
+      symbol: btn.querySelector('.grid-cell-symbol'),
+      name: btn.querySelector('.grid-cell-name'),
+    });
+  }
+  dom.gridDimBuilt = dim;
+}
+
+function buildPaletteDom() {
+  const host = $('node-palette');
+  host.innerHTML = '';
+  dom.paletteNodes = {};
+  for (const node of Object.values(GRID_NODES)) {
+    const btn = document.createElement('button');
+    btn.className = 'palette-item';
+    btn.dataset.nodeId = node.id;
+    btn.innerHTML = `
+      <div>
+        <div>
+          <strong style="color:${node.color}">${node.symbol} ${node.name}</strong>
+          <span class="muted pal-meta"></span>
+        </div>
+        <div class="muted">${node.desc}</div>
+      </div>
+      <span class="chip pal-badge">Select</span>
+    `;
+    host.appendChild(btn);
+    dom.paletteNodes[node.id] = {
+      btn,
+      meta: btn.querySelector('.pal-meta'),
+      badge: btn.querySelector('.pal-badge'),
+    };
+  }
+  dom.paletteBuilt = true;
+}
+
+export function renderGrid(state, selectedNodeId) {
+  const mults = computeMultipliers(state);
+  const g = mults.grid;
+  const dim = getGridDimension(state);
+  const maxCopies = getMaxCopiesPerNode(state);
+
+  if (dom.gridDimBuilt !== dim) buildGridDom(dim);
+  if (!dom.paletteBuilt) buildPaletteDom();
+
+  const gridDisabled = state.challenges.active === 'hollow_circuit' || state.challenges.active === 'void_eclipse';
+  $('grid-title').textContent = `${dim}×${dim} Resonance Circuit${gridDisabled ? ' (DISABLED)' : ''}`;
+  const hazardText = g.hazard && g.hazard.id !== 'none' ? ` · ⚠ Boss Hazard: ${g.hazard.name}` : '';
+  $('grid-anomaly-label').textContent = `Zone Flux: ${g.anomaly?.name || 'None'}${hazardText}`;
+
+  const thBadge = $('grid-thermal-badge');
+  thBadge.className = `badge ${g.isOverheated ? 'rose' : ''}`;
+  const temperNote = g.thermalTemperMult > 1.01 ? ` · Tempered ×${g.thermalTemperMult.toFixed(2)}` : '';
+  thBadge.textContent = g.isOverheated
+    ? `OVERHEATED: ${g.heat}/${g.thermalCap} (+${g.overheat * 20}% Power · ${Math.round(g.thermalHpMult * 100)}% HP)${temperNote}`
+    : `Thermal Stable: ${g.heat}/${g.thermalCap} (+25% Idle & Focus)${temperNote}`;
+  setTip(
+    thBadge,
+    'Circuit Thermal Load & Tempering',
+    'Nodes add Heat (+1..+3) or Coolant (-1..-2). Staying <= Safe Heat grants +25% Focus & Incubator stability (best for sleep/work). Running Overheated grants +20% Forge & Combat per excess Heat AND generates Thermal Flux, permanently tempering your Grid for this run (at the cost of Construct HP & Focus speed while hot).',
+    `Heat: ${g.heat} / ${g.thermalCap} · Thermal Flux: ${fmt(state, g.thermalFlux || 0, 0)} (×${g.thermalTemperMult.toFixed(2)} Grid)`
+  );
+
+  const pBadge = $('grid-parallel-badge');
+  const showParallel = g.parallelWeight > 0;
+  pBadge.classList.toggle('hidden', !showParallel);
+  if (showParallel) {
+    pBadge.textContent = g.parallelActive
+      ? `Timeline II Active: Idle Loadout @ ${Math.round(g.parallelWeight * 100)}%`
+      : `Timeline II Ready (${Math.round(g.parallelWeight * 100)}%) — Save an Idle Loadout!`;
+    setTip(
+      pBadge,
+      'Parallel Timeline II',
+      'Unlocked by Convergence (35%) and upgraded by Eternity (65%). Runs your saved Idle Loadout in the background simultaneously while you push with another circuit!'
+    );
+  }
+
+  const p3Badge = $('grid-parallel-3-badge');
+  const hasTimeline3 = (state.transcendence?.upgrades?.parallel_timeline_3 || 0) > 0;
+  if (p3Badge) {
+    p3Badge.classList.toggle('hidden', !hasTimeline3);
+    if (hasTimeline3) {
+      p3Badge.textContent = g.parallelHarvestActive
+        ? `Timeline III Active: Harvest Loadout @ ${Math.round(g.parallelWeight * 100)}%`
+        : `Timeline III Ready — Save a Harvest Loadout!`;
+      setTip(
+        p3Badge,
+        'Parallel Timeline III',
+        'Unlocked via Cosmic Transcendence! Passively runs BOTH your saved Idle AND Harvest loadouts simultaneously alongside your active Push circuit.'
+      );
+    }
+  }
+
+  for (let i = 0; i < dim * dim; i++) {
+    const refs = dom.gridCellNodes[i];
+    const id = state.grid.cells[i];
+    const node = id ? GRID_NODES[id] : null;
+    const eff = g.cellEffective[i];
+    const pwr = g.cellPower[i];
+    const isAnomaly = g.anomaly?.isBoosted(i);
+    const isFrozen = g.frozenCells?.[i];
+
+    refs.btn.classList.toggle('filled', Boolean(node));
+    refs.btn.classList.toggle('anomaly-boost', Boolean(isAnomaly));
+    refs.btn.classList.toggle('frozen-cell', Boolean(isFrozen));
+    refs.btn.style.borderColor = node ? node.color : '';
+
+    if (node) {
+      const copyNote = id === 'mirror' && eff?.copied ? `→ ${GRID_NODES[eff.copied].symbol}` : '';
+      refs.power.textContent = isFrozen ? '❄' : pwr > 0 ? `×${pwr.toFixed(1)}` : '';
+      refs.symbol.textContent = node.symbol;
+      refs.symbol.style.color = node.color;
+      refs.name.textContent = `${node.name.split(' ')[0]} ${copyNote}`.trim();
+      setTip(
+        refs.btn,
+        `${node.name} (Slot #${i + 1})`,
+        `${isFrozen ? 'FROZEN by Cryo Lock Boss! Place a Coolant adjacent to thaw. ' : ''}${node.desc} Right-click to clear this slot.`,
+        `Heat: ${node.heat > 0 ? `+${node.heat}` : node.heat} · Effective Power: ×${pwr.toFixed(2)}${isAnomaly ? ' (Zone Flux Boosted!)' : ''}`
+      );
+    } else {
+      refs.power.textContent = '';
+      refs.symbol.textContent = '';
+      refs.name.textContent = isFrozen ? '❄ Frozen' : selectedNodeId ? '+ Place' : isAnomaly ? '✦ Flux' : 'Empty';
+      setTip(
+        refs.btn,
+        `Empty Circuit Slot #${i + 1}`,
+        `Select a Resonance Node from the palette on the right, then click here to install it.${isAnomaly ? ' This cell is currently supercharged by the Zone Flux Anomaly!' : ''}`
+      );
+    }
+  }
+
+  if (!dom.gridSummaryBuilt) {
+    const sumEl = $('grid-summary');
+    sumEl.innerHTML = `
+      <div>Forge Output: <strong style="color:var(--cyan)" data-gs="forge"></strong></div>
+      <div>Construct Power: <strong style="color:var(--amber)" data-gs="combat"></strong></div>
+      <div>Focus Speed: <strong style="color:#67e8f9" data-gs="focus"></strong></div>
+      <div>Forge Cost Div: <strong style="color:var(--purple)" data-gs="costDiv"></strong></div>
+      <div>Shards / Chronons: <strong style="color:var(--emerald)" data-gs="prestige"></strong></div>
+      <div>Incubator / Overdrive: <strong style="color:var(--cyan)" data-gs="time"></strong></div>
+      <div class="hidden" data-gs-wrap="cosmic">Essence / Cores: <strong style="color:#c7d2fe" data-gs="cosmic"></strong></div>
+    `;
+    dom.gridSummaryNodes = {
+      forge: sumEl.querySelector('[data-gs="forge"]'),
+      combat: sumEl.querySelector('[data-gs="combat"]'),
+      focus: sumEl.querySelector('[data-gs="focus"]'),
+      costDiv: sumEl.querySelector('[data-gs="costDiv"]'),
+      prestige: sumEl.querySelector('[data-gs="prestige"]'),
+      time: sumEl.querySelector('[data-gs="time"]'),
+      cosmicWrap: sumEl.querySelector('[data-gs-wrap="cosmic"]'),
+      cosmic: sumEl.querySelector('[data-gs="cosmic"]'),
+    };
+    dom.gridSummaryBuilt = true;
+  }
+
+  dom.gridSummaryNodes.forge.textContent = `${fmt(state, g.forgeMult)}×`;
+  dom.gridSummaryNodes.combat.textContent = `${fmt(state, g.combatMult)}×`;
+  dom.gridSummaryNodes.focus.textContent = `${fmt(state, g.focusSpeedMult)}×`;
+  dom.gridSummaryNodes.costDiv.textContent = `÷${fmt(state, g.costDivisor)}`;
+  dom.gridSummaryNodes.prestige.textContent = `${fmt(state, g.shardMult)}× / ${fmt(state, g.chrononMult)}×`;
+  dom.gridSummaryNodes.time.textContent = `${fmt(state, g.incubatorSpeedMult)}× / +${g.chronoGen.toFixed(2)}s/s`;
+  const showCosmicSummary = (g.essenceMult || 1) > 1 || (g.coreMult || 1) > 1 || (state.transcendence?.count || 0) > 0;
+  dom.gridSummaryNodes.cosmicWrap.classList.toggle('hidden', !showCosmicSummary);
+  if (showCosmicSummary) {
+    dom.gridSummaryNodes.cosmic.textContent = `${fmt(state, g.essenceMult || 1)}× / ${fmt(state, g.coreMult || 1)}×`;
+  }
+
+  if (!dom.loadoutTipsSet) {
+    const loadoutBar = $('loadout-bar');
+    if (loadoutBar) {
+      setTip(loadoutBar.querySelector('[data-loadout-load="push"]'), 'Load "Push" Circuit', 'Instantly swaps your Resonance Grid to your saved Push preset (ideal for active Rift pushing).');
+      setTip(loadoutBar.querySelector('[data-loadout-save="push"]'), 'Save "Push" Circuit', 'Saves your current Grid layout into the Push slot.');
+      setTip(loadoutBar.querySelector('[data-loadout-load="idle"]'), 'Load "Idle" Circuit', 'Instantly swaps your Resonance Grid to your saved Idle preset (great for thermally stable overnight growth).');
+      setTip(loadoutBar.querySelector('[data-loadout-save="idle"]'), 'Save "Idle" Circuit', 'Saves your current Grid layout into the Idle slot. Also powers Parallel Timeline II passively!');
+      setTip(loadoutBar.querySelector('[data-loadout-load="harvest"]'), 'Load "Harvest" Circuit', 'Instantly swaps your Resonance Grid to your saved Harvest preset (Shard/Chronon/Incubator farming).');
+      setTip(loadoutBar.querySelector('[data-loadout-save="harvest"]'), 'Save "Harvest" Circuit', 'Saves your current Grid layout into the Harvest slot.');
+    }
+    dom.loadoutTipsSet = true;
+  }
+
+  let lockedNodesShown = 0;
+  for (const node of Object.values(GRID_NODES)) {
+    const refs = dom.paletteNodes[node.id];
+    const unlocked = state.grid.unlockedNodes.includes(node.id);
+    if (!unlocked) {
+      if (lockedNodesShown >= 2) {
+        refs.btn.classList.add('hidden');
+        continue;
+      }
+      lockedNodesShown++;
+    }
+    refs.btn.classList.remove('hidden');
+    const placed = countPlacedNode(state, node.id);
+    const selected = selectedNodeId === node.id;
+
+    refs.btn.classList.toggle('locked', !unlocked);
+    refs.btn.classList.toggle('selected', selected);
+    refs.meta.textContent = unlocked
+      ? ` (${placed}/${maxCopies} placed · Heat ${node.heat > 0 ? `+${node.heat}` : node.heat})`
+      : ` · Unlocks at Zone ${node.unlockZone}`;
+    refs.badge.classList.toggle('hidden', !unlocked);
+    refs.badge.classList.toggle('active', selected);
+    refs.badge.textContent = selected ? 'Selected' : 'Select';
+    setTip(
+      refs.btn,
+      `${node.symbol} ${node.name}`,
+      node.desc,
+      unlocked
+        ? `Heat: ${node.heat > 0 ? `+${node.heat}` : node.heat} · Placed: ${placed}/${maxCopies}`
+        : `Defeat Rift Zone ${node.unlockZone} Boss to unlock.`
+    );
+  }
+}
+
+function buildIncubatorsDom() {
+  const host = $('incubators-list');
+  host.innerHTML = '';
+  dom.incNodes = {};
+  for (const inc of INCUBATORS) {
+    const card = document.createElement('div');
+    card.className = 'inc-card';
+    card.innerHTML = `
+      <div class="inc-head">
+        <div>
+          <strong style="color:${inc.color}">${inc.name}</strong>
+          <span class="muted inc-tier"></span>
+        </div>
+        <span class="badge inc-eff"></span>
+      </div>
+      <p class="muted inc-desc"></p>
+      <div class="focus-bar-track inc-bar-wrap">
+        <div class="focus-bar-fill" style="background:${inc.color}"></div>
+      </div>
+      <div class="focus-row-foot inc-foot">
+        <span class="inc-mat"></span>
+        <span class="inc-cyc"></span>
+      </div>
+      <div class="inc-actions">
+        <button class="btn-primary" data-inc-harvest="${inc.id}">Harvest</button>
+        <button class="btn-ghost" data-inc-upgrade="${inc.id}">Upgrade</button>
+      </div>
+    `;
+    host.appendChild(card);
+    dom.incNodes[inc.id] = {
+      card,
+      tier: card.querySelector('.inc-tier'),
+      eff: card.querySelector('.inc-eff'),
+      desc: card.querySelector('.inc-desc'),
+      barWrap: card.querySelector('.inc-bar-wrap'),
+      fill: card.querySelector('.focus-bar-fill'),
+      foot: card.querySelector('.inc-foot'),
+      mat: card.querySelector('.inc-mat'),
+      cyc: card.querySelector('.inc-cyc'),
+      actions: card.querySelector('.inc-actions'),
+      btnHarvest: card.querySelector('[data-inc-harvest]'),
+      btnUpgrade: card.querySelector('[data-inc-upgrade]'),
+    };
+  }
+  dom.incBuilt = true;
+}
+
+export function renderIncubators(state) {
+  if (!dom.incBuilt) buildIncubatorsDom();
+
+  const mults = computeMultipliers(state);
+  const autoHarvest = hasEternityMilestone(state, 'auto_harvest');
+  $('inc-shards-avail').textContent = `${fmt(state, state.collapse.shards, 0)} Shards`;
+  $('incubators-subtitle').textContent = autoHarvest
+    ? `Growth Speed: ${fmt(state, mults.incubatorSpeedMult)}× · Auto-Harvest ACTIVE (Eternity Milestone 1).`
+    : `Growth Speed: ${fmt(state, mults.incubatorSpeedMult)}× · Overcharges up to 300% while offline or sleeping!`;
+
+  let lockedIncShown = 0;
+  for (const inc of INCUBATORS) {
+    const refs = dom.incNodes[inc.id];
+    const unlocked = isIncubatorUnlocked(state, inc);
+    const entry = state.incubators[inc.id];
+    if (!unlocked) {
+      if (lockedIncShown >= 2) {
+        refs.card.classList.add('hidden');
+        continue;
+      }
+      lockedIncShown++;
+    }
+    refs.card.classList.remove('hidden');
+    refs.card.classList.toggle('locked', !unlocked);
+    refs.barWrap.classList.toggle('hidden', !unlocked);
+    refs.foot.classList.toggle('hidden', !unlocked);
+    refs.actions.classList.toggle('hidden', !unlocked);
+
+    if (!unlocked) {
+      refs.tier.textContent = '';
+      refs.eff.textContent = `Zone ${inc.unlockZone}`;
+      refs.desc.textContent = inc.desc;
+      continue;
+    }
+
+    const mat = getIncubatorMaturity(state, inc);
+    const pct = Math.min(100, mat * 100);
+    const overPct = mat > 1 ? Math.round((mat - 1) * 100) : 0;
+    const yieldNow = getIncubatorYield(state, inc, mults.incubatorYieldMult);
+    const effectVal = inc.effectFromPoints(entry.harvestedPoints);
+    const tierCost = getIncubatorTierCost(inc, entry.tier);
+    const maxed = entry.tier >= inc.maxTier;
+    const canUpgrade = !maxed && state.collapse.shards >= tierCost;
+
+    refs.tier.textContent = ` Tier ${entry.tier}/${inc.maxTier}`;
+    refs.eff.textContent = inc.effectLabel(effectVal);
+    refs.desc.textContent = `${inc.desc} (${entry.harvestCount} harvests · ${fmt(state, entry.harvestedPoints, 1)} pts)`;
+    refs.fill.style.width = `${pct.toFixed(1)}%`;
+    refs.mat.textContent = `Maturity: ${(mat * 100).toFixed(0)}%${overPct > 0 ? ` (+${overPct}% overcharge)` : ''}`;
+    refs.cyc.textContent = `Cycle: ${formatDuration(inc.cycleSeconds / mults.incubatorSpeedMult)}`;
+    refs.btnHarvest.disabled = yieldNow <= 0;
+    refs.btnHarvest.textContent = `Harvest (+${fmt(state, yieldNow, 1)} pts)`;
+    refs.btnUpgrade.disabled = !canUpgrade;
+    refs.btnUpgrade.textContent = maxed ? 'MAX TIER' : `Upgrade (${fmt(state, tierCost, 0)} Shards)`;
+
+    setTip(
+      refs.card,
+      `${inc.name} (Tier ${entry.tier})`,
+      'Grows continuously in real and offline time. Harvested points are permanent across all resets! Waiting past 100% overcharges up to 300% (2.1× yield) so sleep/work is never wasted.',
+      `Current Multiplier: ${inc.effectLabel(effectVal)} · Total Points: ${fmt(state, entry.harvestedPoints, 1)}`
+    );
+  }
+}
+
+function buildCollapseDom() {
+  if (!dom.perksBuilt) {
+    const host = $('perks-list');
+    host.innerHTML = '';
+    dom.perkNodes = {};
+    for (const p of COLLAPSE_PERKS) {
+      const row = document.createElement('div');
+      row.className = 'upgrade-row';
+      const key = p.isAutomation ? p.id.replace('auto_', '') : '';
+      row.innerHTML = `
+        <div>
+          <h4>${p.name} <span class="muted perk-lvl"></span></h4>
+          <p class="muted">${p.desc}</p>
+        </div>
+        <div class="upgrade-actions">
+          ${p.isAutomation ? `<button class="chip hidden" data-auto-toggle="${key}">ON</button>` : ''}
+          <button class="btn-primary" data-perk="${p.id}"></button>
+          ${p.maxLevel > 1 ? `<button class="btn-max-sm" data-perk-max="${p.id}">Max</button>` : ''}
+        </div>
+      `;
+      host.appendChild(row);
+      dom.perkNodes[p.id] = {
+        row,
+        lvl: row.querySelector('.perk-lvl'),
+        toggle: p.isAutomation ? row.querySelector('[data-auto-toggle]') : null,
+        btn: row.querySelector('[data-perk]'),
+        btnMax: p.maxLevel > 1 ? row.querySelector('[data-perk-max]') : null,
+      };
+    }
+    dom.perksBuilt = true;
+  }
+
+  if (!dom.challengesBuilt) {
+    const host = $('challenges-list');
+    host.innerHTML = '';
+    dom.challengeNodes = {};
+    for (const ch of CHALLENGES) {
+      const row = document.createElement('div');
+      row.className = 'upgrade-row';
+      row.innerHTML = `
+        <div>
+          <h4>${ch.name} <span class="badge hidden chal-done">COMPLETED</span></h4>
+          <p class="muted">${ch.desc}</p>
+          <p class="muted" style="color:var(--emerald)">Reward: ${ch.rewardDesc}</p>
+        </div>
+        <button class="btn-primary" data-challenge="${ch.id}">Start</button>
+      `;
+      host.appendChild(row);
+      dom.challengeNodes[ch.id] = {
+        row,
+        done: row.querySelector('.chal-done'),
+        btn: row.querySelector('[data-challenge]'),
+      };
+    }
+    dom.challengesBuilt = true;
+  }
+}
+
+export function renderCollapse(state) {
+  buildCollapseDom();
+
+  const mults = computeMultipliers(state);
+  const reward = getCollapseReward(state, mults);
+  const ready = canCollapse(state);
+
+  $('collapse-reward').textContent = fmt(state, reward, 0);
+  $('btn-collapse').disabled = !ready;
+  $('collapse-req').textContent = ready
+    ? `Ready! Total Collapses: ${state.collapse.count}`
+    : `Clear Rift Zone ${BALANCE.collapseUnlockZone} to unlock Collapse (Best this run: ${state.rift.maxZoneRun})`;
+  $('perk-shards-avail').textContent = `${fmt(state, state.collapse.shards, 0)} Shards`;
+
+  for (const p of COLLAPSE_PERKS) {
+    const refs = dom.perkNodes[p.id];
+    const lvl = state.collapse.perks[p.id] || 0;
+    const maxed = lvl >= p.maxLevel;
+    const cost = getPerkCost(p.id, lvl);
+    const canBuy = !maxed && state.collapse.shards >= cost;
+
+    refs.lvl.textContent = `Lv.${lvl}/${p.maxLevel}`;
+    if (refs.toggle) {
+      const key = p.id.replace('auto_', '');
+      const on = state.collapse.autoEnabled[key];
+      refs.toggle.classList.toggle('hidden', lvl <= 0);
+      refs.toggle.classList.toggle('active', on);
+      refs.toggle.textContent = on ? 'ON' : 'OFF';
+    }
+    refs.btn.disabled = !canBuy;
+    refs.btn.textContent = maxed ? 'MAXED' : `${fmt(state, cost, 0)} Shards`;
+    if (refs.btnMax) {
+      const maxInfo = maxed
+        ? { count: 0, totalCost: 0 }
+        : calcMaxAffordable(state.collapse.shards, lvl, p.maxLevel, (l) => getPerkCost(p.id, l));
+      refs.btnMax.classList.toggle('hidden', maxed);
+      refs.btnMax.disabled = maxInfo.count <= 0;
+      refs.btnMax.textContent = maxInfo.count > 0 ? `Max (+${maxInfo.count})` : 'Max';
+    }
+    setTip(
+      refs.row,
+      `${p.name} (Lv.${lvl}/${p.maxLevel})`,
+      `${p.desc}${p.isAutomation ? ' Persists permanently across Convergence & Eternity!' : ''}`,
+      maxed ? 'Max Level Reached' : `Next Cost: ${fmt(state, cost, 0)} Singularity Shards`
+    );
+  }
+
+  let lockedChalShown = 0;
+  for (const ch of CHALLENGES) {
+    const refs = dom.challengeNodes[ch.id];
+    const done = state.challenges.completed[ch.id];
+    const active = state.challenges.active === ch.id;
+    const unlocked = !ch.unlockZone || state.rift.maxZoneAll >= ch.unlockZone;
+    if (!unlocked) {
+      if (lockedChalShown >= 2) {
+        refs.row.classList.add('hidden');
+        continue;
+      }
+      lockedChalShown++;
+    }
+    refs.row.classList.remove('hidden');
+    const canEnter =
+      unlocked &&
+      (state.collapse.count >= 1 ||
+        state.convergence.count >= 1 ||
+        state.eternity.count >= 1 ||
+        (state.transcendence?.count || 0) >= 1) &&
+      !active;
+
+    refs.row.classList.toggle('locked', !unlocked);
+    refs.done.classList.toggle('hidden', !done);
+    refs.btn.disabled = !canEnter;
+    refs.btn.textContent = !unlocked ? `Zone ${ch.unlockZone}` : active ? 'Active' : done ? 'Replay' : 'Start';
+    setTip(
+      refs.row,
+      ch.name,
+      `${ch.desc} Completing this challenge permanently grants: ${ch.rewardDesc}`,
+      `Goal: Clear Rift Zone ${ch.goalZone}`
+    );
+  }
+}
+
+function buildMetaDom() {
+  const host = $('meta-list');
+  host.innerHTML = '';
+  dom.metaNodes = {};
+  for (const up of CONVERGENCE_UPGRADES) {
+    const row = document.createElement('div');
+    row.className = 'upgrade-row';
+    row.innerHTML = `
+      <div>
+        <h4>${up.name} <span class="muted meta-lvl"></span></h4>
+        <p class="muted">${up.desc}</p>
+      </div>
+      <div class="upgrade-actions">
+        <button class="btn-primary" data-meta="${up.id}"></button>
+        ${up.maxLevel > 1 ? `<button class="btn-max-sm" data-meta-max="${up.id}">Max</button>` : ''}
+      </div>
+    `;
+    host.appendChild(row);
+    dom.metaNodes[up.id] = {
+      row,
+      lvl: row.querySelector('.meta-lvl'),
+      btn: row.querySelector('[data-meta]'),
+      btnMax: up.maxLevel > 1 ? row.querySelector('[data-meta-max]') : null,
+    };
+  }
+  dom.metaBuilt = true;
+}
+
+export function renderConvergence(state) {
+  if (!dom.metaBuilt) buildMetaDom();
+
+  const mults = computeMultipliers(state);
+  const ready = canConverge(state);
+  const reward = getConvergenceReward(state, mults);
+
+  $('converge-reward').textContent = fmt(state, reward, 0);
+  $('btn-converge').disabled = !ready;
+  $('converge-req').textContent = ready
+    ? `Ready! Total Convergences: ${state.convergence.count}`
+    : `Requires Zone ${BALANCE.convergenceUnlockZone} (Now: ${state.rift.maxZoneRun}) & ${fmt(state, BALANCE.convergenceUnlockAether)} Aether`;
+  $('meta-chronons-avail').textContent = `${fmt(state, state.convergence.chronons, 0)} Chronons`;
+
+  for (const up of CONVERGENCE_UPGRADES) {
+    const refs = dom.metaNodes[up.id];
+    const lvl = state.convergence.upgrades[up.id] || 0;
+    const maxed = lvl >= up.maxLevel;
+    const cost = getMetaUpgradeCost(up.id, lvl);
+    const canBuy = !maxed && state.convergence.chronons >= cost;
+
+    refs.lvl.textContent = `Lv.${lvl}/${up.maxLevel}`;
+    refs.btn.disabled = !canBuy;
+    refs.btn.textContent = maxed ? 'MAXED' : `${fmt(state, cost, 0)} Chronons`;
+    if (refs.btnMax) {
+      const maxInfo = maxed
+        ? { count: 0, totalCost: 0 }
+        : calcMaxAffordable(state.convergence.chronons, lvl, up.maxLevel, (l) => getMetaUpgradeCost(up.id, l));
+      refs.btnMax.classList.toggle('hidden', maxed);
+      refs.btnMax.disabled = maxInfo.count <= 0;
+      refs.btnMax.textContent = maxInfo.count > 0 ? `Max (+${maxInfo.count})` : 'Max';
+    }
+    setTip(refs.row, `${up.name} (Lv.${lvl}/${up.maxLevel})`, up.desc, maxed ? 'Maxed' : `Cost: ${fmt(state, cost, 0)} Chronons`);
+  }
+}
+
+function buildEternityDom() {
+  if (!dom.eternityUpBuilt) {
+    const host = $('eternity-upgrades-list');
+    host.innerHTML = '';
+    dom.eternityUpNodes = {};
+    for (const up of ETERNITY_UPGRADES) {
+      const row = document.createElement('div');
+      row.className = 'upgrade-row';
+      row.innerHTML = `
+        <div>
+          <h4>${up.name} <span class="muted et-lvl"></span></h4>
+          <p class="muted">${up.desc}</p>
+        </div>
+        <div class="upgrade-actions">
+          <button class="btn-primary" data-eternity-up="${up.id}"></button>
+          ${up.maxLevel > 1 ? `<button class="btn-max-sm" data-eternity-up-max="${up.id}">Max</button>` : ''}
+        </div>
+      `;
+      host.appendChild(row);
+      dom.eternityUpNodes[up.id] = {
+        row,
+        lvl: row.querySelector('.et-lvl'),
+        btn: row.querySelector('[data-eternity-up]'),
+        btnMax: up.maxLevel > 1 ? row.querySelector('[data-eternity-up-max]') : null,
+      };
+    }
+    dom.eternityUpBuilt = true;
+  }
+
+  if (!dom.eternityMsBuilt) {
+    const host = $('eternity-milestones-list');
+    host.innerHTML = '';
+    dom.eternityMsNodes = {};
+    for (const m of ETERNITY_MILESTONES) {
+      const row = document.createElement('div');
+      row.className = 'milestone-row';
+      row.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong>${m.title}</strong>
+          <span class="badge ms-badge"></span>
+        </div>
+        <p class="muted" style="margin-top:4px;">${m.desc}</p>
+      `;
+      host.appendChild(row);
+      dom.eternityMsNodes[m.id] = {
+        row,
+        badge: row.querySelector('.ms-badge'),
+      };
+    }
+    dom.eternityMsBuilt = true;
+  }
+}
+
+export function renderEternity(state) {
+  buildEternityDom();
+
+  const ready = canEternity(state);
+  const reward = getEternityReward(state);
+
+  $('spire-victory-banner').classList.toggle('hidden', !state.eternity.spireCleared);
+  $('eternity-reward').textContent = fmt(state, reward, 0);
+  $('btn-eternity').disabled = !ready;
+  $('eternity-req').textContent = ready
+    ? `Ready! Total Eternities: ${state.eternity.count}`
+    : `Requires Zone ${BALANCE.eternityUnlockZone} (Now: ${state.rift.maxZoneRun}) & ${fmt(state, BALANCE.eternityUnlockAether)} Aether`;
+  $('eternity-essence-avail').textContent = `${fmt(state, state.eternity.essence, 0)} Essence`;
+  $('eternity-count-badge').textContent = `${state.eternity.count} Eternities`;
+
+  for (const up of ETERNITY_UPGRADES) {
+    const refs = dom.eternityUpNodes[up.id];
+    const lvl = state.eternity.upgrades[up.id] || 0;
+    const maxed = lvl >= up.maxLevel;
+    const cost = getEternityUpgradeCost(up.id, lvl);
+    const canBuy = !maxed && state.eternity.essence >= cost;
+
+    refs.lvl.textContent = `Lv.${lvl}/${up.maxLevel}`;
+    refs.btn.disabled = !canBuy;
+    refs.btn.textContent = maxed ? 'MAXED' : `${fmt(state, cost, 0)} Essence`;
+    if (refs.btnMax) {
+      const maxInfo = maxed
+        ? { count: 0, totalCost: 0 }
+        : calcMaxAffordable(state.eternity.essence, lvl, up.maxLevel, (l) => getEternityUpgradeCost(up.id, l));
+      refs.btnMax.classList.toggle('hidden', maxed);
+      refs.btnMax.disabled = maxInfo.count <= 0;
+      refs.btnMax.textContent = maxInfo.count > 0 ? `Max (+${maxInfo.count})` : 'Max';
+    }
+    setTip(refs.row, `${up.name} (Lv.${lvl}/${up.maxLevel})`, up.desc, maxed ? 'Maxed' : `Cost: ${fmt(state, cost, 0)} Essence`);
+  }
+
+  for (const m of ETERNITY_MILESTONES) {
+    const refs = dom.eternityMsNodes[m.id];
+    const unlocked = state.eternity.count >= m.count;
+    refs.row.classList.toggle('unlocked', unlocked);
+    refs.badge.className = `badge ${unlocked ? '' : 'amber'}`;
+    refs.badge.textContent = unlocked ? 'ACTIVE' : `${state.eternity.count}/${m.count}`;
+  }
+}
+
+function buildTranscendenceDom() {
+  if (!dom.transcendUpBuilt) {
+    const host = $('transcend-upgrades-list');
+    host.innerHTML = '';
+    dom.transcendUpNodes = {};
+    for (const up of TRANSCENDENCE_UPGRADES) {
+      const row = document.createElement('div');
+      row.className = 'upgrade-row';
+      row.innerHTML = `
+        <div>
+          <h4>${up.name} <span class="muted tr-lvl"></span></h4>
+          <p class="muted">${up.desc}</p>
+        </div>
+        <div class="upgrade-actions">
+          <button class="btn-primary" data-transcend-up="${up.id}"></button>
+          ${up.maxLevel > 1 ? `<button class="btn-max-sm" data-transcend-up-max="${up.id}">Max</button>` : ''}
+        </div>
+      `;
+      host.appendChild(row);
+      dom.transcendUpNodes[up.id] = {
+        row,
+        lvl: row.querySelector('.tr-lvl'),
+        btn: row.querySelector('[data-transcend-up]'),
+        btnMax: up.maxLevel > 1 ? row.querySelector('[data-transcend-up-max]') : null,
+      };
+    }
+    dom.transcendUpBuilt = true;
+  }
+
+  if (!dom.transcendMsBuilt) {
+    const host = $('transcend-milestones-list');
+    host.innerHTML = '';
+    dom.transcendMsNodes = {};
+    for (const m of TRANSCENDENCE_MILESTONES) {
+      const row = document.createElement('div');
+      row.className = 'milestone-row';
+      row.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong>${m.title}</strong>
+          <span class="badge ms-badge"></span>
+        </div>
+        <p class="muted" style="margin-top:4px;">${m.desc}</p>
+      `;
+      host.appendChild(row);
+      dom.transcendMsNodes[m.id] = {
+        row,
+        badge: row.querySelector('.ms-badge'),
+      };
+    }
+    dom.transcendMsBuilt = true;
+  }
+}
+
+export function renderTranscendence(state) {
+  buildTranscendenceDom();
+
+  const mults = computeMultipliers(state);
+  const tr = state.transcendence || { count: 0, cores: 0, upgrades: {}, omegaCleared: false };
+  const ready = canTranscend(state);
+  const reward = getTranscendenceReward(state, mults);
+
+  $('omega-victory-banner').classList.toggle('hidden', !tr.omegaCleared);
+  $('transcend-reward').textContent = fmt(state, reward, 0);
+  $('btn-transcend').disabled = !ready;
+  $('transcend-req').textContent = ready
+    ? `Ready! Total Transcendences: ${tr.count}`
+    : `Requires Zone ${BALANCE.transcendenceUnlockZone} (Now: ${state.rift.maxZoneRun}) & ${fmt(state, BALANCE.transcendenceUnlockAether)} Aether`;
+  $('transcend-cores-avail').textContent = `${fmt(state, tr.cores, 0)} Cores`;
+  $('transcend-count-badge').textContent = `${tr.count} Transcendences`;
+
+  for (const up of TRANSCENDENCE_UPGRADES) {
+    const refs = dom.transcendUpNodes[up.id];
+    const lvl = tr.upgrades?.[up.id] || 0;
+    const maxed = lvl >= up.maxLevel;
+    const cost = getTranscendenceUpgradeCost(up.id, lvl);
+    const canBuy = !maxed && tr.cores >= cost;
+
+    refs.lvl.textContent = `Lv.${lvl}/${up.maxLevel}`;
+    refs.btn.disabled = !canBuy;
+    refs.btn.textContent = maxed ? 'MAXED' : `${fmt(state, cost, 0)} Cores`;
+    if (refs.btnMax) {
+      const maxInfo = maxed
+        ? { count: 0, totalCost: 0 }
+        : calcMaxAffordable(tr.cores, lvl, up.maxLevel, (l) => getTranscendenceUpgradeCost(up.id, l));
+      refs.btnMax.classList.toggle('hidden', maxed);
+      refs.btnMax.disabled = maxInfo.count <= 0;
+      refs.btnMax.textContent = maxInfo.count > 0 ? `Max (+${maxInfo.count})` : 'Max';
+    }
+    setTip(
+      refs.row,
+      `${up.name} (Lv.${lvl}/${up.maxLevel})`,
+      up.desc,
+      maxed ? 'Max Level Reached' : `Next Cost: ${fmt(state, cost, 0)} Cosmic Cores`
+    );
+  }
+
+  for (const m of TRANSCENDENCE_MILESTONES) {
+    const refs = dom.transcendMsNodes[m.id];
+    const unlocked = tr.count >= m.count;
+    refs.row.classList.toggle('unlocked', unlocked);
+    refs.badge.className = `badge ${unlocked ? '' : 'cosmic'}`;
+    refs.badge.textContent = unlocked ? 'ACTIVE' : `${tr.count}/${m.count}`;
+    setTip(refs.row, m.title, m.desc, unlocked ? 'Milestone Active' : `Requires ${m.count} Transcendences`);
+  }
+}
+
+export function renderStats(state) {
+  const mults = computeMultipliers(state);
+  const stats = [
+    ['Total Play Time', formatDuration(state.totalPlayTime)],
+    ['Current Run Time', formatDuration(state.runTime)],
+    ['Total Aether (All Time)', fmt(state, state.totalAetherAll)],
+    ['Best Aether (Single Run)', fmt(state, state.bestAetherRun)],
+    ['Global Forge Multiplier', `${fmt(state, mults.forgeMult)}×`],
+    ['Global Construct Multiplier', `${fmt(state, mults.combatMult)}×`],
+    ['Global Focus Speed', `${fmt(state, mults.focusSpeedMult)}×`],
+    ['Forge Cost Divisor', `÷${fmt(state, mults.costDivisor)}`],
+    ['Highest Rift Zone Ever', `Zone ${state.rift.maxZoneAll}`],
+    [
+      'Collapse / Conv / Eter / Trans',
+      `${state.collapse.count} / ${state.convergence.count} / ${state.eternity.count} / ${state.transcendence?.count || 0}`,
+    ],
+  ];
+
+  if (!dom.statsBuilt) {
+    const host = $('stats-grid');
+    host.innerHTML = '';
+    dom.statValNodes = stats.map(([label]) => {
+      const box = document.createElement('div');
+      box.className = 'stat-box';
+      box.innerHTML = `<div class="label">${label}</div><div class="val"></div>`;
+      host.appendChild(box);
+      return box.querySelector('.val');
+    });
+    dom.statsBuilt = true;
+  }
+
+  stats.forEach(([, val], i) => {
+    dom.statValNodes[i].textContent = val;
+  });
+
+  const notGroup = $('notation-group');
+  if (notGroup) {
+    const curNot = state.settings.notation || 'standard';
+    for (const el of notGroup.querySelectorAll('[data-notation]')) {
+      el.classList.toggle('active', el.dataset.notation === curNot);
+    }
+  }
+
+  const logSig = state.log.map((e) => `${e.t}:${e.text}`).join('|');
+  if (logSig !== dom.lastLogSig) {
+    dom.lastLogSig = logSig;
+    $('chronicle-list').innerHTML = state.log
+      .map(
+        (entry) => `
+          <li>
+            <span class="chronicle-time">[${formatDuration(entry.t)}]</span>
+            ${entry.text}
+          </li>
+        `
+      )
+      .join('');
+  }
+}
+
+function bdRow(label, val, cls = '') {
+  return `<div class="breakdown-row"><span class="bd-label">${label}</span><span class="bd-val ${cls}">${val}</span></div>`;
+}
+
+function bdTotal(label, val, cls = 'accent') {
+  return `<div class="breakdown-row total"><span class="bd-label">${label}</span><span class="bd-val ${cls}">${val}</span></div>`;
+}
+
+export function renderCombatBreakdown(state) {
+  const modal = $('combat-breakdown-modal');
+  if (!modal || modal.classList.contains('hidden')) return;
+
+  const mults = computeMultipliers(state);
+  const cStats = getConstructStats(state, mults);
+  const eStats = getEnemyStats(state);
+  const stance = RIFT_STANCES.find((s) => s.id === state.rift.stance) || RIFT_STANCES[0];
+  const sector = RIFT_SECTORS.find((s) => s.id === state.rift.sector) || RIFT_SECTORS[0];
+
+  const zone = state.rift.zone;
+  const cell = state.rift.cell;
+  const n = state.rift.constructs;
+  const countFactor = n * (1 + 0.02 * n);
+
+  // Construct multiplier factors (matching multipliers.mjs + rift.mjs)
+  const perks = state.collapse.perks || {};
+  const meta = state.convergence.upgrades || {};
+  const eter = state.eternity?.upgrades || {};
+  const trans = state.transcendence?.upgrades || {};
+  const completed = state.challenges.completed || {};
+
+  const refiningMult = mults.focusEffects.refining;
+  const gridCombatMult = mults.grid.combatMult;
+  const incCombatMult = mults.inc.combatMult;
+  const relicCombatMult = 1 + state.rift.relicCombatLvl * 0.65;
+  const constructPerkLvl = perks.iron_constructs || 0;
+  const constructPerkMult = (1 + 0.85 * constructPerkLvl) * Math.pow(1.18, constructPerkLvl);
+  const chalCombatMult =
+    (completed.iron_rift ? 2.8 : 1.0) *
+    (completed.shattered_time ? 4.0 : 1.0) *
+    (completed.void_eclipse ? 5.0 : 1.0) *
+    (completed.omega_gauntlet ? 10.0 : 1.0);
+  const metaCombatMult = Math.pow(1.75, meta.chrono_mastery || 0);
+  const eterCombatMult = Math.pow(4.25, eter.eternal_ascendance || 0) * Math.pow(6.8, eter.spire_breaker || 0);
+  const transCombatMult = Math.pow(3.5, trans.cosmic_ascendance || 0) * Math.pow(3.6, trans.horizon_breaker || 0);
+  const thermalHpMult = mults.grid.thermalHpMult || 1;
+
+  // Enemy multiplier factors (matching rift.mjs)
+  const spireBreaker = eter.spire_breaker || 0;
+  const horizonBreaker = trans.horizon_breaker || 0;
+  const baseZoneHp = BALANCE.enemyHpBase * Math.pow(BALANCE.enemyHpZoneGrowth, zone - 1);
+  const baseZoneAtk = BALANCE.enemyAtkBase * Math.pow(BALANCE.enemyAtkZoneGrowth, zone - 1);
+  const cellMult = 1 + (cell - 1) * 0.08;
+
+  const earlyArmor = Math.pow(1.38, Math.min(9, Math.max(0, zone - 1)));
+  const wall1 = Math.pow(BALANCE.enemyHpWallExtra, Math.max(0, zone - BALANCE.enemyHpWallStart));
+  const midExtra = Math.max(1.04, BALANCE.enemyHpMidWallExtra - spireBreaker * 0.013);
+  const wall2 = Math.pow(midExtra, Math.max(0, zone - BALANCE.enemyHpMidWallStart));
+  const lateExtra = Math.max(1.108, BALANCE.enemyHpLateWallExtra - spireBreaker * 0.012);
+  const wall3 = Math.pow(lateExtra, Math.max(0, zone - BALANCE.enemyHpLateWallStart));
+  const hasCosmicWall = Number.isFinite(BALANCE.enemyHpCosmicWallStart);
+  const cosmicExtra = hasCosmicWall ? Math.max(1.036, BALANCE.enemyHpCosmicWallExtra - horizonBreaker * 0.0094) : 1;
+  const wall4 = hasCosmicWall ? Math.pow(cosmicExtra, Math.max(0, zone - BALANCE.enemyHpCosmicWallStart)) : 1;
+  const hasOmegaWall = Number.isFinite(BALANCE.enemyHpOmegaWallStart);
+  const omegaExtra = hasOmegaWall ? Math.max(1.005, BALANCE.enemyHpOmegaWallExtra - horizonBreaker * 0.0085) : 1;
+  const wall5 = hasOmegaWall ? Math.pow(omegaExtra, Math.max(0, zone - BALANCE.enemyHpOmegaWallStart)) : 1;
+  const atkWallMid = Math.pow(1.12, Math.max(0, zone - BALANCE.enemyHpMidWallStart));
+  const atkWallCosmic = hasCosmicWall ? Math.pow(1.08, Math.max(0, zone - BALANCE.enemyHpCosmicWallStart)) : 1;
+
+  const activeChal = state.challenges.active;
+  const chalHp =
+    activeChal === 'iron_rift' ? 2.5 :
+    activeChal === 'shattered_time' ? 3.5 :
+    activeChal === 'cosmic_entropy' ? 4.0 :
+    activeChal === 'omega_gauntlet' ? 6.0 : 1.0;
+  const chalAtk =
+    activeChal === 'iron_rift' ? 1.7 :
+    activeChal === 'omega_gauntlet' ? 2.5 : 1.0;
+
+  const shardBase = (1 + zone * 0.7) * (eStats.isBoss ? 3.5 : 1);
+  const shardDrop = shardBase * mults.lootMult;
+
+  const sig = `${n}|${zone}|${cell}|${cStats.attack.toPrecision(6)}|${cStats.maxHp.toPrecision(6)}|${eStats.maxHp.toPrecision(6)}|${eStats.attack.toPrecision(6)}|${mults.attackSpeed.toPrecision(5)}|${mults.lootMult.toPrecision(5)}|${stance.id}|${sector.id}|${activeChal || ''}|${state.settings.notation}`;
+  if (sig === dom.lastBreakdownSig) return;
+  dom.lastBreakdownSig = sig;
+
+  $('cb-construct-title').textContent = `Construct Squad (${n} Deployed)`;
+  const cRows = [
+    bdRow('Base per Construct', `${BALANCE.constructBaseAtk} ATK / ${BALANCE.constructBaseHp} HP`),
+    bdRow(`Squad Synergy (${n} × (1 + 0.02×${n}))`, `×${fmt(state, countFactor, 2)}`),
+    bdRow(`Refining Focus (Lv.${state.focus.levels.refining || 0})`, `×${fmt(state, refiningMult, 2)}`),
+    bdRow('Resonance Grid', `×${fmt(state, gridCombatMult, 2)}`),
+    bdRow('Temporal Incubators', `×${fmt(state, incCombatMult, 2)}`),
+    bdRow(`Relic Aether Plating (Lv.${state.rift.relicCombatLvl})`, `×${fmt(state, relicCombatMult, 2)}`),
+    bdRow(`Tempered Constructs Perk (Lv.${constructPerkLvl})`, `×${fmt(state, constructPerkMult, 2)}`),
+    bdRow('Completed Challenges', `×${fmt(state, chalCombatMult, 2)}`),
+    bdRow(`Convergence (Chrono Mastery Lv.${meta.chrono_mastery || 0})`, `×${fmt(state, metaCombatMult, 2)}`),
+    bdRow('Eternity Upgrades', `×${fmt(state, eterCombatMult, 2)}`),
+  ];
+  if (transCombatMult > 1 || (state.transcendence?.count || 0) > 0 || state.milestones?.transcendenceUnlocked) {
+    cRows.push(bdRow('Transcendence Upgrades', `×${fmt(state, transCombatMult, 2)}`));
+  }
+  cRows.push(
+    bdRow(`Squad Stance (${stance.name})`, `ATK ×${stance.atkMult} / HP ×${stance.defMult}`),
+    bdRow(`Rift Piercer (Lv.${mults.piercerLvl})`, `ATK ×${fmt(state, mults.piercerDmgMult, 2)}`),
+    bdRow(
+      'Thermal Load HP Modifier',
+      `HP ×${thermalHpMult.toFixed(2)}`,
+      thermalHpMult < 1 ? 'warn' : ''
+    ),
+    bdTotal('Final Squad ATK', `${fmt(state, cStats.attack)} ATK`, 'good'),
+    bdTotal('Final Squad Max HP', `${fmt(state, cStats.maxHp)} HP`, 'good')
+  );
+  $('cb-construct-rows').innerHTML = cRows.join('');
+
+  $('cb-speed-rows').innerHTML = [
+    bdRow(`Probing Focus (Lv.${state.focus.levels.probing || 0})`, `${mults.attackSpeed.toFixed(2)} swings/s`),
+    bdTotal('Effective Attack Speed', `${mults.attackSpeed.toFixed(2)} / sec`, 'accent'),
+  ].join('');
+
+  $('cb-enemy-title').textContent = eStats.isBoss
+    ? `★ Zone ${zone} Boss (Cell ${cell}/${BALANCE.cellsPerZone})`
+    : `Rift Sentinel (Zone ${zone} · Cell ${cell}/${BALANCE.cellsPerZone})`;
+
+  const eRows = [
+    bdRow(`Base Zone ${zone} Scaling`, `${fmt(state, baseZoneHp)} HP / ${fmt(state, baseZoneAtk)} ATK`),
+    bdRow(`Cell #${cell} Progress`, `HP ×${cellMult.toFixed(2)}`),
+  ];
+  if (earlyArmor > 1) eRows.push(bdRow('Early-Zone Armor (Z2–Z10)', `HP ×${fmt(state, earlyArmor, 2)}`, 'warn'));
+  if (wall1 > 1) eRows.push(bdRow(`Wall 1 (Z > ${BALANCE.enemyHpWallStart})`, `HP ×${fmt(state, wall1, 2)}`, 'warn'));
+  if (wall2 > 1) {
+    eRows.push(
+      bdRow(
+        `Wall 2 (Z > ${BALANCE.enemyHpMidWallStart}${spireBreaker > 0 ? `, Spire Breaker -${(spireBreaker * 0.013).toFixed(3)}` : ''})`,
+        `HP ×${fmt(state, wall2, 2)} / ATK ×${fmt(state, atkWallMid, 2)}`,
+        'warn'
+      )
+    );
+  }
+  if (wall3 > 1) {
+    eRows.push(
+      bdRow(
+        `Wall 3 (Z > ${BALANCE.enemyHpLateWallStart}${spireBreaker > 0 ? `, Spire Breaker -${(spireBreaker * 0.012).toFixed(3)}` : ''})`,
+        `HP ×${fmt(state, wall3, 2)}`,
+        'warn'
+      )
+    );
+  }
+  if (wall4 > 1) {
+    eRows.push(
+      bdRow(
+        `Cosmic Wall (Z > ${BALANCE.enemyHpCosmicWallStart}${horizonBreaker > 0 ? `, Horizon Breaker -${(horizonBreaker * 0.0094).toFixed(4)}` : ''})`,
+        `HP ×${fmt(state, wall4, 2)} / ATK ×${fmt(state, atkWallCosmic, 2)}`,
+        'warn'
+      )
+    );
+  }
+  if (wall5 > 1) {
+    eRows.push(
+      bdRow(
+        `Omega Wall (Z > ${BALANCE.enemyHpOmegaWallStart}${horizonBreaker > 0 ? `, Horizon Breaker -${(horizonBreaker * 0.0085).toFixed(4)}` : ''})`,
+        `HP ×${fmt(state, wall5, 2)}`,
+        'warn'
+      )
+    );
+  }
+  if (eStats.isBoss) {
+    eRows.push(bdRow('Zone Boss Multiplier', `HP ×${BALANCE.bossHpMult} / ATK ×${BALANCE.bossAtkMult}`, 'warn'));
+  }
+  if (chalHp > 1 || chalAtk > 1) {
+    eRows.push(bdRow(`Active Challenge (${activeChal})`, `HP ×${chalHp} / ATK ×${chalAtk}`, 'warn'));
+  }
+  eRows.push(
+    bdRow(`Rift Sector (${sector.name})`, `HP ×${sector.hpMult} / ATK ×${sector.atkMult}`),
+    bdTotal('Final Enemy Max HP', `${fmt(state, eStats.maxHp)} HP`, 'warn'),
+    bdTotal('Final Enemy ATK', `${fmt(state, eStats.attack)} ATK`, 'warn')
+  );
+  $('cb-enemy-rows').innerHTML = eRows.join('');
+
+  $('cb-loot-rows').innerHTML = [
+    bdRow(`Zone ${zone} Base Drop${eStats.isBoss ? ' (×3.5 Boss)' : ''}`, `${fmt(state, shardBase, 2)} Shards`),
+    bdRow(`Probing Focus (Lv.${state.focus.levels.probing || 0})`, `×${fmt(state, mults.focusEffects.probing, 2)}`),
+    bdRow('Resonance Grid Loot', `×${fmt(state, mults.grid.lootMult, 2)}`),
+    bdRow(`Squad Stance (${stance.name})`, `×${stance.lootMult.toFixed(2)}`),
+    bdRow(`Rift Sector (${sector.name})`, `×${sector.lootMult.toFixed(2)}`),
+    bdTotal('Total Loot Multiplier', `×${fmt(state, mults.lootMult, 2)} (${fmt(state, shardDrop, 1)} Shards/kill)`, 'accent'),
+  ].join('');
+}

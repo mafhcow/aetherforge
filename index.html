@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AETHERFORGE — Incremental Stellar Engine</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-sigil">✦</div>
+        <div>
+          <div class="brand-title-row">
+            <h1>AETHERFORGE</h1>
+            <span class="version-badge" id="game-version">v1.0.0</span>
+          </div>
+          <div class="subtitle" id="phase-label">Phase I · The Ignition</div>
+        </div>
+      </div>
+
+      <div class="resource-strip">
+        <div class="res-pill primary">
+          <span class="res-label">Aether</span>
+          <span class="res-val" id="hdr-aether">0</span>
+          <span class="res-rate" id="hdr-aether-rate">+0/s</span>
+        </div>
+
+        <div class="res-pill hidden" id="hdr-zone-pill">
+          <span class="res-label">Rift Zone</span>
+          <span class="res-val" id="hdr-zone">Z1 · 1/15</span>
+          <span class="res-rate" id="hdr-relics">0 Relics</span>
+        </div>
+
+        <div class="res-pill purple hidden" id="hdr-shards-pill">
+          <span class="res-label">Singularity Shards</span>
+          <span class="res-val" id="hdr-shards">0</span>
+          <span class="res-rate" id="hdr-shards-next">+0 on Collapse</span>
+        </div>
+
+        <div class="res-pill rose hidden" id="hdr-chronons-pill">
+          <span class="res-label">Chronons</span>
+          <span class="res-val" id="hdr-chronons">0</span>
+          <span class="res-rate" id="hdr-chronons-next">+0 on Converge</span>
+        </div>
+
+        <div class="res-pill gold hidden" id="hdr-eternity-pill">
+          <span class="res-label">Eternity Essence</span>
+          <span class="res-val" id="hdr-eternity">0</span>
+          <span class="res-rate" id="hdr-eternity-next">+0 on Eternity</span>
+        </div>
+
+        <div class="res-pill cosmic hidden" id="hdr-cores-pill">
+          <span class="res-label">Cosmic Cores</span>
+          <span class="res-val" id="hdr-cores">0</span>
+          <span class="res-rate" id="hdr-cores-next">+0 on Transcend</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btn-overdrive" class="btn-overdrive" title="Toggle 3.5x Time Dilation using stored Overdrive">
+          <span class="od-icon">◷</span>
+          <span id="od-label">Overdrive: 0s</span>
+        </button>
+        <div class="save-badge" id="save-status" title="Autosaves to browser cookies every 10s">
+          Cookie Save Ready
+        </div>
+        <button id="btn-open-wiki" class="btn-ghost" title="Open the spoiler-free Codex Wiki at your current Phase">📖 Wiki</button>
+        <button id="btn-open-save" class="btn-ghost">Save / Import</button>
+      </div>
+    </header>
+
+    <div id="goal-banner" class="goal-banner">
+      <span id="goal-banner-text">Next Goal: Gather Aether to unlock Focus Channels</span>
+      <span class="muted small goal-hotkey-hint">Tip: Hover any item for 0.5s for detailed mechanics · Hotkeys: M (Buy All), B (Balance Focus), O (Overdrive), Esc (Close Modal)</span>
+    </div>
+
+    <div id="automation-strip" class="automation-strip hidden">
+      <span class="auto-strip-label">⚙ Automations</span>
+      <div id="auto-strip-pills" class="auto-strip-pills"></div>
+    </div>
+
+    <div id="challenge-banner" class="challenge-banner hidden">
+      <span id="challenge-banner-text">Active Challenge</span>
+      <button id="btn-abandon-challenge" class="btn-danger-sm">Abandon Challenge</button>
+    </div>
+
+    <nav class="tabs" id="main-tabs">
+      <button class="tab active" data-tab="forge">Forge &amp; Focus</button>
+      <button class="tab hidden" data-tab="rift" id="tab-btn-rift">Rift</button>
+      <button class="tab hidden" data-tab="grid" id="tab-btn-grid">Grid</button>
+      <button class="tab hidden" data-tab="prestige" id="tab-btn-prestige">Prestige</button>
+      <button class="tab" data-tab="stats">Stats</button>
+    </nav>
+
+    <main class="workspace">
+      <!-- TAB 1: FORGE & FOCUS -->
+      <section class="tab-panel active" id="panel-forge">
+        <div class="split-2">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Aether Conduits</h2>
+                <p class="muted">Cascading tiers: each tier manufactures the tier below it. Every 10 bought boosts tier output.</p>
+              </div>
+              <div class="buy-mode-group" id="buy-mode-group">
+                <button class="chip active" data-buy="1">×1</button>
+                <button class="chip" data-buy="10">×10</button>
+                <button class="chip" data-buy="max">Max</button>
+                <button class="chip accent" id="btn-buy-all">Buy All</button>
+              </div>
+            </div>
+
+            <div class="manual-bar">
+              <button id="btn-gather" class="btn-primary-lg">
+                <span>⚡ Condense Aether</span>
+                <span id="gather-amount">+2 Aether</span>
+              </button>
+            </div>
+
+            <div id="tiers-list" class="tiers-list"></div>
+          </div>
+
+          <div class="card" id="focus-card">
+            <div class="card-header">
+              <div>
+                <h2 class="title-with-help">Focus Channels <button class="btn-help-q" data-tutorial="focus" title="Focus Channels Guide">?</button></h2>
+                <p class="muted" id="focus-subtitle">Allocate Focus to continuously train multipliers.</p>
+              </div>
+              <div class="focus-controls hidden" id="focus-controls">
+                <span class="focus-pool-pill" id="focus-pool-label">Free: 0 / 12</span>
+                <button class="chip" id="btn-focus-balance">Balance</button>
+                <button class="chip" id="btn-focus-clear">Clear</button>
+              </div>
+            </div>
+
+            <div id="focus-locked" class="locked-box">
+              <div class="lock-icon">◈</div>
+              <p>Gather <strong id="focus-locked-req">Aether</strong> to awaken your Focus Pool.</p>
+            </div>
+
+            <div id="focus-list" class="focus-list hidden"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: RIFT (EXPEDITIONS + INCUBATORS) -->
+      <section class="tab-panel" id="panel-rift">
+        <div class="subtabs hidden" id="rift-subtabs">
+          <button class="subtab active" data-rift-sub="expeditions" id="subtab-rift-expeditions">⚔ Expeditions</button>
+          <button class="subtab" data-rift-sub="incubators" id="subtab-rift-incubators">◷ Incubators</button>
+        </div>
+
+        <div class="sub-panel active" id="rift-sub-expeditions">
+        <div class="split-2">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="title-with-help"><span id="rift-zone-title">Rift Zone 1</span> <button class="btn-help-q" data-tutorial="rift" title="Rift Expeditions Guide">?</button></h2>
+                <p class="muted" id="rift-zone-sub">Clear 15 cells to defeat the Zone Boss and unlock new technology.</p>
+              </div>
+              <span class="badge" id="rift-max-zone">Best Zone: 0</span>
+            </div>
+
+            <div class="zone-cells" id="rift-cells"></div>
+
+            <div class="combat-arena">
+              <div class="combatant combatant-clickable" id="rift-construct-card" role="button" tabindex="0">
+                <div class="combatant-head">
+                  <span>Construct Squad (<strong id="rift-construct-count">0</strong>) <span class="info-cue" title="Click for Combat Breakdown">ⓘ</span></span>
+                  <span id="rift-construct-atk">0 ATK</span>
+                </div>
+                <div class="hp-track">
+                  <div class="hp-fill friendly" id="rift-construct-hp-bar"></div>
+                </div>
+                <div class="hp-text" id="rift-construct-hp-text">0 / 0 HP</div>
+              </div>
+
+              <div class="vs-badge" id="rift-status-badge">IDLE</div>
+
+              <div class="combatant combatant-clickable" id="rift-enemy-card" role="button" tabindex="0">
+                <div class="combatant-head">
+                  <span><span id="rift-enemy-name">Rift Sentinel</span> <span class="info-cue" title="Click for Combat Breakdown">ⓘ</span></span>
+                  <span id="rift-enemy-atk">0 ATK</span>
+                </div>
+                <div class="hp-track">
+                  <div class="hp-fill enemy" id="rift-enemy-hp-bar"></div>
+                </div>
+                <div class="hp-text" id="rift-enemy-hp-text">0 / 0 HP</div>
+              </div>
+            </div>
+
+            <div class="stance-section">
+              <div class="section-label">Rift Sector Route (Choose per check-in)</div>
+              <div class="sector-grid" id="sector-grid"></div>
+            </div>
+
+            <div class="stance-section">
+              <div class="section-label">Squad Stance</div>
+              <div class="stance-grid" id="stance-grid"></div>
+            </div>
+
+            <div class="construct-actions">
+              <button id="btn-build-construct" class="btn-primary">
+                Deploy Construct (+1) — <span id="construct-cost">140</span> Aether
+              </button>
+              <button id="btn-build-construct-max" class="btn-ghost">Deploy Max</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Relic Shard Enhancements</h2>
+                <p class="muted">Enemies drop Relic Shards. Spend them for run-long Forge, Combat, and Focus boosts.</p>
+              </div>
+              <div class="header-actions-inline">
+                <span class="badge amber" id="relic-shard-count">0 Shards</span>
+                <button class="chip accent" id="btn-relic-buy-all" disabled>Buy All Max</button>
+              </div>
+            </div>
+
+            <div class="relic-list" id="relic-list"></div>
+          </div>
+        </div>
+        </div>
+
+        <div class="sub-panel" id="rift-sub-incubators">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="title-with-help">Temporal Incubators <button class="btn-help-q" data-tutorial="incubators" title="Temporal Incubators Guide">?</button></h2>
+                <p class="muted" id="incubators-subtitle">Grow permanent multipliers over hours — even offline or while sleeping! Overcharges up to 300%.</p>
+              </div>
+              <div class="header-actions-inline">
+                <span class="badge purple" id="inc-shards-avail">0 Shards</span>
+                <button id="btn-harvest-all" class="btn-primary">Harvest All Ready</button>
+              </div>
+            </div>
+            <div id="incubators-list" class="incubators-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: RESONANCE GRID -->
+      <section class="tab-panel" id="panel-grid">
+        <div class="split-2">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="title-with-help"><span id="grid-title">3×3 Resonance Circuit</span> <button class="btn-help-q" data-tutorial="grid" title="Resonance Grid Guide">?</button></h2>
+                <p class="muted" id="grid-anomaly-label">Select a node from the palette, then click a cell. Orthogonal neighbors synergize!</p>
+              </div>
+              <button class="chip" id="btn-grid-clear">Clear Grid</button>
+            </div>
+
+            <div class="grid-meta-bar">
+              <div id="grid-thermal-badge" class="badge">Heat: 0 / 6 (Stable)</div>
+              <div id="grid-parallel-badge" class="badge purple hidden">Timeline II Active</div>
+              <div id="grid-parallel-3-badge" class="badge cosmic hidden">Timeline III Active</div>
+            </div>
+
+            <div class="loadout-bar" id="loadout-bar">
+              <span class="muted small">Loadouts:</span>
+              <span class="loadout-group">
+                <button class="chip" data-loadout-load="push">Load Push</button>
+                <button class="chip" data-loadout-save="push" title="Save current circuit to Push">💾</button>
+              </span>
+              <span class="loadout-group">
+                <button class="chip" data-loadout-load="idle">Load Idle</button>
+                <button class="chip" data-loadout-save="idle" title="Save current circuit to Idle (also powers Parallel Timeline II!)">💾</button>
+              </span>
+              <span class="loadout-group">
+                <button class="chip" data-loadout-load="harvest">Load Harvest</button>
+                <button class="chip" data-loadout-save="harvest" title="Save current circuit to Harvest">💾</button>
+              </span>
+            </div>
+
+            <div class="resonance-grid" id="resonance-grid"></div>
+
+            <div class="grid-summary" id="grid-summary"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Unlocked Resonance Nodes</h2>
+                <p class="muted">Defeat Rift Zone Bosses to discover new Nodes. Expand to 4×4, 5×5 &amp; 6×6 via Prestige!</p>
+              </div>
+            </div>
+            <div class="node-palette" id="node-palette"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: PRESTIGE (COLLAPSE / CONVERGENCE / ETERNITY / TRANSCENDENCE) -->
+      <section class="tab-panel" id="panel-prestige">
+        <div class="subtabs" id="prestige-subtabs">
+          <button class="subtab active hidden" data-prestige-sub="collapse" id="subtab-prestige-collapse">✦ Collapse &amp; Trials</button>
+          <button class="subtab hidden" data-prestige-sub="convergence" id="subtab-prestige-convergence">✺ Convergence</button>
+          <button class="subtab hidden" data-prestige-sub="eternity" id="subtab-prestige-eternity">☀ Eternity</button>
+          <button class="subtab hidden" data-prestige-sub="transcendence" id="subtab-prestige-transcendence">🌌 Transcendence</button>
+        </div>
+
+        <div class="sub-panel active" id="prestige-sub-collapse">
+        <div class="prestige-hero purple-glow">
+          <div>
+            <h2 class="title-with-help">Singularity Collapse <button class="btn-help-q" data-tutorial="collapse" title="Singularity Collapse Guide">?</button></h2>
+            <p class="muted">Reset Aether, Conduits, Focus levels, and Rift Zone to harvest <strong>Singularity Shards</strong>. Focus Echo Memory makes re-leveling 4×+ faster!</p>
+          </div>
+          <div class="prestige-cta">
+            <button id="btn-collapse" class="btn-prestige">
+              Trigger Collapse (<span id="collapse-reward">0</span> Shards)
+            </button>
+            <div class="muted small" id="collapse-req">Requires Rift Zone 10 cleared</div>
+          </div>
+        </div>
+
+        <div class="split-2">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Singularity Perks &amp; Automation</h2>
+                <p class="muted">Permanent upgrades across Collapses. Automation persists even through Convergence!</p>
+              </div>
+              <span class="badge purple" id="perk-shards-avail">0 Shards</span>
+            </div>
+            <div id="perks-list" class="perks-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Rift Challenges</h2>
+                <p class="muted">Complete special Collapse runs with constraints to earn permanent global multipliers.</p>
+              </div>
+            </div>
+            <div id="challenges-list" class="challenges-list"></div>
+          </div>
+        </div>
+        </div>
+
+        <div class="sub-panel" id="prestige-sub-convergence">
+        <div class="prestige-hero rose-glow">
+          <div>
+            <h2 class="title-with-help">Temporal Convergence <button class="btn-help-q" data-tutorial="convergence" title="Temporal Convergence Guide">?</button></h2>
+            <p class="muted">Ascend beyond the Singularity at Zone 24 &amp; 1e14 Aether. Resets Collapse Perks (keeps Automation &amp; Challenges) for permanent <strong>Chronons</strong>.</p>
+          </div>
+          <div class="prestige-cta">
+            <button id="btn-converge" class="btn-converge">
+              Trigger Convergence (<span id="converge-reward">0</span> Chronons)
+            </button>
+            <div class="muted small" id="converge-req">Requires Zone 24 &amp; 100T Aether</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Chronon Meta-Upgrades</h2>
+              <p class="muted">Transcendent upgrades that persist across all timelines.</p>
+            </div>
+            <span class="badge rose" id="meta-chronons-avail">0 Chronons</span>
+          </div>
+          <div id="meta-list" class="perks-list"></div>
+        </div>
+        </div>
+
+        <div class="sub-panel" id="prestige-sub-eternity">
+        <div id="spire-victory-banner" class="prestige-hero gold-glow hidden">
+          <div>
+            <h2>★ SINGULARITY SPIRE CONQUERED (ZONE 100+) ★</h2>
+            <p class="muted">You have rebuilt the Stellar Engine across all timelines. Endless Spire scaling is now unlocked!</p>
+          </div>
+        </div>
+
+        <div class="prestige-hero gold-glow">
+          <div>
+            <h2 class="title-with-help">Eternity Horizon <button class="btn-help-q" data-tutorial="eternity" title="Eternity Horizon Guide">?</button></h2>
+            <p class="muted">Transcend at Zone 65 &amp; 1e36 Aether. Resets Collapse &amp; Convergence (keeps Automation, Challenges, Incubator growth, &amp; Grid expansions) for permanent <strong>Eternity Essence</strong> and <strong>Eternity Milestones</strong>.</p>
+          </div>
+          <div class="prestige-cta">
+            <button id="btn-eternity" class="btn-eternity">
+              Transcend to Eternity (<span id="eternity-reward">0</span> Essence)
+            </button>
+            <div class="muted small" id="eternity-req">Requires Zone 65 &amp; 1e36 Aether</div>
+          </div>
+        </div>
+
+        <div class="split-2">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Eternity Upgrades</h2>
+                <p class="muted">Ultimate meta-upgrades to shatter the Singularity Spire (Zone 100).</p>
+              </div>
+              <span class="badge amber" id="eternity-essence-avail">0 Essence</span>
+            </div>
+            <div id="eternity-upgrades-list" class="perks-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Eternity Milestones</h2>
+                <p class="muted">Permanent QOL &amp; automation milestones unlocked by total Eternities.</p>
+              </div>
+              <span class="badge" id="eternity-count-badge">0 Eternities</span>
+            </div>
+            <div id="eternity-milestones-list" class="perks-list"></div>
+          </div>
+        </div>
+        </div>
+
+        <div class="sub-panel" id="prestige-sub-transcendence">
+        <div id="omega-victory-banner" class="prestige-hero cosmic-glow hidden">
+          <div>
+            <h2>★ OMEGA HORIZON CONQUERED (ZONE 200+) ★</h2>
+            <p class="muted">You have mastered all 10 Phases of the Aetherforge. Endless Omega scaling is now unlocked!</p>
+          </div>
+        </div>
+
+        <div class="prestige-hero cosmic-glow">
+          <div>
+            <h2 class="title-with-help">Cosmic Transcendence <button class="btn-help-q" data-tutorial="transcendence" title="Cosmic Transcendence Guide">?</button></h2>
+            <p class="muted">Transcend reality at Zone 100 &amp; 1e65 Aether. Resets Collapse, Convergence &amp; Eternity (keeps Automation, Challenges, Incubator growth, &amp; Grid expansions) for permanent <strong>Cosmic Cores</strong> and <strong>Transcendence Milestones</strong>.</p>
+          </div>
+          <div class="prestige-cta">
+            <button id="btn-transcend" class="btn-transcend">
+              Transcend Reality (<span id="transcend-reward">0</span> Cores)
+            </button>
+            <div class="muted small" id="transcend-req">Requires Zone 100 &amp; 1e65 Aether</div>
+          </div>
+        </div>
+
+        <div class="split-2">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Transcendence Upgrades</h2>
+                <p class="muted">Unlock the 6×6 Grid Matrix VI, Parallel Timeline III, and shatter the Omega Horizon (Zone 200).</p>
+              </div>
+              <span class="badge cosmic" id="transcend-cores-avail">0 Cores</span>
+            </div>
+            <div id="transcend-upgrades-list" class="perks-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Transcendence Milestones</h2>
+                <p class="muted">Permanent endgame QOL &amp; automation milestones unlocked by total Transcendences.</p>
+              </div>
+              <span class="badge cosmic" id="transcend-count-badge">0 Transcendences</span>
+            </div>
+            <div id="transcend-milestones-list" class="perks-list"></div>
+          </div>
+        </div>
+        </div>
+      </section>
+
+      <!-- TAB 6: STATS & CHRONICLE -->
+      <section class="tab-panel" id="panel-stats">
+        <div class="split-2">
+          <div class="card">
+            <div class="card-header">
+              <h2>Engine Telemetry &amp; Settings</h2>
+            </div>
+            <div class="stats-grid" id="stats-grid"></div>
+
+            <div class="settings-row">
+              <span>Number Notation</span>
+              <div class="buy-mode-group" id="notation-group">
+                <button class="chip active" data-notation="standard">Standard</button>
+                <button class="chip" data-notation="scientific">Scientific</button>
+                <button class="chip" data-notation="engineering">Engineering</button>
+              </div>
+            </div>
+
+            <div class="settings-row">
+              <span>Keyboard Shortcuts</span>
+              <span class="muted small"><code>1–5</code> Tabs · <code>Space</code> Condense · <code>M</code> Buy All · <code>B</code> Balance Focus · <code>O</code> Overdrive · <code>Esc</code> Close Modal</span>
+            </div>
+
+            <div class="settings-row">
+              <span>Danger Zone</span>
+              <button id="btn-stats-wipe" class="btn-danger-sm">Wipe Save File...</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Architect's Chronicle</h2>
+            </div>
+            <ul class="chronicle-list" id="chronicle-list"></ul>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- SAVE / IMPORT / EXPORT MODAL -->
+  <div id="save-modal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>Save Management (Cookie Autosave &amp; Import/Export)</h3>
+        <button id="btn-close-save" class="chip">✕</button>
+      </div>
+      <p class="muted small" id="modal-save-info">
+        Your game automatically saves to browser cookies every 10 seconds. Use Export/Import to back up or transfer your save.
+      </p>
+      <div class="modal-actions">
+        <button id="btn-manual-save" class="btn-primary">Save to Cookies Now</button>
+        <button id="btn-export-copy" class="btn-ghost">Copy Export String</button>
+        <button id="btn-export-file" class="btn-ghost">Download .txt</button>
+      </div>
+      <textarea id="save-textarea" rows="5" placeholder="Paste an Aetherforge export string (AF1:...) here to import..."></textarea>
+      <div class="modal-footer">
+        <button id="btn-import-save" class="btn-primary">Import Save</button>
+        <button id="btn-hard-reset" class="btn-danger-sm">Wipe Save File...</button>
+      </div>
+      <div id="save-feedback" class="save-feedback"></div>
+    </div>
+  </div>
+
+  <!-- DOUBLE-CHECK WIPE SAVE MODAL -->
+  <div id="wipe-modal" class="modal-backdrop hidden">
+    <div class="modal wipe-modal">
+      <div class="modal-head">
+        <h3 style="color:var(--rose)">⚠ Wipe Save File — Are You Sure?</h3>
+        <button id="btn-close-wipe" class="chip">✕</button>
+      </div>
+      <p class="muted" style="line-height:1.55; margin-bottom:12px;">
+        This will <strong>permanently erase</strong> all Aether, Conduits, Rift Zones, Resonance Grid Loadouts, Temporal Incubators, Collapses, Convergences, Eternities, Transcendences, and your browser cookie save. This action cannot be undone.
+      </p>
+      <div style="margin-bottom:12px;">
+        <button id="btn-wipe-backup" class="btn-ghost">📋 Copy Export Backup First</button>
+        <span id="wipe-backup-msg" class="muted small" style="margin-left:8px; color:var(--emerald);"></span>
+      </div>
+      <label class="wipe-confirm-check">
+        <input type="checkbox" id="wipe-confirm-checkbox" />
+        <span>I understand that my entire save file will be permanently wiped.</span>
+      </label>
+      <div class="modal-footer">
+        <button id="btn-cancel-wipe" class="btn-ghost">Cancel</button>
+        <button id="btn-confirm-wipe" class="btn-danger-solid" disabled>Permanently Wipe Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIFT COMBAT BREAKDOWN MODAL -->
+  <div id="combat-breakdown-modal" class="modal-backdrop hidden">
+    <div class="modal modal-wide">
+      <div class="modal-head">
+        <h3>⚔ Rift Combat Breakdown</h3>
+        <button id="btn-close-combat-breakdown" class="chip">✕</button>
+      </div>
+      <div class="breakdown-grid">
+        <div class="breakdown-col">
+          <div class="breakdown-section-title friendly" id="cb-construct-title">Construct Squad</div>
+          <div id="cb-construct-rows" class="breakdown-list"></div>
+          <div class="breakdown-section-title" style="margin-top:12px;">Attack Speed</div>
+          <div id="cb-speed-rows" class="breakdown-list"></div>
+        </div>
+        <div class="breakdown-col">
+          <div class="breakdown-section-title enemy" id="cb-enemy-title">Current Enemy</div>
+          <div id="cb-enemy-rows" class="breakdown-list"></div>
+          <div class="breakdown-section-title amber" style="margin-top:12px;">Relic Shard Drop Multiplier</div>
+          <div id="cb-loot-rows" class="breakdown-list"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <span class="muted small">Updates live while open · Press Esc or click outside to close</span>
+        <button id="btn-ok-combat-breakdown" class="btn-primary">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FEATURE TUTORIAL MODAL -->
+  <div id="tutorial-modal" class="modal-backdrop hidden">
+    <div class="modal tutorial-modal">
+      <div class="modal-head">
+        <div class="tut-head-left">
+          <span class="tut-icon" id="tut-icon">✦</span>
+          <div>
+            <h3 id="tut-title">Feature Unlocked</h3>
+            <div class="muted small" id="tut-subtitle"></div>
+          </div>
+        </div>
+        <button id="btn-close-tutorial" class="chip">✕</button>
+      </div>
+      <p class="tut-summary" id="tut-summary"></p>
+      <ul class="tut-tips" id="tut-tips"></ul>
+      <div class="modal-footer">
+        <button id="btn-tut-wiki" class="btn-ghost">📖 Open Wiki Guide</button>
+        <button id="btn-ok-tutorial" class="btn-primary">Got it!</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- OFFLINE WELCOME BACK MODAL -->
+  <div id="offline-modal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>Temporal Echoes — Welcome Back</h3>
+        <button id="btn-close-offline" class="chip">✕</button>
+      </div>
+      <p id="offline-summary"></p>
+      <div class="modal-footer">
+        <button id="btn-ok-offline" class="btn-primary">Continue</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="src/ui/app.mjs"></script>
+</body>
+</html>

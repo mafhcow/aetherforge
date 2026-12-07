@@ -1,0 +1,120 @@
+/**
+ * Feature Unlock Tutorials for Aetherforge (8 core systems).
+ * Shown once on first unlock (persisted via state.seenTutorials) and
+ * replayable anytime via the `?` guide button in each panel header.
+ */
+
+export const TUTORIALS = {
+  focus: {
+    id: 'focus',
+    icon: '◈',
+    title: 'Focus Channels Unlocked',
+    subtitle: 'Continuous Multiplier Training & Echo Memory',
+    wikiPhase: 1,
+    summary:
+      'Your Focus Pool lets you continuously train 4 permanent-for-run multiplier channels: Overclocking (Forge), Refining (Constructs), Harmonizing (Cost Divisor & Grid), and Probing (Rift Speed & Relics).',
+    tips: [
+      'Click + / +5 or press B to balance Focus evenly across all 4 channels.',
+      'Reallocate Focus freely anytime — shift more into Overclocking when building Conduits or Refining when pushing Rift Bosses.',
+      'Your highest level ever reached leaves an Echo Imprint, making re-leveling 4×+ faster after Prestige!',
+    ],
+  },
+  rift: {
+    id: 'rift',
+    icon: '⚔',
+    title: 'Rift Expeditions Unlocked',
+    subtitle: 'Construct Combat, Sectors, Stances & Relics',
+    wikiPhase: 1,
+    summary:
+      'Deploy Aether Constructs to battle through 15-cell Rift Zones. Defeating Zone Bosses unlocks new Forge Tiers, Resonance Grid Nodes, and higher Prestige layers.',
+    tips: [
+      'Spend dropped Relic Shards on run-long Forge, Combat, and Focus enhancements (use Max or Buy All Max for speed).',
+      'Swap Squad Stances (Vanguard for speed, Bastion for tough Bosses, Scavenger for Shards) and Rift Sectors (Relic Nebula for safe farming, Anomaly Breach for +2 Zone skips).',
+      'Click either the Construct Squad or Enemy card anytime to inspect the live step-by-step Combat Breakdown.',
+    ],
+  },
+  grid: {
+    id: 'grid',
+    icon: '⬡',
+    title: 'Resonance Circuit Grid Unlocked',
+    subtitle: 'Spatial Synergies, Thermal Load & Loadouts',
+    wikiPhase: 2,
+    summary:
+      'Place unlocked Resonance Nodes onto your circuit grid to multiply Forge output, Construct power, Focus speed, and Prestige yields. Orthogonal neighbors synergize!',
+    tips: [
+      'Place Harmonic Amplifiers (◈) adjacent to your strongest nodes and Echo Mirrors (⬡) next to high-value nodes to copy them.',
+      'Watch your Thermal Load: staying Stable (≤ Safe Heat) gives +25% Focus & Incubator speed (great for offline/sleep), while Overheating boosts active power AND permanently tempers the Grid for the run.',
+      'Save Push, Idle, and Harvest Loadouts for one-click swaps (Idle & Harvest also run passively once Parallel Timelines unlock!).',
+    ],
+  },
+  collapse: {
+    id: 'collapse',
+    icon: '✦',
+    title: 'Singularity Collapse Unlocked',
+    subtitle: 'Prestige Layer 1 — Shards, Perks, Automation & Challenges',
+    wikiPhase: 3,
+    summary:
+      'Reset your current run (Aether, Conduits, Focus levels, and Rift Zone) to harvest Singularity Shards for permanent Perks, persistent Automation, and Rift Challenges.',
+    tips: [
+      'Prioritize Automation Perks (Auto-Forge, Auto-Deploy, Smart Focus) early — they persist forever, even across Convergence, Eternity, and Transcendence!',
+      'Once unlocked, toggle any automation ON/OFF in one click from the Automation Status Strip below the Goal Banner.',
+      'Run Rift Challenges once you have a few Collapses to earn permanent global multipliers.',
+    ],
+  },
+  incubators: {
+    id: 'incubators',
+    icon: '◷',
+    title: 'Temporal Incubators Unlocked',
+    subtitle: 'Permanent Real-Time & Overnight Growth',
+    wikiPhase: 3,
+    summary:
+      'Temporal Incubators grow continuously in real time — including while offline or asleep! Harvested incubator points are permanent across every Prestige layer.',
+    tips: [
+      'Waiting past 100% maturity overcharges an Incubator up to 300% (2.1× yield), so long overnight or work breaks are never wasted.',
+      'Upgrade Incubator Tiers with Singularity Shards to scale their harvest yield.',
+      'Eternity Milestone 1 enables automatic harvesting at 100% maturity — even offline!',
+    ],
+  },
+  convergence: {
+    id: 'convergence',
+    icon: '✺',
+    title: 'Temporal Convergence Unlocked',
+    subtitle: 'Prestige Layer 2 — Chronons, 4×4 Grid & Parallel Timeline II',
+    wikiPhase: 4,
+    summary:
+      'Ascend beyond Singularity Collapse to earn Chronons. Resets Collapse Perks (while keeping Automation, Challenges, and Incubator points) to unlock transformative Meta-Upgrades.',
+    tips: [
+      'Unlock Grid Matrix IV (4×4) early to expand your Resonance Circuit from 9 to 16 cells.',
+      'Save a thermally stable Idle Loadout — Convergence unlocks Parallel Timeline II, running your Idle circuit passively alongside Push!',
+      'Invest in Chrono Mastery and Rift Piercer to break through the Zone 25+ mid-game wall.',
+    ],
+  },
+  eternity: {
+    id: 'eternity',
+    icon: '☀',
+    title: 'Eternity Horizon Unlocked',
+    subtitle: 'Prestige Layer 3 — Eternity Essence, 5×5 Grid & Milestones',
+    wikiPhase: 6,
+    summary:
+      'Transcend Convergence to harvest Eternity Essence and unlock permanent Eternity Milestones based on your total Eternity count.',
+    tips: [
+      'Your first Eternity unlocks Auto-Harvest Incubators; 2, 4, and 8 Eternities unlock Eternal Perks, Passive Singularity Stream, and Spire Surge.',
+      'Unlock Grid Matrix V (5×5, 25 cells) and level Spire Breaker to shatter the enemy walls leading up to the Zone 100 Singularity Spire.',
+      'Eternity also upgrades Parallel Timeline II weight to 65%!',
+    ],
+  },
+  transcendence: {
+    id: 'transcendence',
+    icon: '🌌',
+    title: 'Cosmic Transcendence Unlocked',
+    subtitle: 'Prestige Layer 4 — Cosmic Cores, 6×6 Grid & Parallel Timeline III',
+    wikiPhase: 8,
+    summary:
+      'The ultimate Prestige layer beyond Zone 100! Harvest Cosmic Cores to expand to a colossal 6×6 Grid Matrix VI, unlock Parallel Timeline III, and conquer the Zone 200 Omega Horizon.',
+    tips: [
+      'Your first Transcendence unlocks Auto-Relic Upgrades (toggleable in the Automation Status Strip).',
+      'Unlock Grid Matrix VI (6×6, 36 cells) and Parallel Timeline III to run BOTH your saved Idle AND Harvest loadouts passively alongside Push!',
+      'Complete Tier-3 Cosmic Trials and level Horizon Breaker to shatter the Zone 100+ and Zone 165+ walls on your road to Zone 200.',
+    ],
+  },
+};

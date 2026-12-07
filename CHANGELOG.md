@@ -1,0 +1,35 @@
+# Changelog
+
+All notable changes to **Aetherforge** will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+- _No unreleased changes yet._
+
+## [1.0.0] - 2026-12-07
+
+Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stellar Engine** (Save Schema `v5`).
+
+### Added
+- **Cascading Aether Forge (Tiers T1–T14)**: 14 generator tiers from *Spark Emitter* (`T1`) to *Omega Singularity* (`T14`), with per-10 milestone multipliers, bulk buy (`×1`, `×10`, `Max`, `Buy All`), and manual Aether condensation.
+- **Focus Allocation Channels**: 4 continuous NGU-style training bars (*Overclocking*, *Refining*, *Harmonizing*, *Probing*) with Focus Echo Memory catch-up after prestige.
+- **Rift Expeditions & Combat**: Zone progression through Zone 200 (*Omega Horizon*), 4 Squad Stances (*Balanced*, *Vanguard*, *Bastion*, *Scavenger*), 3 branching Rift Sectors (*Core Corridor*, *Relic Nebula*, *Anomaly Breach*), Relic Shard upgrades, overkill cell-skipping, and a live Rift Combat Breakdown modal.
+- **Spatial Resonance Grid (3×3 → 6×6)**: 16 unlockable Resonance Nodes with orthogonal adjacency synergies, Echo Mirrors, Thermal Load & Tempering, Spatial Boss Hazards, Zone Flux Anomalies, saved Loadouts (`Push`, `Idle`, `Harvest`), and Parallel Timelines II & III.
+- **Temporal Incubators**: 4 multi-hour/overnight growth chambers (*Chrono Sapling*, *Vanguard Chrysalis*, *Focus Lotus*, *Singularity Bloom*) with up to 300% over-ripening and Eternity auto-harvesting.
+- **4 Prestige Layers & 9 Challenges/Trials**:
+  - *Singularity Collapse* (Singularity Shards, Perks, Automation unlocks, 3 Tier-1 Challenges)
+  - *Temporal Convergence* (Chronons, Meta-Upgrades, 4×4 Grid, 3 Tier-2 Ascension Trials)
+  - *Eternity Horizon* (Eternity Essence, 5×5 Grid, Milestones, Zone 100 Singularity Spire)
+  - *Cosmic Transcendence* (Cosmic Cores, 6×6 Grid, Parallel Timeline III, 3 Tier-3 Cosmic Trials, Zone 200 Omega Horizon)
+- **Temporal Overdrive & Offline Progress**: Up to 7 days of deterministic offline replay plus banked 3.5× Overdrive dilation.
+- **Forward-Only Save System (`v5`)**: Chunked browser cookie autosaving (with `localStorage` fallback), checksummed `AF5:` import/export strings, double-confirmed save wipe, and automated `v1 → v2 → v3 → v4 → v5` migrations.
+- **Spoiler-Free Codex Wiki (`wiki.html`)**: Single-source 10-Phase guide with free phase peeking and live balance tables read directly from `config.mjs`.
+- **UI, UX & Accessibility**: Persistent-DOM 20 FPS rendering, 0.5s delayed live tooltips, feature unlock tutorial modal with `?` replay buttons, progressive disclosure, keyboard shortcuts (`1–5`, `Space`, `M`, `B`, `O`, `Esc`), and responsive side-panel support down to `420px`.
+- **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
+- **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
+
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/mafhcow/aetherforge/releases/tag/v1.0.0
