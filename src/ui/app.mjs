@@ -22,6 +22,9 @@ import {
   clearGrid,
   saveGridLoadout,
   loadGridLoadout,
+  getGridDimension,
+  encodeGridBlueprint,
+  importGridBlueprint,
   toggleOverdrive,
   harvestIncubator,
   harvestAllReadyIncubators,
@@ -422,6 +425,62 @@ function bindEvents() {
   $('btn-grid-clear').addEventListener('click', () => {
     clearGrid(state);
     renderGrid(state, selectedNodeId);
+  });
+
+  $('btn-grid-copy-bp').addEventListener('click', async () => {
+    const dim = getGridDimension(state);
+    const code = encodeGridBlueprint(state.grid.cells, dim);
+    try {
+      await navigator.clipboard.writeText(code);
+      flashElement($('btn-grid-copy-bp'));
+      showToast(`Copied ${dim}×${dim} Circuit Blueprint!`, 'success');
+    } catch {
+      const fb = $('blueprint-feedback');
+      fb.classList.remove('error');
+      fb.textContent = 'Blueprint ready — press Ctrl+C to copy.';
+      $('blueprint-textarea').value = code;
+      $('blueprint-modal').classList.remove('hidden');
+      $('blueprint-textarea').select();
+    }
+  });
+
+  $('btn-grid-paste-bp').addEventListener('click', () => {
+    const fb = $('blueprint-feedback');
+    fb.classList.remove('error');
+    fb.textContent = '';
+    $('blueprint-textarea').value = '';
+    $('blueprint-modal').classList.remove('hidden');
+    $('blueprint-textarea').focus();
+  });
+
+  $('btn-close-blueprint').addEventListener('click', () => $('blueprint-modal').classList.add('hidden'));
+  $('btn-cancel-blueprint').addEventListener('click', () => $('blueprint-modal').classList.add('hidden'));
+
+  $('btn-apply-blueprint').addEventListener('click', () => {
+    const raw = $('blueprint-textarea').value.trim();
+    const fb = $('blueprint-feedback');
+    const res = importGridBlueprint(state, raw);
+    if (!res.ok) {
+      fb.classList.add('error');
+      fb.textContent = res.error;
+      showToast(res.error, 'warn');
+      return;
+    }
+    fb.classList.remove('error');
+    fb.textContent = '';
+    $('blueprint-modal').classList.add('hidden');
+    performSave();
+    renderAll();
+
+    const skips = [];
+    if (res.skippedLocked > 0) {
+      skips.push(`${res.skippedLocked} locked node${res.skippedLocked === 1 ? '' : 's'} skipped`);
+    }
+    if (res.skippedCap > 0) {
+      skips.push(`${res.skippedCap} over copy cap skipped`);
+    }
+    const suffix = skips.length > 0 ? ` (${skips.join(', ')})` : '';
+    showToast(`Applied ${res.placed} node${res.placed === 1 ? '' : 's'}!${suffix}`, 'success');
   });
 
   $('loadout-bar').addEventListener('click', (e) => {

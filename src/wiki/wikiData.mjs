@@ -145,6 +145,33 @@ export const WIKI_TOPICS = [
         tips: [
           '<strong>Thermal Load &amp; Tempering</strong>: Each node adds Heat (+1 to +4) or Coolant (-1 to -3). Staying at or below Safe Heat grants <strong>+25% Focus &amp; Incubator Stability</strong>. Running <strong>Overheated</strong> grants <strong>+20% extra Forge &amp; Combat output per excess Heat</strong> AND generates <strong>Thermal Flux</strong>, which permanently tempers your entire Grid for the rest of the run (at the cost of Construct HP &amp; Focus speed while hot)!',
           'Save a cool <strong>Idle Loadout</strong> (Cryo Chronometers + Prisms) for sleep/work, and a hot <strong>Push Loadout</strong> (Amplifiers + Vanguard/Siphon) for active Boss pushes &amp; Tempering.',
+          'Use the <strong>📋 Copy Blueprint</strong> buttons below, then click <strong>📥 Paste</strong> in the Resonance Grid loadout bar to apply any example circuit instantly!',
+        ],
+        circuits: [
+          {
+            id: 'p2_push',
+            name: 'Overclocked Push Core',
+            role: 'Push Loadout · 3×3',
+            dim: 3,
+            note: 'Hot Amplifier + Catalyst + Vanguard/Siphon circuit for active Boss pushes and fast Thermal Flux Tempering. Both Amplifiers boost 3 neighbors each.',
+            cells: [
+              'catalyst', 'amplifier', 'catalyst',
+              'bastion_core', 'siphon', 'bastion_core',
+              'prism', 'amplifier', 'siphon',
+            ],
+          },
+          {
+            id: 'p2_idle',
+            name: 'Overnight Stable Idle',
+            role: 'Idle Loadout · 3×3',
+            dim: 3,
+            note: 'Stays safely under Thermal Cap (+25% Stability bonus) while Cryo Chronometers accelerate Focus Channels and charge Overdrive during sleep/work.',
+            cells: [
+              'chronometer', 'amplifier', 'chronometer',
+              'prism', 'catalyst', 'prism',
+              'bastion_core', null, 'catalyst',
+            ],
+          },
         ],
         tableType: 'nodes',
       },
@@ -155,16 +182,77 @@ export const WIKI_TOPICS = [
         tips: [
           'Always save a strong Coolant + Chronometer + Temporal Cryo-Nexus circuit into your <strong>Idle</strong> loadout slot so Parallel Timeline II feeds you Focus, Incubator speed, and Overdrive 24/7!',
         ],
+        circuits: [
+          {
+            id: 'p4_push',
+            name: '4×4 Thermal Push Matrix',
+            role: 'Push Loadout · 4×4',
+            dim: 4,
+            note: 'High-heat 4×4 matrix pairing Amplifiers with Quantum Cores, Rift Siphons, and Echo Mirrors (copying Quantum Core & Siphon) to smash Zone 28–55 walls.',
+            cells: [
+              'catalyst', 'amplifier', 'quantum_core', 'mirror',
+              'siphon', 'quantum_core', 'amplifier', 'bastion_core',
+              'mirror', 'siphon', 'catalyst', 'singularity_lens',
+              'chronometer', 'prism', 'bastion_core', 'prism',
+            ],
+          },
+          {
+            id: 'p4_idle',
+            name: '4×4 Parallel Timeline II Idle Engine',
+            role: 'Idle Loadout · 4×4',
+            dim: 4,
+            note: 'Save this cool, Stable (+25%) circuit into your Idle loadout slot so Parallel Timeline II streams Focus speed, Overdrive charge, and Forge output 24/7.',
+            cells: [
+              'chronometer', 'amplifier', 'chronometer', 'prism',
+              'prism', 'mirror', 'catalyst', 'amplifier',
+              null, 'catalyst', null, 'singularity_lens',
+              null, null, null, null,
+            ],
+          },
+        ],
       },
       {
         minPhase: 6,
         heading: '5×5 Matrix V & Omega Relays',
         body: 'Unlocking <strong>Grid Matrix V</strong> expands the board to 5×5 (25 cells, Thermal Cap 18), and Eternity upgrades Parallel Timeline II to <strong>65% efficiency</strong>. Place <strong>Omega Relays</strong> (+85% neighbor boost, +40% Chronons) on interior intersections surrounded by Void Conduits, Quantum Cores, and Echo Mirrors, balanced by Temporal Cryo-Nexuses.',
+        circuits: [
+          {
+            id: 'p6_push',
+            name: '5×5 Omega Relay Spire Crusher',
+            role: 'Push Loadout · 5×5',
+            dim: 5,
+            note: 'Dual Omega Relays supercharge Void Conduits & Quantum Cores while Echo Mirrors duplicate the outer Void Conduits to break through the Zone 70–100 Spire.',
+            cells: [
+              'void_conduit', 'omega_relay', 'quantum_core', 'omega_relay', 'void_conduit',
+              'mirror', 'void_conduit', 'temporal_nexus', 'quantum_core', 'mirror',
+              'siphon', 'amplifier', 'quantum_core', 'amplifier', 'siphon',
+              'catalyst', 'bastion_core', 'temporal_nexus', 'bastion_core', 'catalyst',
+              'chronometer', 'prism', 'singularity_lens', 'prism', 'chronometer',
+            ],
+          },
+        ],
       },
       {
         minPhase: 8,
         heading: '6×6 Matrix VI & Ultra-Coolants',
         body: 'Unlocking <strong>Grid Matrix VI</strong> with Cosmic Cores expands your circuit to a colossal <strong>6×6 (36 cells, Thermal Cap 27)</strong>, while Transcendence upgrades Parallel Timeline II to <strong>80% efficiency</strong>. Combine <strong>Astral Prisms</strong> (Z112, +35% Forge &amp; Combat per Zone) with <strong>Zero-Point Cryo</strong> (Z130, -3 Heat ultra-coolant, +100% Incubator &amp; +120% Focus speed). Reaching 4 Transcendences and clearing <em>Cosmic Trial: Entropy</em> each grant +1 extra copy per Grid Node (up to 5 copies!).',
+        circuits: [
+          {
+            id: 'p8_push',
+            name: '6×6 Transcendent Cosmic Matrix',
+            role: 'Push Loadout · 6×6',
+            dim: 6,
+            note: 'Quad Omega Relays + Astral Prisms + Void Conduits balanced by Zero-Point Cryo (-3 Heat) for controlled high-output Tempering across Zones 105–170.',
+            cells: [
+              'astral_prism', 'omega_relay', 'void_conduit', 'void_conduit', 'omega_relay', 'astral_prism',
+              'mirror', 'astral_prism', 'cosmic_cryo', 'cosmic_cryo', 'astral_prism', 'mirror',
+              'quantum_core', 'omega_relay', 'void_conduit', 'quantum_core', 'omega_relay', 'quantum_core',
+              'siphon', 'amplifier', 'temporal_nexus', 'temporal_nexus', 'amplifier', 'siphon',
+              'catalyst', 'bastion_core', 'singularity_lens', 'singularity_lens', 'bastion_core', 'catalyst',
+              'chronometer', 'prism', 'cosmic_cryo', 'temporal_nexus', 'prism', 'chronometer',
+            ],
+          },
+        ],
       },
       {
         minPhase: 9,

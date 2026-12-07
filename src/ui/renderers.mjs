@@ -1088,6 +1088,8 @@ export function renderGrid(state, selectedNodeId) {
       setTip(loadoutBar.querySelector('[data-loadout-save="idle"]'), 'Save "Idle" Circuit', 'Saves your current Grid layout into the Idle slot. Also powers Parallel Timeline II passively!');
       setTip(loadoutBar.querySelector('[data-loadout-load="harvest"]'), 'Load "Harvest" Circuit', 'Instantly swaps your Resonance Grid to your saved Harvest preset (Shard/Chronon/Incubator farming).');
       setTip(loadoutBar.querySelector('[data-loadout-save="harvest"]'), 'Save "Harvest" Circuit', 'Saves your current Grid layout into the Harvest slot.');
+      setTip($('btn-grid-copy-bp'), 'Copy Circuit Blueprint', 'Copies your active Resonance Grid as a compact, shareable AFG1 blueprint string to your clipboard.');
+      setTip($('btn-grid-paste-bp'), 'Paste Circuit Blueprint', 'Open a dialog to paste and apply an AFG1 circuit blueprint from the Codex Wiki or another player.');
     }
     dom.loadoutTipsSet = true;
   }

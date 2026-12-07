@@ -399,6 +399,90 @@ export function evaluateGrid(state, globalGridMult = 1.0) {
   return primary;
 }
 
+/**
+ * Encodes the active dim×dim Resonance Circuit cells into a compact shareable blueprint string:
+ *   AFG1:<dim>:<comma-separated nodeIds or '-' for empty>
+ */
+export function encodeGridBlueprint(cells, dim = 3) {
+  const d = [3, 4, 5, 6].includes(dim) ? dim : 3;
+  const total = d * d;
+  const tokens = new Array(total);
+  for (let i = 0; i < total; i++) {
+    const id = Array.isArray(cells) ? cells[i] : null;
+    tokens[i] = id && GRID_NODES[id] ? id : '-';
+  }
+  return `AFG1:${d}:${tokens.join(',')}`;
+}
+
+/**
+ * Validates and applies an AFG1:<dim>:<nodes> Resonance Circuit blueprint to state.grid.cells.
+ * Preserves 2D row/col adjacency when importing a smaller blueprint into a larger grid,
+ * skips locked/unknown nodes cleanly, and respects getMaxCopiesPerNode(state).
+ */
+export function importGridBlueprint(state, rawCode) {
+  if (typeof rawCode !== 'string' || !rawCode.trim()) {
+    return { ok: false, error: 'Blueprint code is empty.' };
+  }
+  const trimmed = rawCode.trim();
+  const parts = trimmed.split(':');
+  if (parts.length !== 3 || parts[0] !== 'AFG1') {
+    return { ok: false, error: 'Invalid blueprint format. Expected AFG1:<dim>:<nodes>.' };
+  }
+
+  const dim = Number(parts[1]);
+  if (!Number.isInteger(dim) || ![3, 4, 5, 6].includes(dim)) {
+    return { ok: false, error: 'Unsupported grid dimension in blueprint (must be 3, 4, 5, or 6).' };
+  }
+
+  const activeDim = getGridDimension(state);
+  if (dim > activeDim) {
+    return {
+      ok: false,
+      error: `Blueprint requires a ${dim}×${dim} Resonance Grid (current grid is ${activeDim}×${activeDim}).`,
+    };
+  }
+
+  const tokens = parts[2].split(',').map((t) => t.trim());
+  const expected = dim * dim;
+  if (tokens.length !== expected) {
+    return {
+      ok: false,
+      error: `Expected ${expected} cells for a ${dim}×${dim} blueprint, got ${tokens.length}.`,
+    };
+  }
+
+  const unlocked = new Set(state.grid?.unlockedNodes || []);
+  const maxCopies = getMaxCopiesPerNode(state);
+  const counts = {};
+  const nextCells = Array(36).fill(null);
+
+  let placed = 0;
+  let skippedLocked = 0;
+  let skippedCap = 0;
+
+  for (let r = 0; r < dim; r++) {
+    for (let c = 0; c < dim; c++) {
+      const token = tokens[r * dim + c];
+      if (!token || token === '-') continue;
+      if (!GRID_NODES[token] || !unlocked.has(token)) {
+        skippedLocked++;
+        continue;
+      }
+      const used = counts[token] || 0;
+      if (used >= maxCopies) {
+        skippedCap++;
+        continue;
+      }
+      nextCells[r * activeDim + c] = token;
+      counts[token] = used + 1;
+      placed++;
+    }
+  }
+
+  state.grid.cells = nextCells;
+  return { ok: true, dim, placed, skippedLocked, skippedCap };
+}
+
 export function countPlacedNode(state, nodeId) {
   const limit = getGridDimension(state) ** 2;
   let count = 0;

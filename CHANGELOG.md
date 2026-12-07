@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - _No unreleased changes yet._
 
+## [1.1.0] - 2026-12-07
+
+### Added
+- **Shareable Resonance Circuit Blueprints (`AFG1:...`)**: Added `encodeGridBlueprint` / `importGridBlueprint` in the engine plus **Copy Circuit** and **Paste Circuit** controls in the Resonance Grid loadout bar to share and apply circuit layouts cleanly (automatically skipping locked nodes or excess copies).
+- **Visual Example Resonance Circuits in Wiki**: Added phase-gated visual mini-grid diagrams with one-click **Copy Blueprint** buttons across Phases II (3×3 Push & Idle), IV (4×4 Push & Parallel Timeline II Idle), VI (5×5 Omega Relay Spire Crusher), and VIII (6×6 Transcendent Cosmic Matrix) in the Codex Wiki.
+
 ## [1.0.0] - 2026-12-07
 
 Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stellar Engine** (Save Schema `v5`).
@@ -31,5 +37,6 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/mafhcow/aetherforge/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/mafhcow/aetherforge/releases/tag/v1.0.0

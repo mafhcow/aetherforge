@@ -16,6 +16,7 @@ import {
   TRANSCENDENCE_MILESTONES,
 } from '../engine/config.mjs';
 import { formatNumber, formatDuration } from '../engine/format.mjs';
+import { encodeGridBlueprint, getThermalCap } from '../engine/grid.mjs';
 import { loadFromCookies } from '../engine/save.mjs';
 import { PHASES, WIKI_TOPICS } from './wikiData.mjs';
 
@@ -56,6 +57,58 @@ function phaseForUnlockZone(zone) {
   if (zone >= 10) return 3;
   if (zone >= 4) return 2;
   return 1;
+}
+
+function buildCircuitCard(circuit) {
+  const dim = circuit.dim;
+  const cap = getThermalCap(dim);
+  const blueprint = encodeGridBlueprint(circuit.cells, dim);
+  let totalHeat = 0;
+  for (const id of circuit.cells) {
+    if (id && GRID_NODES[id]) totalHeat += GRID_NODES[id].heat || 0;
+  }
+  const over = Math.max(0, totalHeat - cap);
+  const heatBadge =
+    over > 0
+      ? `<span class="circuit-badge hot">🔥 Overheated +${over} (${totalHeat}/${cap})</span>`
+      : `<span class="circuit-badge cool">❄ Stable (${totalHeat}/${cap})</span>`;
+
+  const cellHtml = circuit.cells
+    .map((id) => {
+      const node = id ? GRID_NODES[id] : null;
+      if (!node) {
+        return `<div class="circuit-cell empty" title="Empty slot">·</div>`;
+      }
+      const shortName = node.name.split(' ').slice(-1)[0];
+      const heatStr = node.heat > 0 ? `+${node.heat}` : `${node.heat}`;
+      return `
+        <div class="circuit-cell filled" style="border-color:${node.color}55;background:${node.color}14" title="${node.name} (Heat ${heatStr}) — ${node.desc}">
+          <span class="circuit-sym" style="color:${node.color}">${node.symbol}</span>
+          <span class="circuit-lbl">${shortName}</span>
+          <span class="circuit-heat ${node.heat < 0 ? 'cool' : node.heat > 0 ? 'warm' : ''}">${heatStr}</span>
+        </div>
+      `;
+    })
+    .join('');
+
+  return `
+    <div class="circuit-card">
+      <div class="circuit-card-head">
+        <div>
+          <div class="circuit-title">${circuit.name}</div>
+          <div class="circuit-meta">
+            <span class="circuit-role">${circuit.role}</span>
+            ${heatBadge}
+          </div>
+        </div>
+        <button class="btn-ghost circuit-copy-btn" data-copy-blueprint="${blueprint}" title="Copy AFG1 blueprint to paste into the Game's Resonance Grid">📋 Copy Blueprint</button>
+      </div>
+      <p class="circuit-note">${circuit.note}</p>
+      <div class="circuit-mini-grid dim-${dim}" style="grid-template-columns:repeat(${dim},minmax(0,1fr))">
+        ${cellHtml}
+      </div>
+    </div>
+  `;
 }
 
 function buildDynamicTable(tableType, phaseLimit) {
@@ -271,6 +324,11 @@ function render() {
               ? `<div class="wiki-tips"><strong>Strategy Tips</strong><ul>${sec.tips.map((t) => `<li>${t}</li>`).join('')}</ul></div>`
               : ''
           }
+          ${
+            sec.circuits && sec.circuits.length
+              ? `<div class="circuit-gallery">${sec.circuits.map((c) => buildCircuitCard(c)).join('')}</div>`
+              : ''
+          }
           ${tableTypes.map((tt) => buildDynamicTable(tt, effectivePhase)).join('')}
         </section>
       `;
@@ -304,6 +362,42 @@ function bindEvents() {
   $('wiki-search').addEventListener('input', (e) => {
     searchQuery = e.target.value;
     render();
+  });
+
+  $('wiki-content').addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-copy-blueprint]');
+    if (!btn) return;
+    const code = btn.dataset.copyBlueprint;
+    let copied = false;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(code);
+        copied = true;
+      }
+    } catch {
+      copied = false;
+    }
+    if (!copied) {
+      const ta = document.createElement('textarea');
+      ta.value = code;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        copied = true;
+      } catch {
+        copied = false;
+      }
+      ta.remove();
+    }
+    btn.textContent = copied ? '✓ Copied!' : 'Copy Failed';
+    btn.classList.add('copied');
+    setTimeout(() => {
+      btn.textContent = '📋 Copy Blueprint';
+      btn.classList.remove('copied');
+    }, 1800);
   });
 }
 

@@ -14,7 +14,7 @@
         <div>
           <div class="brand-title-row">
             <h1>AETHERFORGE</h1>
-            <span class="version-badge" id="game-version">v1.0.0</span>
+            <span class="version-badge" id="game-version">v1.1.0</span>
           </div>
           <div class="subtitle" id="phase-label">Phase I · The Ignition</div>
         </div>
@@ -274,6 +274,10 @@
               <span class="loadout-group">
                 <button class="chip" data-loadout-load="harvest">Load Harvest</button>
                 <button class="chip" data-loadout-save="harvest" title="Save current circuit to Harvest">💾</button>
+              </span>
+              <span class="loadout-group blueprint-group">
+                <button class="chip accent" id="btn-grid-copy-bp" title="Copy current circuit as shareable AFG1 blueprint">📋 Copy</button>
+                <button class="chip" id="btn-grid-paste-bp" title="Paste an AFG1 circuit blueprint">📥 Paste</button>
               </span>
             </div>
 
@@ -595,6 +599,25 @@
       <div class="modal-footer">
         <button id="btn-tut-wiki" class="btn-ghost">📖 Open Wiki Guide</button>
         <button id="btn-ok-tutorial" class="btn-primary">Got it!</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CIRCUIT BLUEPRINT PASTE MODAL -->
+  <div id="blueprint-modal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>📥 Paste Resonance Circuit Blueprint</h3>
+        <button id="btn-close-blueprint" class="chip">✕</button>
+      </div>
+      <p class="muted small" style="margin-bottom:10px;">
+        Paste a shareable <code>AFG1:...</code> circuit blueprint string (from the Codex Wiki or a friend). Locked nodes or copies above your current cap are safely skipped.
+      </p>
+      <textarea id="blueprint-textarea" rows="4" placeholder="AFG1:3:catalyst,amplifier,catalyst,..."></textarea>
+      <div id="blueprint-feedback" class="save-feedback"></div>
+      <div class="modal-footer">
+        <button id="btn-cancel-blueprint" class="btn-ghost">Cancel</button>
+        <button id="btn-apply-blueprint" class="btn-primary">Apply Circuit</button>
       </div>
     </div>
   </div>

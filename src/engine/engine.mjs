@@ -4,7 +4,13 @@
  */
 
 import { BALANCE, FORGE_TIERS, FOCUS_CHANNELS, GRID_NODES } from './config.mjs';
-import { countPlacedNode, getGridDimension, getMaxCopiesPerNode } from './grid.mjs';
+import {
+  countPlacedNode,
+  getGridDimension,
+  getMaxCopiesPerNode,
+  encodeGridBlueprint,
+  importGridBlueprint,
+} from './grid.mjs';
 import {
   isIncubatorUnlocked,
   getIncubatorTierCost,
@@ -73,6 +79,8 @@ import {
 export {
   getGridDimension,
   getMaxCopiesPerNode,
+  encodeGridBlueprint,
+  importGridBlueprint,
   isIncubatorUnlocked,
   getIncubatorTierCost,
   getIncubatorMaturity,

@@ -165,3 +165,157 @@
   color: var(--muted);
   margin-top: 12px;
 }
+
+.circuit-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 14px;
+  margin: 14px 0 16px;
+}
+
+.circuit-card {
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.circuit-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.circuit-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.circuit-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 3px;
+}
+
+.circuit-role {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.circuit-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.circuit-badge.hot {
+  color: #fda4af;
+  background: rgba(244, 63, 94, 0.16);
+  border: 1px solid rgba(244, 63, 94, 0.35);
+}
+
+.circuit-badge.cool {
+  color: #67e8f9;
+  background: rgba(34, 211, 238, 0.14);
+  border: 1px solid rgba(34, 211, 238, 0.35);
+}
+
+.circuit-copy-btn {
+  font-size: 11px;
+  padding: 5px 10px;
+  white-space: nowrap;
+}
+
+.circuit-copy-btn.copied {
+  color: #34d399;
+  border-color: rgba(52, 211, 153, 0.55);
+  background: rgba(16, 185, 129, 0.14);
+}
+
+.circuit-note {
+  margin: 0 !important;
+  font-size: 12px !important;
+  line-height: 1.45 !important;
+  color: var(--muted) !important;
+}
+
+.circuit-mini-grid {
+  display: grid;
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.circuit-cell {
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 6px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 54px;
+  position: relative;
+  text-align: center;
+}
+
+.circuit-cell.empty {
+  background: rgba(15, 23, 42, 0.35);
+  color: var(--muted);
+  opacity: 0.45;
+  font-size: 16px;
+}
+
+.circuit-sym {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.circuit-lbl {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.1;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.circuit-heat {
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.circuit-heat.warm {
+  color: #fb923c;
+}
+
+.circuit-heat.cool {
+  color: #22d3ee;
+}
+
+.circuit-mini-grid.dim-5 .circuit-cell,
+.circuit-mini-grid.dim-6 .circuit-cell {
+  min-height: 44px;
+  padding: 4px 2px;
+}
+
+.circuit-mini-grid.dim-6 .circuit-sym {
+  font-size: 13px;
+}
+
+.circuit-mini-grid.dim-6 .circuit-lbl {
+  font-size: 8.5px;
+}

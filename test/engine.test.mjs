@@ -12,6 +12,8 @@ import {
   placeGridNode,
   saveGridLoadout,
   loadGridLoadout,
+  encodeGridBlueprint,
+  importGridBlueprint,
   harvestIncubator,
   upgradeIncubatorTier,
   doCollapse,
@@ -454,4 +456,67 @@ test('transcendence, 6x6 grid matrix VI, auto-relics, and parallel timeline III 
   assert.equal(g.parallelHarvestActive, true, 'Parallel Timeline III (harvest) should be active');
   assert.ok(g.coreMult > 1.0, 'Harvest Timeline Anchor should boost Cosmic Core multiplier');
   assert.ok(g.chronoGen > 0, 'Idle Zero-Point Cryo should generate Overdrive');
+});
+
+test('resonance circuit blueprint encode/import round-trip, skipping, and validation', () => {
+  const s = createInitialState(1000);
+  s.milestones.gridUnlocked = true;
+  s.grid.unlockedNodes = ['catalyst', 'amplifier', 'bastion_core', 'siphon', 'chronometer', 'prism'];
+
+  // Place a 3x3 layout with empty cells
+  placeGridNode(s, 0, 'catalyst');
+  placeGridNode(s, 1, 'amplifier');
+  placeGridNode(s, 2, 'catalyst');
+  placeGridNode(s, 4, 'amplifier');
+  placeGridNode(s, 6, 'chronometer');
+  placeGridNode(s, 7, 'prism');
+  placeGridNode(s, 8, 'chronometer');
+
+  const code = encodeGridBlueprint(s.grid.cells, 3);
+  assert.equal(code, 'AFG1:3:catalyst,amplifier,catalyst,-,amplifier,-,chronometer,prism,chronometer');
+
+  // Round-trip import on a fresh state with same unlocks
+  const s2 = createInitialState(1000);
+  s2.milestones.gridUnlocked = true;
+  s2.grid.unlockedNodes = ['catalyst', 'amplifier', 'chronometer', 'prism'];
+  const res = importGridBlueprint(s2, code);
+  assert.deepEqual(res, { ok: true, dim: 3, placed: 7, skippedLocked: 0, skippedCap: 0 });
+  assert.equal(encodeGridBlueprint(s2.grid.cells, 3), code);
+
+  // Importing a 3x3 blueprint into a 4x4 grid preserves 2D row/col geometry
+  s2.convergence.upgrades.grid_expand_4 = 1;
+  const res4 = importGridBlueprint(s2, code);
+  assert.equal(res4.ok, true);
+  assert.equal(s2.grid.cells[0], 'catalyst');
+  assert.equal(s2.grid.cells[5], 'amplifier', 'Row 1 col 1 in 3x3 maps to index 5 in 4x4');
+  assert.equal(s2.grid.cells[10], 'chronometer', 'Row 2 col 2 in 3x3 maps to index 10 in 4x4');
+
+  // Skips locked/unknown nodes and enforces max copy cap cleanly
+  const s3 = createInitialState(1000);
+  s3.milestones.gridUnlocked = true;
+  s3.grid.unlockedNodes = ['catalyst', 'amplifier']; // max copies = 2
+  const resSkip = importGridBlueprint(
+    s3,
+    'AFG1:3:catalyst,catalyst,catalyst,void_conduit,amplifier,unknown_node,-,-,-'
+  );
+  assert.deepEqual(resSkip, { ok: true, dim: 3, placed: 3, skippedLocked: 2, skippedCap: 1 });
+  assert.equal(s3.grid.cells[0], 'catalyst');
+  assert.equal(s3.grid.cells[1], 'catalyst');
+  assert.equal(s3.grid.cells[2], null, '3rd catalyst should be skipped by copy cap');
+  assert.equal(s3.grid.cells[3], null, 'locked void_conduit should be skipped');
+  assert.equal(s3.grid.cells[4], 'amplifier');
+
+  // Rejects grid dimension larger than player's unlocked grid
+  const tooBig = importGridBlueprint(
+    s3,
+    'AFG1:4:catalyst,amplifier,-,-,-,-,-,-,-,-,-,-,-,-,-,-'
+  );
+  assert.equal(tooBig.ok, false);
+  assert.match(tooBig.error, /4×4/);
+
+  // Rejects invalid/malformed blueprint strings
+  assert.equal(importGridBlueprint(s3, '').ok, false);
+  assert.equal(importGridBlueprint(s3, 'BAD:3:a,b,c').ok, false);
+  assert.equal(importGridBlueprint(s3, 'AFG1:7:a,b,c').ok, false);
+  assert.equal(importGridBlueprint(s3, 'AFG1:3:catalyst,amplifier').ok, false);
 });
