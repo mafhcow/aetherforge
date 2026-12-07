@@ -29,6 +29,7 @@ import {
   getGridDimension,
 } from '../src/engine/engine.mjs';
 import { evaluateGrid } from '../src/engine/grid.mjs';
+import { formatNumber } from '../src/engine/format.mjs';
 import { migrateSaveState } from '../src/engine/migrations.mjs';
 import {
   encodeSave,
@@ -219,7 +220,7 @@ test('rift sectors alter loot and zone skipping', () => {
   s.milestones.riftUnlocked = true;
   s.aether = 1e9;
   buildConstructs(s, 20);
-  assert.equal(setSector(s, 'breach'), true);
+  assert.equal(setSector(s, 'breach'), 'applied');
   tick(s, 60);
   assert.ok(s.rift.zone >= 3, 'Anomaly Breach should leap +2 zones on Boss clear');
 });
@@ -519,4 +520,59 @@ test('resonance circuit blueprint encode/import round-trip, skipping, and valida
   assert.equal(importGridBlueprint(s3, 'BAD:3:a,b,c').ok, false);
   assert.equal(importGridBlueprint(s3, 'AFG1:7:a,b,c').ok, false);
   assert.equal(importGridBlueprint(s3, 'AFG1:3:catalyst,amplifier').ok, false);
+});
+
+test('formatNumber preserves >= 2 decimals for abbreviated values (>= 1000)', () => {
+  assert.equal(formatNumber(2158, 'scientific', 0), '2.16e3');
+  assert.equal(formatNumber(2158, 'engineering', 0), '2.16e3');
+  assert.equal(formatNumber(2158, 'standard', 0), '2.16K');
+  assert.equal(formatNumber(250, 'standard', 0), '250');
+});
+
+test('rift sector mid-fight swap queues pendingSector until zone clear or respawn', () => {
+  const s = createInitialState(1000);
+  s.milestones.riftUnlocked = true;
+  s.rift.constructs = 12;
+
+  // Fresh cell 1 full HP: applies immediately
+  assert.equal(setSector(s, 'breach'), 'applied');
+  assert.equal(s.rift.sector, 'breach');
+  assert.equal(s.rift.pendingSector, null);
+  const breachHp = s.rift.enemyMaxHp;
+
+  // Mid-fight (damaged enemy): swapping to nebula must queue and NOT shrink enemy HP
+  s.rift.enemyHp = breachHp * 0.5;
+  assert.equal(setSector(s, 'nebula'), 'queued');
+  assert.equal(s.rift.sector, 'breach');
+  assert.equal(s.rift.pendingSector, 'nebula');
+  assert.equal(s.rift.enemyMaxHp, breachHp);
+  assert.equal(s.rift.enemyHp, breachHp * 0.5);
+
+  // Re-selecting already-active sector cancels queued pendingSector
+  assert.equal(setSector(s, 'breach'), 'applied');
+  assert.equal(s.rift.pendingSector, null);
+
+  // Mid-zone on Core (cell 15 boss): queuing Breach must NOT grant +2 skip on current zone,
+  // and must activate Breach on the NEXT zone's cell 1
+  s.rift.sector = 'core';
+  s.rift.zone = 1;
+  s.rift.cell = 15;
+  s.rift.enemyMaxHp = 10;
+  s.rift.enemyHp = 5;
+  assert.equal(setSector(s, 'breach'), 'queued');
+  assert.equal(s.rift.sector, 'core');
+  tick(s, 8);
+  assert.equal(s.rift.zone, 2, 'Current zone fought in Core should advance +1, not +2');
+  assert.equal(s.rift.sector, 'breach', 'Queued Breach sector should activate after zone clear');
+  assert.equal(s.rift.pendingSector, null);
+
+  // Queued sector activates cleanly on squad respawn
+  s.rift.cell = 5;
+  s.rift.enemyHp = 50;
+  assert.equal(setSector(s, 'nebula'), 'queued');
+  s.rift.constructHp = 0;
+  s.rift.respawnTimer = 1.0;
+  tick(s, 2);
+  assert.equal(s.rift.sector, 'nebula', 'Queued Nebula sector should activate on squad respawn');
+  assert.equal(s.rift.pendingSector, null);
 });

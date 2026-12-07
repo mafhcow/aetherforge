@@ -14,7 +14,7 @@
         <div>
           <div class="brand-title-row">
             <h1>AETHERFORGE</h1>
-            <span class="version-badge" id="game-version">v1.1.0</span>
+            <span class="version-badge" id="game-version">v1.2.0</span>
           </div>
           <div class="subtitle" id="phase-label">Phase I · The Ignition</div>
         </div>
@@ -599,6 +599,29 @@
       <div class="modal-footer">
         <button id="btn-tut-wiki" class="btn-ghost">📖 Open Wiki Guide</button>
         <button id="btn-ok-tutorial" class="btn-primary">Got it!</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHALLENGE START CONFIRMATION MODAL -->
+  <div id="challenge-confirm-modal" class="modal-backdrop hidden">
+    <div class="modal challenge-confirm-modal">
+      <div class="modal-head">
+        <h3 id="chal-confirm-title">⚠ Enter Challenge</h3>
+        <button id="btn-close-chal-confirm" class="chip">✕</button>
+      </div>
+      <div class="chal-confirm-box">
+        <p id="chal-confirm-desc" style="margin:0 0 6px; font-size:13px;"></p>
+        <div class="muted small" id="chal-confirm-goal" style="margin-bottom:4px;"></div>
+        <div class="small" id="chal-confirm-reward" style="color:var(--emerald); font-weight:600;"></div>
+      </div>
+      <p class="muted" style="line-height:1.5; margin:10px 0 8px;">
+        <strong>Starting a challenge resets your current run</strong> (Aether, Conduits, Focus levels, Rift Zone, Constructs, and Relic upgrades).
+      </p>
+      <div id="chal-confirm-shards" class="chal-shard-notice"></div>
+      <div class="modal-footer">
+        <button id="btn-cancel-chal-confirm" class="btn-ghost">Cancel</button>
+        <button id="btn-ok-chal-confirm" class="btn-primary">Start Challenge</button>
       </div>
     </div>
   </div>

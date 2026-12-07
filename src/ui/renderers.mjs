@@ -819,8 +819,23 @@ export function renderRift(state) {
       : 'ENGAGED';
 
   const curSector = state.rift.sector || 'core';
+  const pendingSector = state.rift.pendingSector || null;
   for (const sec of RIFT_SECTORS) {
-    dom.sectorNodes[sec.id].classList.toggle('active', sec.id === curSector);
+    const btn = dom.sectorNodes[sec.id];
+    const isActive = sec.id === curSector;
+    const isQueued = Boolean(pendingSector && pendingSector === sec.id && !isActive);
+    btn.classList.toggle('active', isActive);
+    btn.classList.toggle('queued', isQueued);
+    const label = isQueued ? `${sec.name} (Next)` : sec.name;
+    if (btn.textContent !== label) btn.textContent = label;
+    setTip(
+      btn,
+      `Rift Sector: ${sec.name}${isQueued ? ' (Queued)' : ''}`,
+      isQueued
+        ? `Queued: activates on next Zone clear or squad respawn. ${sec.desc}`
+        : sec.desc,
+      `Enemies: ${sec.hpMult}× HP / ${sec.atkMult}× ATK · Loot: ${sec.lootMult}× · Zone Skip: +${sec.zoneSkip} · Overdrive: ${sec.odMult}×`
+    );
   }
   for (const st of RIFT_STANCES) {
     dom.stanceNodes[st.id].classList.toggle('active', st.id === state.rift.stance);
@@ -1311,6 +1326,19 @@ export function renderCollapse(state) {
     : `Clear Rift Zone ${BALANCE.collapseUnlockZone} to unlock Collapse (Best this run: ${state.rift.maxZoneRun})`;
   $('perk-shards-avail').textContent = `${fmt(state, state.collapse.shards, 0)} Shards`;
 
+  const zC = state.rift.maxZoneRun;
+  const cZoneScore =
+    zC >= BALANCE.collapseUnlockZone
+      ? Math.pow(BALANCE.collapseZoneWeight, zC - BALANCE.collapseBaseZone) * 2.2
+      : 0;
+  const cAetherScore = Math.max(0, Math.log10(Math.max(1, state.totalAetherRun)) - 4.5) * 0.9;
+  setTip(
+    $('btn-collapse').closest('.prestige-cta'),
+    'Singularity Shards Formula',
+    `Rift Zones scale exponentially (${BALANCE.collapseZoneWeight}×/Zone) while Run Aether scales logarithmically — pushing even 1–2 extra Zones yields far more Shards! Formula: floor(max(1, zoneScore + aetherScore) × shardMult).`,
+    `zoneScore: ${cZoneScore.toFixed(2)} (2.2 × ${BALANCE.collapseZoneWeight}^(Z${zC}-${BALANCE.collapseBaseZone})) + aetherScore: ${cAetherScore.toFixed(2)} × ${fmt(state, mults.shardMult, 2)}× → ${ready ? `${fmt(state, reward, 0)} Shards` : `0 (Needs Z${BALANCE.collapseUnlockZone})`}`
+  );
+
   for (const p of COLLAPSE_PERKS) {
     const refs = dom.perkNodes[p.id];
     const lvl = state.collapse.perks[p.id] || 0;
@@ -1421,6 +1449,16 @@ export function renderConvergence(state) {
     : `Requires Zone ${BALANCE.convergenceUnlockZone} (Now: ${state.rift.maxZoneRun}) & ${fmt(state, BALANCE.convergenceUnlockAether)} Aether`;
   $('meta-chronons-avail').textContent = `${fmt(state, state.convergence.chronons, 0)} Chronons`;
 
+  const zV = state.rift.maxZoneRun;
+  const vZonePart = Math.pow(1.15, Math.max(0, zV - BALANCE.convergenceBaseZone));
+  const vAetherPart = Math.max(1, Math.log10(Math.max(1, state.totalAetherRun)) - 13) * 0.30;
+  setTip(
+    $('btn-converge').closest('.prestige-cta'),
+    'Chronons Formula',
+    'Rift Zones scale exponentially (1.15×/Zone) while Run Aether scales logarithmically — pushing deeper Zones multiplies Chronon yield rapidly! Formula: floor(zonePart × aetherPart × chrononMult).',
+    `zonePart: ${fmt(state, vZonePart, 2)} (1.15^(Z${zV}-${BALANCE.convergenceBaseZone})) × aetherPart: ${vAetherPart.toFixed(2)} × ${fmt(state, mults.chrononMult, 2)}× → ${ready ? `${fmt(state, reward, 0)} Chronons` : `0 (Needs Z${BALANCE.convergenceUnlockZone} & ${fmt(state, BALANCE.convergenceUnlockAether)})`}`
+  );
+
   for (const up of CONVERGENCE_UPGRADES) {
     const refs = dom.metaNodes[up.id];
     const lvl = state.convergence.upgrades[up.id] || 0;
@@ -1499,8 +1537,9 @@ function buildEternityDom() {
 export function renderEternity(state) {
   buildEternityDom();
 
+  const mults = computeMultipliers(state);
   const ready = canEternity(state);
-  const reward = getEternityReward(state);
+  const reward = getEternityReward(state, mults);
 
   $('spire-victory-banner').classList.toggle('hidden', !state.eternity.spireCleared);
   $('eternity-reward').textContent = fmt(state, reward, 0);
@@ -1510,6 +1549,16 @@ export function renderEternity(state) {
     : `Requires Zone ${BALANCE.eternityUnlockZone} (Now: ${state.rift.maxZoneRun}) & ${fmt(state, BALANCE.eternityUnlockAether)} Aether`;
   $('eternity-essence-avail').textContent = `${fmt(state, state.eternity.essence, 0)} Essence`;
   $('eternity-count-badge').textContent = `${state.eternity.count} Eternities`;
+
+  const zE = state.rift.maxZoneRun;
+  const eZonePart = Math.pow(1.18, Math.max(0, zE - BALANCE.eternityBaseZone));
+  const eAetherPart = Math.max(1, Math.log10(Math.max(1, state.totalAetherRun)) - 38) * 0.25;
+  setTip(
+    $('btn-eternity').closest('.prestige-cta'),
+    'Eternity Essence Formula',
+    'Rift Zones scale exponentially (1.18×/Zone) while Run Aether scales logarithmically. Formula: floor(zonePart × aetherPart × essenceMult).',
+    `zonePart: ${fmt(state, eZonePart, 2)} (1.18^(Z${zE}-${BALANCE.eternityBaseZone})) × aetherPart: ${eAetherPart.toFixed(2)} × ${fmt(state, mults.essenceMult || 1, 2)}× → ${ready ? `${fmt(state, reward, 0)} Essence` : `0 (Needs Z${BALANCE.eternityUnlockZone} & ${fmt(state, BALANCE.eternityUnlockAether)})`}`
+  );
 
   for (const up of ETERNITY_UPGRADES) {
     const refs = dom.eternityUpNodes[up.id];
@@ -1610,6 +1659,16 @@ export function renderTranscendence(state) {
     : `Requires Zone ${BALANCE.transcendenceUnlockZone} (Now: ${state.rift.maxZoneRun}) & ${fmt(state, BALANCE.transcendenceUnlockAether)} Aether`;
   $('transcend-cores-avail').textContent = `${fmt(state, tr.cores, 0)} Cores`;
   $('transcend-count-badge').textContent = `${tr.count} Transcendences`;
+
+  const zT = state.rift.maxZoneRun;
+  const tZonePart = Math.pow(1.131, Math.max(0, zT - BALANCE.transcendenceBaseZone));
+  const tAetherPart = Math.max(1, Math.log10(Math.max(1, state.totalAetherRun)) - 62) * 0.25;
+  setTip(
+    $('btn-transcend').closest('.prestige-cta'),
+    'Cosmic Cores Formula',
+    'Rift Zones scale exponentially (1.131×/Zone) while Run Aether scales logarithmically. Formula: floor(zonePart × aetherPart × coreMult).',
+    `zonePart: ${fmt(state, tZonePart, 2)} (1.131^(Z${zT}-${BALANCE.transcendenceBaseZone})) × aetherPart: ${tAetherPart.toFixed(2)} × ${fmt(state, mults.coreMult || 1, 2)}× → ${ready ? `${fmt(state, reward, 0)} Cores` : `0 (Needs Z${BALANCE.transcendenceUnlockZone} & ${fmt(state, BALANCE.transcendenceUnlockAether)})`}`
+  );
 
   for (const up of TRANSCENDENCE_UPGRADES) {
     const refs = dom.transcendUpNodes[up.id];

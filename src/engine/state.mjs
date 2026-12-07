@@ -80,6 +80,7 @@ export function createInitialState(now = Date.now()) {
       enemyMaxHp: BALANCE.enemyHpBase,
       stance: 'balanced',
       sector: 'core',
+      pendingSector: null,
       relicShards: 0,
       relicForgeLvl: 0,
       relicCombatLvl: 0,

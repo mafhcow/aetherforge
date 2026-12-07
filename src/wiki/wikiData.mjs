@@ -128,6 +128,7 @@ export const WIKI_TOPICS = [
         tips: [
           'Use <strong>Anomaly Breach</strong> when you heavily out-stat enemies to leap +2 Zones per Boss clear.',
           'Switch to <strong>Relic Nebula</strong> before sleeping or working to safely farm 2.8× Relic Shards and +50% Overdrive charge without getting stuck.',
+          'Switching Sectors mid-zone queues the new route until your next Zone clear or squad respawn (preventing mid-fight HP or free-skip exploits).',
         ],
       },
     ],
@@ -298,7 +299,11 @@ export const WIKI_TOPICS = [
       {
         minPhase: 3,
         heading: 'Singularity Collapse & Automation',
-        body: 'Clearing Zone 10 unlocks <strong>Singularity Collapse</strong>, converting your run progress into <strong>Singularity Shards</strong>. Prioritize <strong>Aether Memory</strong>, <strong>Tempered Constructs</strong>, and the 3 <strong>Automation Perks</strong> (Auto-Forge, Auto-Deploy, Smart Focus) — automation persists permanently across every higher prestige layer!',
+        body: `Clearing Zone ${BALANCE.collapseUnlockZone} unlocks <strong>Singularity Collapse</strong>, converting your run progress into <strong>Singularity Shards</strong>. Prioritize <strong>Aether Memory</strong>, <strong>Tempered Constructs</strong>, and the 3 <strong>Automation Perks</strong> (Auto-Forge, Auto-Deploy, Smart Focus) — automation persists permanently across every higher prestige layer!<br /><br /><strong>Singularity Shards Formula:</strong> <code>floor(max(1, zoneScore + aetherScore) × shardMult)</code>, where <code>zoneScore = 2.2 × ${BALANCE.collapseZoneWeight}^(maxZoneRun − ${BALANCE.collapseBaseZone})</code> and <code>aetherScore = max(0, log10(totalAetherRun) − 4.5) × 0.9</code>.`,
+        tips: [
+          '<strong>Zones Beat Aether Farming:</strong> Rift Zone scales <em>exponentially</em> (×1.44 per Zone), while Aether scales only <em>logarithmically</em>. Pushing even 1–2 extra Zones yields far more Singularity Shards than idling longer for extra Aether.',
+          'Hover the <strong>Singularity Collapse</strong> button for 0.5s in-game to inspect your live step-by-step Shard breakdown.',
+        ],
       },
       {
         minPhase: 3,
@@ -317,9 +322,10 @@ export const WIKI_TOPICS = [
       {
         minPhase: 4,
         heading: 'Chronons & Meta-Upgrades',
-        body: 'Reaching Zone 25 and 1e15 Aether unlocks <strong>Temporal Convergence</strong>, awarding <strong>Chronons</strong>. Your top early Chronon priorities are <strong>Chrono Mastery</strong>, <strong>Grid Matrix IV (4×4)</strong>, and <strong>Rift Piercer</strong> (which skips cells on 5× overkill to make early zones fly by).',
+        body: `Reaching Zone ${BALANCE.convergenceUnlockZone} and ${formatNumber(BALANCE.convergenceUnlockAether)} Aether unlocks <strong>Temporal Convergence</strong>, awarding <strong>Chronons</strong>. Your top early Chronon priorities are <strong>Chrono Mastery</strong>, <strong>Grid Matrix IV (4×4)</strong>, and <strong>Rift Piercer</strong> (which skips cells on 5× overkill to make early zones fly by).<br /><br /><strong>Chronons Formula:</strong> <code>floor(zonePart × aetherPart × chrononMult)</code>, where <code>zonePart = 1.15^(maxZoneRun − ${BALANCE.convergenceBaseZone})</code> and <code>aetherPart = max(1, log10(totalAetherRun) − 13) × 0.30</code>.`,
         tips: [
           'Convergence resets Collapse Perks, but keeps Automation, Challenges, unlocked Grid Nodes, and all harvested Incubator points.',
+          '<strong>Zones Beat Aether Farming:</strong> <code>zonePart</code> grows exponentially (+15% per Zone) while <code>aetherPart</code> is logarithmic — pushing deeper Rift Zones multiplies your Chronon haul much faster than waiting on Aether.',
         ],
       },
     ],
@@ -333,7 +339,10 @@ export const WIKI_TOPICS = [
       {
         minPhase: 6,
         heading: 'Eternity Essence & Milestones',
-        body: 'Reaching Zone 68 and 1e36 Aether unlocks <strong>Eternity Horizon</strong>. Each Eternity grants <strong>Eternity Essence</strong> and progresses permanent <strong>Eternity Milestones</strong>:',
+        body: `Reaching Zone ${BALANCE.eternityUnlockZone} and ${formatNumber(BALANCE.eternityUnlockAether)} Aether unlocks <strong>Eternity Horizon</strong>. Each Eternity grants <strong>Eternity Essence</strong> and progresses permanent <strong>Eternity Milestones</strong>.<br /><br /><strong>Eternity Essence Formula:</strong> <code>floor(zonePart × aetherPart × essenceMult)</code>, where <code>zonePart = 1.18^(maxZoneRun − ${BALANCE.eternityBaseZone})</code> and <code>aetherPart = max(1, log10(totalAetherRun) − 38) × 0.25</code>.`,
+        tips: [
+          '<strong>Zones Beat Aether Farming:</strong> Each additional Zone beyond Zone 60 multiplies Eternity Essence by <strong>1.18×</strong> exponentially, whereas Aether contributes only logarithmically.',
+        ],
         tableType: 'milestones',
       },
       {
@@ -352,9 +361,10 @@ export const WIKI_TOPICS = [
       {
         minPhase: 8,
         heading: 'Cosmic Cores, Upgrades & Milestones',
-        body: 'Clearing Zone 100 with <strong>1e65 Aether</strong> unlocks Prestige Layer 4: <strong>Cosmic Transcendence</strong>. Transcending resets Eternity Essence and Upgrades in exchange for <strong>Cosmic Cores</strong> and permanent <strong>Transcendence Milestones</strong> (keeping all Challenges, Automation, Grid Nodes, and Incubator harvests):',
+        body: `Clearing Zone ${BALANCE.transcendenceUnlockZone} with <strong>${formatNumber(BALANCE.transcendenceUnlockAether)} Aether</strong> unlocks Prestige Layer 4: <strong>Cosmic Transcendence</strong>. Transcending resets Eternity Essence and Upgrades in exchange for <strong>Cosmic Cores</strong> and permanent <strong>Transcendence Milestones</strong> (keeping all Challenges, Automation, Grid Nodes, and Incubator harvests).<br /><br /><strong>Cosmic Cores Formula:</strong> <code>floor(zonePart × aetherPart × coreMult)</code>, where <code>zonePart = 1.131^(maxZoneRun − ${BALANCE.transcendenceBaseZone})</code> and <code>aetherPart = max(1, log10(totalAetherRun) − 62) × 0.25</code>.`,
         tableTypes: ['transcendence_milestones', 'transcendence_upgrades'],
         tips: [
+          '<strong>Zones Beat Aether Farming:</strong> Pushing deeper Rift Zones scales Cosmic Cores exponentially (<code>1.131×</code> per Zone), while Aether scales logarithmically — prioritize <strong>Horizon Breaker</strong> and Push circuits to break through Zone walls before Transcending.',
           'Buy <strong>Grid Matrix VI (6×6)</strong> and <strong>Cosmic Ascendance</strong> early, then invest steadily in <strong>Horizon Breaker</strong> to soften the steep Zone 100+ Cosmic Wall.',
           'Once you reach <strong>1 Transcendence</strong>, toggle <strong>Auto-Relic Upgrades</strong> in the Automation Strip so Relic Shards automatically fuel Forge, Combat, and Focus every tick.',
         ],

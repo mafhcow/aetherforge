@@ -15,21 +15,22 @@ export function formatNumber(value, notation = 'standard', decimals = 2) {
   }
 
   const exp = Math.floor(Math.log10(abs));
+  const abbrDecimals = Math.max(2, decimals);
 
   if (notation === 'scientific' || (notation === 'standard' && exp >= SUFFIXES.length * 3)) {
     const mantissa = abs / Math.pow(10, exp);
-    return `${sign}${mantissa.toFixed(decimals)}e${exp}`;
+    return `${sign}${mantissa.toFixed(abbrDecimals)}e${exp}`;
   }
 
   if (notation === 'engineering') {
     const engExp = Math.floor(exp / 3) * 3;
     const mantissa = abs / Math.pow(10, engExp);
-    return `${sign}${mantissa.toFixed(decimals)}e${engExp}`;
+    return `${sign}${mantissa.toFixed(abbrDecimals)}e${engExp}`;
   }
 
   const tier = Math.floor(exp / 3);
   const scaled = abs / Math.pow(10, tier * 3);
-  return `${sign}${scaled.toFixed(decimals)}${SUFFIXES[tier]}`;
+  return `${sign}${scaled.toFixed(abbrDecimals)}${SUFFIXES[tier]}`;
 }
 
 export function formatDuration(seconds) {

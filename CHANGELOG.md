@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - _No unreleased changes yet._
 
+## [1.2.0] - 2026-12-07
+
+### Added
+- **Live Prestige Reward Formula Tooltips & Wiki Formulas**: Added live 0.5s hover tooltips on all 4 Prestige triggers (Collapse, Convergence, Eternity, Transcendence — even while locked) showing step-by-step Zone/Aether/Multiplier calculations, plus phase-gated Prestige reward formulas and strategy guidance in the Codex Wiki.
+- **Challenge Start Confirmation Modal**: Added a confirmation warning modal before entering any Challenge or Cosmic Trial detailing the run reset and exact Singularity Shard impact.
+
+### Changed
+- **Abbreviated Number Precision**: Improved precision for abbreviated numbers (`>= 1,000`) across Relic Shards, Prestige currencies, and costs (`2.16K` / `2.16e3` instead of `2K` / `2e3`).
+
+### Fixed
+- **Rift Sector Mid-Fight Queueing**: Switching Rift Sectors mid-zone now queues the route until the next Zone clear or squad respawn (with a `(Next)` queued indicator in the UI), preventing mid-fight enemy HP or free-skip exploits.
+
 ## [1.1.0] - 2026-12-07
 
 ### Added
@@ -37,6 +49,7 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/mafhcow/aetherforge/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/mafhcow/aetherforge/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/mafhcow/aetherforge/releases/tag/v1.0.0

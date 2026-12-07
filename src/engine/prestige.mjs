@@ -152,6 +152,7 @@ export function resetRunState(state) {
   state.rift.zone = 1;
   state.rift.cell = 1;
   state.rift.maxZoneRun = 0;
+  state.rift.pendingSector = null;
   state.rift.constructs = 0;
   state.rift.constructHp = 0;
   state.rift.relicShards = 0;

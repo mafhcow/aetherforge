@@ -12,11 +12,24 @@ export function getSector(sectorId) {
 
 export function setSector(state, sectorId) {
   if (!RIFT_SECTORS.some((s) => s.id === sectorId)) return false;
-  state.rift.sector = sectorId;
-  const eStats = getEnemyStats(state);
-  state.rift.enemyMaxHp = eStats.maxHp;
-  state.rift.enemyHp = Math.min(state.rift.enemyHp, eStats.maxHp);
-  return true;
+  if (state.rift.sector === sectorId) {
+    state.rift.pendingSector = null;
+    return 'applied';
+  }
+  const canSwitchNow =
+    state.rift.constructs <= 0 ||
+    state.rift.respawnTimer > 0 ||
+    (state.rift.cell === 1 && state.rift.enemyHp >= state.rift.enemyMaxHp - 1e-6);
+  if (canSwitchNow) {
+    state.rift.sector = sectorId;
+    state.rift.pendingSector = null;
+    const eStats = getEnemyStats(state);
+    state.rift.enemyMaxHp = eStats.maxHp;
+    state.rift.enemyHp = eStats.maxHp;
+    return 'applied';
+  }
+  state.rift.pendingSector = sectorId;
+  return 'queued';
 }
 
 export function getConstructCost(state) {
@@ -161,6 +174,10 @@ export function stepRiftCombat(
   if (state.rift.respawnTimer > 0) {
     state.rift.respawnTimer = Math.max(0, state.rift.respawnTimer - dt);
     if (state.rift.respawnTimer === 0) {
+      if (state.rift.pendingSector) {
+        state.rift.sector = state.rift.pendingSector;
+        state.rift.pendingSector = null;
+      }
       state.rift.constructHp = cStats.maxHp;
       const eStats = getEnemyStats(state);
       state.rift.enemyMaxHp = eStats.maxHp;
@@ -246,6 +263,10 @@ export function stepRiftCombat(
         // Core Corridor advances +1, Anomaly Breach leaps +2, Relic Nebula loops current Zone for safe idle farming
         state.rift.zone += sector.zoneSkip;
         state.rift.cell = 1;
+        if (state.rift.pendingSector) {
+          state.rift.sector = state.rift.pendingSector;
+          state.rift.pendingSector = null;
+        }
         state.rift.constructHp = Math.min(cStats.maxHp, state.rift.constructHp + cStats.maxHp * 0.4);
         if (onZoneCleared) onZoneCleared(clearedZone);
       } else {

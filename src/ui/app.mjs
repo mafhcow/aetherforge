@@ -3,6 +3,7 @@
  * modal lifecycle, and delegated user input routing to engine actions.
  */
 
+import { BALANCE, CHALLENGES, RIFT_SECTORS } from '../engine/config.mjs';
 import { createInitialState } from '../engine/state.mjs';
 import {
   tick,
@@ -32,6 +33,7 @@ import {
   computeMultipliers,
   getCurrentPhase,
   canCollapse,
+  getCollapseReward,
   doCollapse,
   buyPerk,
   startChallenge,
@@ -86,6 +88,7 @@ let lastSaveStorage = 'cookie';
 let prevLogCount = 1;
 let tutorialQueue = [];
 let activeTutorialId = null;
+let pendingChallengeId = null;
 
 function boot() {
   const loaded = loadFromCookies();
@@ -456,6 +459,26 @@ function bindEvents() {
   $('btn-close-blueprint').addEventListener('click', () => $('blueprint-modal').classList.add('hidden'));
   $('btn-cancel-blueprint').addEventListener('click', () => $('blueprint-modal').classList.add('hidden'));
 
+  $('btn-close-chal-confirm').addEventListener('click', () => {
+    pendingChallengeId = null;
+    $('challenge-confirm-modal').classList.add('hidden');
+  });
+  $('btn-cancel-chal-confirm').addEventListener('click', () => {
+    pendingChallengeId = null;
+    $('challenge-confirm-modal').classList.add('hidden');
+  });
+  $('btn-ok-chal-confirm').addEventListener('click', () => {
+    if (!pendingChallengeId) return;
+    const id = pendingChallengeId;
+    pendingChallengeId = null;
+    $('challenge-confirm-modal').classList.add('hidden');
+    if (startChallenge(state, id)) {
+      performSave();
+      switchTab('forge');
+      renderAll();
+    }
+  });
+
   $('btn-apply-blueprint').addEventListener('click', () => {
     const raw = $('blueprint-textarea').value.trim();
     const fb = $('blueprint-feedback');
@@ -774,7 +797,16 @@ function bindEvents() {
   $('sector-grid').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-sector]');
     if (!btn) return;
-    setSector(state, btn.dataset.sector);
+    const secId = btn.dataset.sector;
+    const res = setSector(state, secId);
+    const secName = RIFT_SECTORS.find((s) => s.id === secId)?.name || secId;
+    if (res === 'queued') {
+      flashElement(btn);
+      showToast(`Queued ${secName} — activates on next Zone clear or squad respawn.`, 'info');
+    } else if (res === 'applied') {
+      flashElement(btn);
+      showToast(`Switched Rift Sector to ${secName}.`, 'success');
+    }
     renderRift(state);
   });
 
@@ -854,10 +886,25 @@ function bindEvents() {
 
   $('challenges-list').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-challenge]');
-    if (!btn) return;
-    startChallenge(state, btn.dataset.challenge);
-    switchTab('forge');
-    renderAll();
+    if (!btn || btn.disabled) return;
+    const ch = CHALLENGES.find((c) => c.id === btn.dataset.challenge);
+    if (!ch) return;
+    pendingChallengeId = ch.id;
+    $('chal-confirm-title').textContent = `⚠ Enter ${ch.name}`;
+    $('chal-confirm-desc').textContent = ch.desc;
+    $('chal-confirm-goal').textContent = `Goal: Clear Rift Zone ${ch.goalZone}`;
+    $('chal-confirm-reward').textContent = `Permanent Reward: ${ch.rewardDesc}`;
+    const notice = $('chal-confirm-shards');
+    if (canCollapse(state)) {
+      const reward = getCollapseReward(state);
+      const rewardStr = formatNumber(reward, state.settings.notation || 'standard', 0);
+      notice.className = 'chal-shard-notice safe';
+      notice.textContent = `You will automatically harvest +${rewardStr} Singularity Shards before entering.`;
+    } else {
+      notice.className = 'chal-shard-notice warn';
+      notice.textContent = `Warning: You haven't reached Zone ${BALANCE.collapseUnlockZone} yet — this run will yield 0 Singularity Shards!`;
+    }
+    $('challenge-confirm-modal').classList.remove('hidden');
   });
 
   $('meta-list').addEventListener('click', (e) => {
