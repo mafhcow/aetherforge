@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - _No unreleased changes yet._
 
+## [1.7.1] - 2026-12-08
+
+### Changed
+- **Wiki Resonance Circuit Blueprint Audit & Optimization**: Rebuilt and verified all suggested Wiki circuit blueprints in `src/wiki/wikiData.mjs` against `evaluateGrid()`:
+  - **`p4_push` (4×4 Push)**: Removed wasted Coolant past the +6 Overheat HP floor and pointed both Echo Mirrors at `quantum_core` (`+24%` Combat to `153.7×` at Z30).
+  - **`p4_idle` (4×4 Idle)**: Filled unused cells while staying Stable (`11/11` Heat) with both Echo Mirrors copying Amplifier-boosted Cryo Chronometers (`+40%` Focus to `5.56×`, `+58%` Overdrive to `1.03s/s`, `+91%` Forge).
+  - **`p4_harvest` (4×4 Harvest)**: Tightened Amplifier/Lens/Mirror synergy using Z14+ nodes only (no Z36 `temporal_nexus` gate) while staying Stable (`11/11` Heat) and beating `p3_harvest` (`4.31×` Shards, `5.41×` Loot).
+  - **`p6_push` (5×5 Push)**: Removed 4 wasted Coolants and pointed all 3 Echo Mirrors at zone-scaling `quantum_core` / `siphon` instead of flat `void_conduit` (`767.0×` Forge / `1,414.4×` Combat at Z75 — `+207%` Forge, `+134%` Combat).
+  - **`p8_push` (6×6 Push)**: Removed 8 wasted Coolants and aimed all 4 Echo Mirrors at `astral_prism` (`7,967.1×` Forge / `8,384.0×` Combat at Z120 — `+296%` Forge, `+274%` Combat).
+  - **`p9_harvest` (6×6 Harvest, moved from Phase VIII → Phase IX)**: Removed Phase X Z172 `omega_core`, moved to `minPhase: 9` alongside Parallel Timeline III & Z148 Timeline Anchors, balanced to Stable (`20/27` Heat), and redirected all 4 Echo Mirrors to `timeline_anchor` / `singularity_lens` (`8.45×` Shards, `4.33×` Chronons, `11.47×` Essence, `9.06×` Cores, `10.93×` Loot, `9.85×` Incubators).
+  - **`p3_harvest` (3×3 Harvest)**: Clarified note that it runs `+2` Overheat for maximum Collapse Shard burst (`4.06×` Shards / `5.08×` Loot).
+
+### Fixed
+- **GitHub Pages Deployment Workflow**: Split `.github/workflows/pages.yml` into GitHub's official two-job `build` → `deploy` pipeline so `deploy-pages@v4` runs reliably in its own job after artifact upload.
+
 ## [1.7.0] - 2026-12-08
 
 ### Changed
@@ -98,7 +113,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v1.7.1...HEAD
+[1.7.1]: https://github.com/mafhcow/aetherforge/compare/v1.7.0...v1.7.1
 [1.7.0]: https://github.com/mafhcow/aetherforge/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/mafhcow/aetherforge/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/mafhcow/aetherforge/compare/v1.4.0...v1.5.0
