@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - _No unreleased changes yet._
 
+## [1.5.0] - 2026-12-07
+
+### Added
+- **Automation: Auto-Perks (Convergence)**: Added a permanent `Automation: Auto-Perks` Convergence Meta-Upgrade (2 Chronons, persists through Eternity & Transcendence) that automatically buys the cheapest Collapse Perks up to a configurable `1–100%` max-spend threshold (default `25%`), complete with an Automation Status Strip toggle and inline threshold control so players can reserve Singularity Shards for Temporal Incubator upgrades.
+- **Prestige Confirmation Modal**: Added a confirmation modal for all 4 Prestige layers (Collapse, Convergence, Eternity, Transcendence) showing live rewards, what resets vs. persists, active Challenge abort warnings, saved Harvest Loadout tips, and an optional per-layer "Don't ask again" toggle (resettable in Stats → Settings).
+
+### Changed
+- **Anomaly Breach Big Boss Stop**: Anomaly Breach (`+2` Zone skips) can no longer skip over every-5th-Zone Big Bosses (`Z5`, `Z10`, `Z15`…) — it now lands directly on the Big Boss zone and documents this rule in the Rift Sector tooltip and Wiki.
+- **Currency-Matched Upgrade Buttons**: Consistently color-coded all upgrade buttons by currency (Aether cyan, Relic Shards amber, Singularity Shards purple, Chronons rose, Eternity Essence gold, Cosmic Cores indigo) with uniform dimmed `:disabled` states.
+
+### Fixed
+- **Incubator Upgrade & Ghost Button Affordability States**: Fixed `.btn-ghost:disabled` styling and gave Temporal Incubator upgrade buttons a clear purple affordable highlight vs. dimmed unaffordable state.
+- **Unified Button Disabled & No-Op States**: Unified `:disabled` and `:hover:not(:disabled)` styling across all buttons, and disabled idle no-op action buttons (`Buy All`, `Harvest All Ready`, `Balance`, `Clear`, `Clear Grid`, and `Overdrive` when empty or Challenge-locked).
+
 ## [1.4.0] - 2026-12-07
 
 ### Added
@@ -70,7 +84,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/mafhcow/aetherforge/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/mafhcow/aetherforge/compare/v1.3.1...v1.4.0
 [1.3.1]: https://github.com/mafhcow/aetherforge/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/mafhcow/aetherforge/compare/v1.2.0...v1.3.0

@@ -18,6 +18,7 @@ import {
   setStance,
   setSector,
   setAutoNebulaZone,
+  setAutoPerkMaxPct,
   getRelicUpgradeCost,
   buyRelicUpgrade,
   placeGridNode,
@@ -40,12 +41,17 @@ import {
   startChallenge,
   abandonChallenge,
   canConverge,
+  getConvergenceReward,
   doConverge,
   buyMetaUpgrade,
   canEternity,
+  getEternityReward,
+  hasEternityMilestone,
   doEternity,
   buyEternityUpgrade,
   canTranscend,
+  getTranscendenceReward,
+  hasTranscendenceMilestone,
   doTranscend,
   buyTranscendenceUpgrade,
 } from '../engine/engine.mjs';
@@ -90,6 +96,7 @@ let prevLogCount = 1;
 let tutorialQueue = [];
 let activeTutorialId = null;
 let pendingChallengeId = null;
+let pendingPrestigeLayer = null;
 
 function boot() {
   const loaded = loadFromCookies();
@@ -523,31 +530,151 @@ function bindEvents() {
     }
   });
 
-  $('btn-collapse').addEventListener('click', () => {
-    if (!canCollapse(state)) return;
-    doCollapse(state);
-    performSave();
-    renderAll();
+  const executePrestige = (layer) => {
+    let gained = 0;
+    if (layer === 'collapse') {
+      if (!canCollapse(state)) return;
+      gained = doCollapse(state);
+    } else if (layer === 'convergence') {
+      if (!canConverge(state)) return;
+      gained = doConverge(state);
+    } else if (layer === 'eternity') {
+      if (!canEternity(state)) return;
+      gained = doEternity(state);
+    } else if (layer === 'transcendence') {
+      if (!canTranscend(state)) return;
+      gained = doTranscend(state);
+    }
+    if (gained > 0) {
+      performSave();
+      renderAll();
+    }
+  };
+
+  const requestPrestige = (layer) => {
+    const mults = computeMultipliers(state);
+    const fmt = (v) => formatNumber(v, state.settings.notation || 'standard', 0);
+    const metaByLayer = {
+      collapse: {
+        can: () => canCollapse(state),
+        reward: () => `+${fmt(getCollapseReward(state, mults))} Singularity Shards`,
+        title: '✦ Confirm Singularity Collapse',
+        theme: 'theme-purple',
+        btnCls: 'btn-prestige',
+        btnText: 'Trigger Collapse',
+        resets: 'Aether, Conduits, Focus levels, Rift Zone, Constructs, Relic upgrades & Thermal Flux.',
+        keeps: 'Resonance Grid & Loadouts, Focus Echo Memory, Incubator progress, Singularity Perks, Automation & Challenges.',
+      },
+      convergence: {
+        can: () => canConverge(state),
+        reward: () => `+${fmt(getConvergenceReward(state, mults))} Chronons`,
+        title: '✺ Confirm Temporal Convergence',
+        theme: 'theme-rose',
+        btnCls: 'btn-converge',
+        btnText: 'Trigger Convergence',
+        resets: hasEternityMilestone(state, 'keep_perks')
+          ? 'Run state, Singularity Shards (starts with 100), Collapse count, and 50% of non-automation Collapse Perk levels.'
+          : 'Run state, Singularity Shards, Collapse count, and non-automation Collapse Perks.',
+        keeps: hasEternityMilestone(state, 'keep_perks')
+          ? '50% of Collapse Perk levels (Eternal Perks), Automation, Challenges, Incubator points, Grid & Loadouts, Chronons & Meta-Upgrades.'
+          : 'Automation, Challenges, Incubator points, Resonance Grid & Loadouts, Chronons & Meta-Upgrades.',
+      },
+      eternity: {
+        can: () => canEternity(state),
+        reward: () => `+${fmt(getEternityReward(state, mults))} Eternity Essence`,
+        title: '☀ Confirm Eternity Horizon',
+        theme: 'theme-gold',
+        btnCls: 'btn-eternity',
+        btnText: 'Transcend to Eternity',
+        resets: 'Run state, Collapse layer (Shards & non-automation Perks), and Convergence layer (Chronons & non-grid Meta-Upgrades).',
+        keeps: 'Automation, Challenges, Incubator points, Grid Expansions (4×4/5×5) & Loadouts, Eternity Essence, Upgrades & Milestones.',
+      },
+      transcendence: {
+        can: () => canTranscend(state),
+        reward: () => `+${fmt(getTranscendenceReward(state, mults))} Cosmic Cores`,
+        title: '🌌 Confirm Cosmic Transcendence',
+        theme: 'theme-cosmic',
+        btnCls: 'btn-transcend',
+        btnText: 'Transcend Reality',
+        resets: hasTranscendenceMilestone(state, 'keep_eternity')
+          ? 'Run state, Collapse, Convergence (starts with 500 Chronons), and Eternity Upgrades (starts with 50 Essence).'
+          : 'Run state, Collapse, Convergence, and Eternity layer (Essence, Upgrades & count).',
+        keeps: hasTranscendenceMilestone(state, 'keep_eternity')
+          ? 'Eternity Milestones (Eternal Memory), Automation, Challenges, Incubator points, Grid Expansions (4×4/5×5/6×6) & Loadouts, Cosmic Cores & Transcendence Milestones.'
+          : 'Automation, Challenges, Incubator points, Grid Expansions (4×4/5×5/6×6) & Loadouts, Cosmic Cores, Upgrades & Transcendence Milestones.',
+      },
+    };
+    const cfg = metaByLayer[layer];
+    if (!cfg || !cfg.can()) return;
+
+    if (state.settings?.skipPrestigeConfirm?.[layer]) {
+      executePrestige(layer);
+      return;
+    }
+
+    pendingPrestigeLayer = layer;
+    $('pr-confirm-dialog').className = `modal prestige-confirm-modal ${cfg.theme}`;
+    $('pr-confirm-title').textContent = cfg.title;
+    $('pr-confirm-reward').textContent = cfg.reward();
+    $('pr-confirm-resets').textContent = cfg.resets;
+    $('pr-confirm-keeps').textContent = cfg.keeps;
+
+    const chalWarn = $('pr-confirm-chal-warn');
+    if (state.challenges.active) {
+      const ch = CHALLENGES.find((c) => c.id === state.challenges.active);
+      chalWarn.textContent = `⚠ Warning: Active Challenge (${ch?.name || state.challenges.active}) will be aborted!`;
+      chalWarn.classList.remove('hidden');
+    } else {
+      chalWarn.classList.add('hidden');
+    }
+
+    const harvestTip = $('pr-confirm-harvest-tip');
+    const hasHarvestLoadout = Boolean(state.grid.loadouts?.harvest?.some(Boolean));
+    const timeline3Active = (state.transcendence?.upgrades?.parallel_timeline_3 || 0) > 0;
+    const showHarvestTip = hasHarvestLoadout && state.grid.activeLoadout !== 'harvest' && !timeline3Active;
+    harvestTip.classList.toggle('hidden', !showHarvestTip);
+    if (showHarvestTip) {
+      harvestTip.textContent =
+        '💡 Tip: You have a saved Harvest Loadout — swapping to it before prestiging may increase your reward.';
+    }
+
+    $('pr-skip-checkbox').checked = false;
+    const okBtn = $('btn-ok-pr-confirm');
+    okBtn.className = cfg.btnCls;
+    okBtn.textContent = cfg.btnText;
+    $('prestige-confirm-modal').classList.remove('hidden');
+  };
+
+  $('btn-collapse').addEventListener('click', () => requestPrestige('collapse'));
+  $('btn-converge').addEventListener('click', () => requestPrestige('convergence'));
+  $('btn-eternity').addEventListener('click', () => requestPrestige('eternity'));
+  $('btn-transcend').addEventListener('click', () => requestPrestige('transcendence'));
+
+  $('btn-close-pr-confirm').addEventListener('click', () => {
+    pendingPrestigeLayer = null;
+    $('prestige-confirm-modal').classList.add('hidden');
+  });
+  $('btn-cancel-pr-confirm').addEventListener('click', () => {
+    pendingPrestigeLayer = null;
+    $('prestige-confirm-modal').classList.add('hidden');
+  });
+  $('btn-ok-pr-confirm').addEventListener('click', () => {
+    if (!pendingPrestigeLayer) return;
+    const layer = pendingPrestigeLayer;
+    pendingPrestigeLayer = null;
+    if ($('pr-skip-checkbox').checked) {
+      state.settings.skipPrestigeConfirm = state.settings.skipPrestigeConfirm || {};
+      state.settings.skipPrestigeConfirm[layer] = true;
+    }
+    $('prestige-confirm-modal').classList.add('hidden');
+    executePrestige(layer);
   });
 
-  $('btn-converge').addEventListener('click', () => {
-    if (!canConverge(state)) return;
-    doConverge(state);
+  $('btn-reset-confirmations').addEventListener('click', () => {
+    state.settings.skipPrestigeConfirm = {};
     performSave();
-    renderAll();
-  });
-
-  $('btn-eternity').addEventListener('click', () => {
-    if (!canEternity(state)) return;
-    doEternity(state);
-    performSave();
-    renderAll();
-  });
-
-  $('btn-transcend').addEventListener('click', () => {
-    if (!canTranscend(state)) return;
-    doTranscend(state);
-    performSave();
+    flashElement($('btn-reset-confirmations'));
+    showToast('Prestige confirmations re-enabled for all layers.', 'success');
     renderAll();
   });
 
@@ -647,12 +774,34 @@ function bindEvents() {
     const btn = e.target.closest('[data-auto-toggle]');
     if (!btn) return;
     const k = btn.dataset.autoToggle;
-    const prev = k === 'relics' ? state.collapse.autoEnabled[k] !== false : Boolean(state.collapse.autoEnabled[k]);
+    const prev =
+      k === 'relics' || k === 'perks'
+        ? state.collapse.autoEnabled[k] !== false
+        : Boolean(state.collapse.autoEnabled[k]);
     state.collapse.autoEnabled[k] = !prev;
     const on = state.collapse.autoEnabled[k];
     flashElement(btn);
     showToast(`Automation (${k.replace(/_/g, ' ')}) ${on ? 'ENABLED' : 'PAUSED'}.`, on ? 'success' : 'info');
     renderAll();
+  });
+
+  const applyAutoPerkPctInput = () => {
+    const input = $('input-auto-perk-pct');
+    const stored = setAutoPerkMaxPct(state, Number(input.value));
+    input.value = String(stored);
+    input.blur();
+    flashElement($('btn-auto-perk-pct-set'));
+    showToast(`Auto-Perks max spend set to <= ${stored}% of Shards.`, 'success');
+    performSave();
+    renderAll();
+  };
+
+  $('btn-auto-perk-pct-set').addEventListener('click', applyAutoPerkPctInput);
+  $('input-auto-perk-pct').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      applyAutoPerkPctInput();
+    }
   });
 
   // Double-Check Wipe Save Modal
@@ -946,6 +1095,15 @@ function bindEvents() {
   });
 
   $('meta-list').addEventListener('click', (e) => {
+    const toggle = e.target.closest('[data-auto-toggle]');
+    if (toggle) {
+      const k = toggle.dataset.autoToggle;
+      const prev = state.collapse.autoEnabled[k] !== false;
+      state.collapse.autoEnabled[k] = !prev;
+      flashElement(toggle);
+      renderAll();
+      return;
+    }
     const maxBtn = e.target.closest('[data-meta-max]');
     if (maxBtn) {
       const n = buyMaxLoop(() => buyMetaUpgrade(state, maxBtn.dataset.metaMax));

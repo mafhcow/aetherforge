@@ -3,7 +3,7 @@
  * and public facade re-exporting all domain engine modules.
  */
 
-import { BALANCE, FORGE_TIERS, FOCUS_CHANNELS, GRID_NODES } from './config.mjs';
+import { BALANCE, FORGE_TIERS, FOCUS_CHANNELS, GRID_NODES, COLLAPSE_PERKS } from './config.mjs';
 import {
   countPlacedNode,
   getGridDimension,
@@ -235,6 +235,42 @@ function stepAutomation(state, mults = null) {
       }
     }
   }
+
+  // Convergence Automation: Auto-Perks (buys cheapest non-automation Collapse Perks <= configured % of Shards)
+  if (
+    (state.convergence?.upgrades?.auto_perks || 0) > 0 &&
+    auto.perks !== false &&
+    state.collapse.shards > 0
+  ) {
+    const maxRatio = Math.min(100, Math.max(1, Number(state.collapse.autoPerkMaxPct) || 25)) / 100;
+    for (let pGuard = 0; pGuard < 5; pGuard++) {
+      const budget = state.collapse.shards * maxRatio;
+      let bestId = null;
+      let bestCost = Infinity;
+      for (const p of COLLAPSE_PERKS) {
+        if (p.isAutomation) continue;
+        const lvl = state.collapse.perks[p.id] || 0;
+        if (lvl >= p.maxLevel) continue;
+        const cost = getPerkCost(p.id, lvl);
+        if (cost <= budget && cost < bestCost) {
+          bestCost = cost;
+          bestId = p.id;
+        }
+      }
+      if (bestId) {
+        buyPerk(state, bestId);
+      } else {
+        break;
+      }
+    }
+  }
+}
+
+export function setAutoPerkMaxPct(state, pct) {
+  const num = Math.round(Number(pct));
+  const clamped = Number.isFinite(num) ? Math.min(100, Math.max(1, num)) : 25;
+  state.collapse.autoPerkMaxPct = clamped;
+  return clamped;
 }
 
 function tickSingleStep(state, rawDt) {

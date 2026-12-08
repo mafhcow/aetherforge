@@ -3,7 +3,7 @@
  * Tuned and verified via sim/simulate.mjs across a 100-day human-schedule simulation.
  */
 
-export const GAME_VERSION = '1.4.0';
+export const GAME_VERSION = '1.5.0';
 export const SAVE_VERSION = 5;
 
 export const FORGE_TIERS = [
@@ -298,7 +298,7 @@ export const RIFT_SECTORS = [
     lootMult: 1.6,
     zoneSkip: 2,
     odMult: 1.2,
-    desc: 'Volatile shortcut: 1.65× HP / 1.4× ATK enemies, but Boss clears leap +2 Zones at once!',
+    desc: 'Volatile shortcut: 1.65× HP / 1.4× ATK enemies, but Boss clears leap +2 Zones at once! Cannot skip over every-5th-Zone Big Bosses (Z5, Z10, Z15…).',
   },
 ];
 
@@ -737,6 +737,15 @@ export const CONVERGENCE_UPGRADES = [
     baseCost: 3,
     costScale: 3.5,
     maxLevel: 8,
+  },
+  {
+    id: 'auto_perks',
+    name: 'Automation: Auto-Perks',
+    desc: 'Automatically buys the cheapest Collapse Perks below your configured % of Singularity Shards (persists through Eternity & Transcendence!).',
+    baseCost: 2,
+    costScale: 1,
+    maxLevel: 1,
+    isAutomation: true,
   },
 ];
 

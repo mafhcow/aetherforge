@@ -159,6 +159,8 @@ function getNextGoalText(state) {
 const dom = {
   autoStripBuilt: false,
   autoStripNodes: {},
+  autoPerksBtn: null,
+  autoPerksText: null,
   autoRelicBtn: null,
   autoRelicText: null,
   autoHarvestPill: null,
@@ -202,6 +204,7 @@ const dom = {
   lastLogSig: '',
   lastBreakdownSig: '',
   lastAutoNebulaSynced: null,
+  lastAutoPerkPctSynced: null,
 };
 
 function buildAutomationStripDom() {
@@ -226,6 +229,14 @@ function buildAutomationStripDom() {
       text: btn.querySelector('.auto-pill-text'),
     };
   }
+  const perksBtn = document.createElement('button');
+  perksBtn.className = 'auto-pill hidden';
+  perksBtn.dataset.autoToggle = 'perks';
+  perksBtn.innerHTML = `<span class="auto-dot"></span><span class="auto-pill-text"></span>`;
+  host.appendChild(perksBtn);
+  dom.autoPerksBtn = perksBtn;
+  dom.autoPerksText = perksBtn.querySelector('.auto-pill-text');
+
   const relicBtn = document.createElement('button');
   relicBtn.className = 'auto-pill hidden';
   relicBtn.dataset.autoToggle = 'relics';
@@ -267,6 +278,24 @@ export function renderAutomationStrip(state) {
       `${refs.perk.name} (${on ? 'ON' : 'OFF'})`,
       `${refs.perk.desc} Click to toggle ${on ? 'OFF' : 'ON'}.`
     );
+  }
+
+  const hasAutoPerks = (state.convergence?.upgrades?.auto_perks || 0) > 0;
+  if (dom.autoPerksBtn) {
+    dom.autoPerksBtn.classList.toggle('hidden', !hasAutoPerks);
+    if (hasAutoPerks) {
+      anyVisible = true;
+      const on = state.collapse?.autoEnabled?.perks !== false;
+      const pct = state.collapse?.autoPerkMaxPct ?? 25;
+      dom.autoPerksBtn.classList.toggle('on', on);
+      dom.autoPerksBtn.classList.toggle('off', !on);
+      dom.autoPerksText.textContent = `Auto-Perks: ${on ? 'ON' : 'OFF'}`;
+      setTip(
+        dom.autoPerksBtn,
+        `Automation: Auto-Perks (${on ? 'ON' : 'OFF'})`,
+        `Automatically buys cheapest Collapse Perks costing <= ${pct}% of your current Singularity Shards (preserving reserve Shards for Incubators). Click to toggle ${on ? 'OFF' : 'ON'}.`
+      );
+    }
   }
 
   const hasAutoRelics = hasTranscendenceMilestone(state, 'auto_relics');
@@ -372,16 +401,24 @@ export function renderHeader(state, { lastSaveAt, lastSaveStorage }) {
   }
 
   const odBtn = $('btn-overdrive');
-  odBtn.classList.toggle('active', state.overdrive.active);
-  $('od-label').textContent = state.overdrive.active
+  const odLocked =
+    state.challenges.active === 'shattered_time' || state.challenges.active === 'void_eclipse';
+  const odUnavailable = odLocked || (!state.overdrive.active && state.overdrive.bankSeconds < 1);
+  odBtn.classList.toggle('active', state.overdrive.active && !odLocked);
+  odBtn.classList.toggle('unavailable', odUnavailable);
+  $('od-label').textContent = odLocked
+    ? 'Overdrive: LOCKED'
+    : state.overdrive.active
     ? `OVERDRIVE ${BALANCE.overdriveMult}× (${Math.ceil(state.overdrive.bankSeconds)}s)`
     : `Overdrive: ${Math.floor(state.overdrive.bankSeconds)}s / ${mults.overdriveCap}s`;
   setTip(
     odBtn,
     'Temporal Overdrive (Hotkey: O)',
-    'Spend stored Overdrive seconds to accelerate Forge production, Focus training, and Rift combat by 3.5×. Charges passively (+' +
-      mults.overdriveGenPerSec.toFixed(2) +
-      's/s) and stores an extra 5% of offline time.',
+    odLocked
+      ? 'Overdrive is disabled by your active Rift Challenge.'
+      : 'Spend stored Overdrive seconds to accelerate Forge production, Focus training, and Rift combat by 3.5×. Charges passively (+' +
+          mults.overdriveGenPerSec.toFixed(2) +
+          's/s) and stores an extra 5% of offline time.',
     `Bank: ${Math.floor(state.overdrive.bankSeconds)}s / ${mults.overdriveCap}s`
   );
 
@@ -495,6 +532,7 @@ export function renderForge(state) {
 
   const mode = state.settings.buyMode;
   let lockedTiersShown = 0;
+  let anyTierAffordable = false;
   FORGE_TIERS.forEach((tier, i) => {
     const refs = dom.tierNodes[i];
     const unlocked = isTierUnlocked(state, tier.id);
@@ -558,6 +596,8 @@ export function renderForge(state) {
       label = `Buy ×${n} (${fmt(state, cost)})`;
     }
 
+    if (state.aether >= getTierCost(state, tier.id, mults)) anyTierAffordable = true;
+
     refs.btn.disabled = !affordable;
     refs.btn.textContent = label;
 
@@ -568,6 +608,9 @@ export function renderForge(state) {
       `Base Prod: ${tier.baseProd}/s · Cost Scale: ${tier.costScale}× · Current Output: +${fmt(state, prod)} ${targetName}`
     );
   });
+
+  const buyAllBtn = $('btn-buy-all');
+  if (buyAllBtn) buyAllBtn.disabled = !anyTierAffordable;
 }
 
 function buildFocusDom() {
@@ -646,6 +689,9 @@ export function renderFocus(state) {
     ? 'LOCKED by active Challenge!'
     : `Focus Speed: ${fmt(state, mults.focusSpeedMult)}× · Echo Memory gives ${4 + (state.collapse.perks.echo_imprint || 0) * 2}× catch-up.`;
   $('focus-pool-label').textContent = `Free: ${free} / ${maxFocus}`;
+  const allocTotal = maxFocus - free;
+  $('btn-focus-balance').disabled = isLocked || maxFocus <= 0;
+  $('btn-focus-clear').disabled = allocTotal <= 0;
 
   const imprintBonus = 4 + (state.collapse.perks.echo_imprint || 0) * 2;
   const odAllowed =
@@ -777,7 +823,7 @@ function buildRiftDom() {
           <p class="muted relic-desc"></p>
         </div>
         <div class="upgrade-actions">
-          <button class="btn-primary" data-relic="${item.id}"></button>
+          <button class="btn-relic-up" data-relic="${item.id}"></button>
           <button class="btn-max-sm" data-relic-max="${item.id}">Max</button>
         </div>
       `;
@@ -1066,6 +1112,8 @@ export function renderGrid(state, selectedNodeId) {
 
   const gridDisabled = state.challenges.active === 'hollow_circuit' || state.challenges.active === 'void_eclipse';
   $('grid-title').textContent = `${dim}×${dim} Resonance Circuit${gridDisabled ? ' (DISABLED)' : ''}`;
+  const gridHasNodes = state.grid.cells.slice(0, dim * dim).some(Boolean);
+  $('btn-grid-clear').disabled = !gridHasNodes;
   const hazardText = g.hazard && g.hazard.id !== 'none' ? ` · ⚠ Boss Hazard: ${g.hazard.name}` : '';
   $('grid-anomaly-label').textContent = `Zone Flux: ${g.anomaly?.name || 'None'}${hazardText}`;
 
@@ -1260,7 +1308,7 @@ function buildIncubatorsDom() {
       </div>
       <div class="inc-actions">
         <button class="btn-primary" data-inc-harvest="${inc.id}">Harvest</button>
-        <button class="btn-ghost" data-inc-upgrade="${inc.id}">Upgrade</button>
+        <button class="btn-shard-upgrade" data-inc-upgrade="${inc.id}">Upgrade</button>
       </div>
     `;
     host.appendChild(card);
@@ -1293,6 +1341,7 @@ export function renderIncubators(state) {
     : `Growth Speed: ${fmt(state, mults.incubatorSpeedMult)}× · Overcharges up to 300% while offline or sleeping!`;
 
   let lockedIncShown = 0;
+  let anyHarvestable = false;
   for (const inc of INCUBATORS) {
     const refs = dom.incNodes[inc.id];
     const unlocked = isIncubatorUnlocked(state, inc);
@@ -1326,6 +1375,8 @@ export function renderIncubators(state) {
     const maxed = entry.tier >= inc.maxTier;
     const canUpgrade = !maxed && state.collapse.shards >= tierCost;
 
+    if (mat >= 0.25 && yieldNow > 0) anyHarvestable = true;
+
     refs.tier.textContent = ` Tier ${entry.tier}/${inc.maxTier}`;
     refs.eff.textContent = inc.effectLabel(effectVal);
     refs.desc.textContent = `${inc.desc} (${entry.harvestCount} harvests · ${fmt(state, entry.harvestedPoints, 1)} pts)`;
@@ -1344,6 +1395,8 @@ export function renderIncubators(state) {
       `Current Multiplier: ${inc.effectLabel(effectVal)} · Total Points: ${fmt(state, entry.harvestedPoints, 1)}`
     );
   }
+  const harvestAllBtn = $('btn-harvest-all');
+  if (harvestAllBtn) harvestAllBtn.disabled = !anyHarvestable;
 }
 
 function buildCollapseDom() {
@@ -1362,7 +1415,7 @@ function buildCollapseDom() {
         </div>
         <div class="upgrade-actions">
           ${p.isAutomation ? `<button class="chip hidden" data-auto-toggle="${key}">ON</button>` : ''}
-          <button class="btn-primary" data-perk="${p.id}"></button>
+          <button class="btn-shard-upgrade" data-perk="${p.id}"></button>
           ${p.maxLevel > 1 ? `<button class="btn-max-sm" data-perk-max="${p.id}">Max</button>` : ''}
         </div>
       `;
@@ -1417,6 +1470,34 @@ export function renderCollapse(state) {
     ? `Ready! Total Collapses: ${state.collapse.count}`
     : `Clear Rift Zone ${BALANCE.collapseUnlockZone} to unlock Collapse (Best this run: ${state.rift.maxZoneRun})`;
   $('perk-shards-avail').textContent = `${fmt(state, state.collapse.shards, 0)} Shards`;
+
+  const hasAutoPerks = (state.convergence?.upgrades?.auto_perks || 0) > 0;
+  const perkPctRow = $('auto-perk-pct-row');
+  if (perkPctRow) {
+    perkPctRow.classList.toggle('hidden', !hasAutoPerks);
+    if (hasAutoPerks) {
+      const pct = state.collapse?.autoPerkMaxPct ?? 25;
+      const perksOn = state.collapse?.autoEnabled?.perks !== false;
+      const pctInput = $('input-auto-perk-pct');
+      if (pctInput && pct !== dom.lastAutoPerkPctSynced) {
+        dom.lastAutoPerkPctSynced = pct;
+        if (document.activeElement !== pctInput) {
+          pctInput.value = String(pct);
+        }
+      }
+      const pctStatus = $('auto-perk-pct-status');
+      if (pctStatus) {
+        pctStatus.textContent = perksOn ? `<= ${pct}%` : 'Paused';
+        pctStatus.className = `badge ${perksOn ? 'purple' : 'rose'}`;
+      }
+      setTip(
+        perkPctRow,
+        'Auto-Perks Max Spend Threshold',
+        `Auto-Perks only purchases Collapse Perks costing <= ${pct}% of your current Singularity Shards, letting you reserve Shards for Temporal Incubator upgrades.`,
+        `Current Limit: <= ${pct}% of Singularity Shards (${perksOn ? 'ON' : 'Paused'})`
+      );
+    }
+  }
 
   const zC = state.rift.maxZoneRun;
   const cZoneScore =
@@ -1506,13 +1587,15 @@ function buildMetaDom() {
   for (const up of CONVERGENCE_UPGRADES) {
     const row = document.createElement('div');
     row.className = 'upgrade-row';
+    const autoKey = up.isAutomation ? up.id.replace('auto_', '') : '';
     row.innerHTML = `
       <div>
         <h4>${up.name} <span class="muted meta-lvl"></span></h4>
         <p class="muted">${up.desc}</p>
       </div>
       <div class="upgrade-actions">
-        <button class="btn-primary" data-meta="${up.id}"></button>
+        ${up.isAutomation ? `<button class="chip hidden" data-auto-toggle="${autoKey}">ON</button>` : ''}
+        <button class="btn-chronon-up" data-meta="${up.id}"></button>
         ${up.maxLevel > 1 ? `<button class="btn-max-sm" data-meta-max="${up.id}">Max</button>` : ''}
       </div>
     `;
@@ -1520,6 +1603,7 @@ function buildMetaDom() {
     dom.metaNodes[up.id] = {
       row,
       lvl: row.querySelector('.meta-lvl'),
+      toggle: up.isAutomation ? row.querySelector('[data-auto-toggle]') : null,
       btn: row.querySelector('[data-meta]'),
       btnMax: up.maxLevel > 1 ? row.querySelector('[data-meta-max]') : null,
     };
@@ -1559,6 +1643,13 @@ export function renderConvergence(state) {
     const canBuy = !maxed && state.convergence.chronons >= cost;
 
     refs.lvl.textContent = `Lv.${lvl}/${up.maxLevel}`;
+    if (refs.toggle) {
+      const key = up.id.replace('auto_', '');
+      const on = state.collapse?.autoEnabled?.[key] !== false;
+      refs.toggle.classList.toggle('hidden', lvl <= 0);
+      refs.toggle.classList.toggle('active', on);
+      refs.toggle.textContent = on ? 'ON' : 'OFF';
+    }
     refs.btn.disabled = !canBuy;
     refs.btn.textContent = maxed ? 'MAXED' : `${fmt(state, cost, 0)} Chronons`;
     if (refs.btnMax) {
@@ -1587,7 +1678,7 @@ function buildEternityDom() {
           <p class="muted">${up.desc}</p>
         </div>
         <div class="upgrade-actions">
-          <button class="btn-primary" data-eternity-up="${up.id}"></button>
+          <button class="btn-eternity-up" data-eternity-up="${up.id}"></button>
           ${up.maxLevel > 1 ? `<button class="btn-max-sm" data-eternity-up-max="${up.id}">Max</button>` : ''}
         </div>
       `;
@@ -1660,6 +1751,13 @@ export function renderEternity(state) {
     const canBuy = !maxed && state.eternity.essence >= cost;
 
     refs.lvl.textContent = `Lv.${lvl}/${up.maxLevel}`;
+    if (refs.toggle) {
+      const key = up.id.replace('auto_', '');
+      const on = state.collapse?.autoEnabled?.[key] !== false;
+      refs.toggle.classList.toggle('hidden', lvl <= 0);
+      refs.toggle.classList.toggle('active', on);
+      refs.toggle.textContent = on ? 'ON' : 'OFF';
+    }
     refs.btn.disabled = !canBuy;
     refs.btn.textContent = maxed ? 'MAXED' : `${fmt(state, cost, 0)} Essence`;
     if (refs.btnMax) {
@@ -1696,7 +1794,7 @@ function buildTranscendenceDom() {
           <p class="muted">${up.desc}</p>
         </div>
         <div class="upgrade-actions">
-          <button class="btn-primary" data-transcend-up="${up.id}"></button>
+          <button class="btn-cosmic-up" data-transcend-up="${up.id}"></button>
           ${up.maxLevel > 1 ? `<button class="btn-max-sm" data-transcend-up-max="${up.id}">Max</button>` : ''}
         </div>
       `;
@@ -1770,6 +1868,13 @@ export function renderTranscendence(state) {
     const canBuy = !maxed && tr.cores >= cost;
 
     refs.lvl.textContent = `Lv.${lvl}/${up.maxLevel}`;
+    if (refs.toggle) {
+      const key = up.id.replace('auto_', '');
+      const on = state.collapse?.autoEnabled?.[key] !== false;
+      refs.toggle.classList.toggle('hidden', lvl <= 0);
+      refs.toggle.classList.toggle('active', on);
+      refs.toggle.textContent = on ? 'ON' : 'OFF';
+    }
     refs.btn.disabled = !canBuy;
     refs.btn.textContent = maxed ? 'MAXED' : `${fmt(state, cost, 0)} Cores`;
     if (refs.btnMax) {
@@ -1839,6 +1944,15 @@ export function renderStats(state) {
     for (const el of notGroup.querySelectorAll('[data-notation]')) {
       el.classList.toggle('active', el.dataset.notation === curNot);
     }
+  }
+
+  const resetConfBtn = $('btn-reset-confirmations');
+  if (resetConfBtn) {
+    const skipMap = state.settings?.skipPrestigeConfirm || {};
+    const skippedCount = Object.values(skipMap).filter(Boolean).length;
+    resetConfBtn.disabled = skippedCount === 0;
+    resetConfBtn.textContent =
+      skippedCount > 0 ? `Reset Confirmations (${skippedCount} skipped)` : 'Reset Confirmations';
   }
 
   const logSig = state.log.map((e) => `${e.t}:${e.text}`).join('|');

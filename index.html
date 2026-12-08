@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AETHERFORGE — Incremental Stellar Engine</title>
-  <link rel="stylesheet" href="styles.css?v=1.4.0" />
+  <link rel="stylesheet" href="styles.css?v=1.5.0" />
 </head>
 <body>
   <div id="app">
@@ -14,7 +14,7 @@
         <div>
           <div class="brand-title-row">
             <h1>AETHERFORGE</h1>
-            <span class="version-badge" id="game-version">v1.4.0</span>
+            <span class="version-badge" id="game-version">v1.5.0</span>
           </div>
           <div class="subtitle" id="phase-label">Phase I · The Ignition</div>
         </div>
@@ -339,6 +339,13 @@
               </div>
               <span class="badge purple" id="perk-shards-avail">0 Shards</span>
             </div>
+            <div class="auto-nebula-row hidden" id="auto-perk-pct-row">
+              <label for="input-auto-perk-pct" class="muted small">Auto-Perks max spend:</label>
+              <input type="number" id="input-auto-perk-pct" class="input-compact" style="width:58px;" min="1" max="100" step="1" placeholder="25" />
+              <span class="muted small">%</span>
+              <button class="chip accent" id="btn-auto-perk-pct-set">Set</button>
+              <span class="badge purple" id="auto-perk-pct-status">&lt;= 25%</span>
+            </div>
             <div id="perks-list" class="perks-list"></div>
           </div>
 
@@ -497,6 +504,11 @@
             </div>
 
             <div class="settings-row">
+              <span>Prestige Confirmations</span>
+              <button id="btn-reset-confirmations" class="btn-ghost" disabled>Reset Confirmations</button>
+            </div>
+
+            <div class="settings-row">
               <span>Danger Zone</span>
               <button id="btn-stats-wipe" class="btn-danger-sm">Wipe Save File...</button>
             </div>
@@ -612,6 +624,31 @@
     </div>
   </div>
 
+  <!-- PRESTIGE CONFIRMATION MODAL -->
+  <div id="prestige-confirm-modal" class="modal-backdrop hidden">
+    <div class="modal prestige-confirm-modal" id="pr-confirm-dialog">
+      <div class="modal-head">
+        <h3 id="pr-confirm-title">Confirm Prestige</h3>
+        <button id="btn-close-pr-confirm" class="chip">✕</button>
+      </div>
+      <div class="pr-confirm-reward" id="pr-confirm-reward"></div>
+      <div class="chal-confirm-box">
+        <div class="pr-confirm-line"><strong>Resets:</strong> <span id="pr-confirm-resets" class="muted"></span></div>
+        <div class="pr-confirm-line" style="margin-top:6px;"><strong>Keeps:</strong> <span id="pr-confirm-keeps" class="muted"></span></div>
+      </div>
+      <div id="pr-confirm-chal-warn" class="chal-shard-notice warn hidden" style="margin-top:10px;"></div>
+      <div id="pr-confirm-harvest-tip" class="pr-confirm-tip hidden"></div>
+      <label class="pr-skip-check">
+        <input type="checkbox" id="pr-skip-checkbox" />
+        <span>Don't ask again for this Prestige layer</span>
+      </label>
+      <div class="modal-footer">
+        <button id="btn-cancel-pr-confirm" class="btn-ghost">Cancel</button>
+        <button id="btn-ok-pr-confirm" class="btn-prestige">Confirm</button>
+      </div>
+    </div>
+  </div>
+
   <!-- CHALLENGE START CONFIRMATION MODAL -->
   <div id="challenge-confirm-modal" class="modal-backdrop hidden">
     <div class="modal challenge-confirm-modal">
@@ -668,6 +705,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/ui/app.mjs?v=1.4.0"></script>
+  <script type="module" src="src/ui/app.mjs?v=1.5.0"></script>
 </body>
 </html>

@@ -126,7 +126,7 @@ export const WIKI_TOPICS = [
         body: 'Choose your expedition route at each check-in depending on whether you are actively pushing or going idle:',
         tableType: 'sectors',
         tips: [
-          'Use <strong>Anomaly Breach</strong> when you heavily out-stat enemies to leap +2 Zones per Boss clear.',
+          'Use <strong>Anomaly Breach</strong> when you heavily out-stat enemies to leap +2 Zones per Boss clear — note that Breach <strong>cannot skip over every-5th-Zone Big Bosses</strong> (Z5, Z10, Z15…) and will stop directly on them so you must defeat them.',
           'Switch to <strong>Relic Nebula</strong> before sleeping or working to safely farm 2.8× Relic Shards and +50% Overdrive charge without getting stuck.',
           'Switching Sectors mid-zone queues the new route until your next Zone clear or squad respawn (preventing mid-fight HP or free-skip exploits). Queuing <strong>Relic Nebula</strong> mid-zone keeps you on the current Zone at Cell 1 after the Boss dies instead of advancing past it.',
           'Set <strong>Auto-Nebula at Zone X</strong> below the Rift Sectors bar to automatically enter Relic Nebula upon reaching your target farming Zone (persists across prestiges!).',
@@ -387,6 +387,7 @@ export const WIKI_TOPICS = [
         body: `Reaching Zone ${BALANCE.convergenceUnlockZone} and ${formatNumber(BALANCE.convergenceUnlockAether)} Aether unlocks <strong>Temporal Convergence</strong>, awarding <strong>Chronons</strong>. Your top early Chronon priorities are <strong>Chrono Mastery</strong>, <strong>Grid Matrix IV (4×4)</strong>, and <strong>Rift Piercer</strong> (which skips cells on 5× overkill to make early zones fly by).<br /><br /><strong>Chronons Formula:</strong> <code>floor(zonePart × aetherPart × chrononMult)</code>, where <code>zonePart = 1.15^(maxZoneRun − ${BALANCE.convergenceBaseZone})</code> and <code>aetherPart = max(1, log10(totalAetherRun) − 13) × 0.30</code>.`,
         tips: [
           'Convergence resets Collapse Perks, but keeps Automation, Challenges, unlocked Grid Nodes, and all harvested Incubator points.',
+          '<strong>Automation: Auto-Perks</strong> (2 Chronons) automatically purchases the cheapest Collapse Perks costing up to your configured <strong>1–100% max-spend threshold</strong> (default 25%) so you can safely reserve Singularity Shards for Temporal Incubator upgrades — and it persists permanently across Eternity &amp; Transcendence!',
           '<strong>Zones Beat Aether Farming:</strong> <code>zonePart</code> grows exponentially (+15% per Zone) while <code>aetherPart</code> is logarithmic — pushing deeper Rift Zones multiplies your Chronon haul much faster than waiting on Aether.',
         ],
       },

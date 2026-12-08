@@ -116,11 +116,13 @@ export function createInitialState(now = Date.now()) {
       shards: 0,
       totalShards: 0,
       perks,
+      autoPerkMaxPct: 25,
       autoEnabled: {
         forge: true,
         construct: true,
         focus: true,
         relics: true,
+        perks: true,
       },
     },
 
@@ -236,6 +238,10 @@ export function mergeWithDefaults(raw) {
     collapse: {
       ...base.collapse,
       ...(raw.collapse || {}),
+      autoPerkMaxPct: Math.min(
+        100,
+        Math.max(1, Math.round(Number(raw.collapse?.autoPerkMaxPct) || base.collapse.autoPerkMaxPct))
+      ),
       perks: { ...base.collapse.perks, ...(raw.collapse?.perks || {}) },
       autoEnabled: { ...base.collapse.autoEnabled, ...(raw.collapse?.autoEnabled || {}) },
     },

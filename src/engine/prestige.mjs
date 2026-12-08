@@ -291,10 +291,13 @@ export function doEternity(state) {
 
   // Reset Collapse & Convergence layers (keep Automation, Challenges, Incubator points, Grid expansions!)
   const keepGrid4 = state.convergence.upgrades.grid_expand_4 || 0;
+  const keepAutoPerks = state.convergence.upgrades.auto_perks || 0;
   state.convergence.chronons = 0;
   state.convergence.count = 0;
   for (const u of CONVERGENCE_UPGRADES) {
-    state.convergence.upgrades[u.id] = u.id === 'grid_expand_4' ? keepGrid4 : 0;
+    if (u.id === 'grid_expand_4') state.convergence.upgrades[u.id] = keepGrid4;
+    else if (u.id === 'auto_perks' || u.isAutomation) state.convergence.upgrades[u.id] = keepAutoPerks;
+    else state.convergence.upgrades[u.id] = 0;
   }
 
   state.collapse.shards = hasEternityMilestone(state, 'keep_perks') ? 100 : 0;
@@ -340,10 +343,13 @@ export function doTranscend(state) {
   }
 
   const keepGrid4 = state.convergence.upgrades.grid_expand_4 || 0;
+  const keepAutoPerks = state.convergence.upgrades.auto_perks || 0;
   state.convergence.chronons = keepEternity ? 500 : 0;
   state.convergence.count = 0;
   for (const u of CONVERGENCE_UPGRADES) {
-    state.convergence.upgrades[u.id] = u.id === 'grid_expand_4' ? keepGrid4 : 0;
+    if (u.id === 'grid_expand_4') state.convergence.upgrades[u.id] = keepGrid4;
+    else if (u.id === 'auto_perks' || u.isAutomation) state.convergence.upgrades[u.id] = keepAutoPerks;
+    else state.convergence.upgrades[u.id] = 0;
   }
 
   state.collapse.shards = keepEternity ? 1000 : 0;

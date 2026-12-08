@@ -249,7 +249,16 @@ export function stepRiftCombat(
         const sector = getSector(state.rift.sector);
         const clearedZone = state.rift.zone;
         const stayForNebula = state.rift.pendingSector === 'nebula';
-        const advance = stayForNebula ? 0 : sector.zoneSkip;
+        let advance = stayForNebula ? 0 : sector.zoneSkip;
+        if (advance > 1) {
+          // Anomaly Breach cannot skip over every-5th-Zone Big Bosses (Z5, Z10, Z15, ...)
+          for (let z = clearedZone + 1; z < clearedZone + advance; z++) {
+            if (z % 5 === 0) {
+              advance = z - clearedZone;
+              break;
+            }
+          }
+        }
         const highestCleared = advance > 1 ? clearedZone + advance - 1 : clearedZone;
 
         if (highestCleared > state.rift.maxZoneRun) state.rift.maxZoneRun = highestCleared;

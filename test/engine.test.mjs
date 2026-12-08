@@ -20,7 +20,9 @@ import {
   canCollapse,
   doCollapse,
   buyPerk,
+  setAutoPerkMaxPct,
   doConverge,
+  buyMetaUpgrade,
   doEternity,
   doTranscend,
   buyTranscendenceUpgrade,
@@ -619,10 +621,10 @@ test('queuing Relic Nebula stays on current Zone and Auto-Nebula switches on arr
   assert.equal(setAutoNebulaZone(s2, 0), 0, 'Setting 0 should turn Auto-Nebula Off');
 });
 
-test('Anomaly Breach +2 zone skip credits bypassed zone toward maxZone and Collapse unlock', () => {
+test('Anomaly Breach stops at every-5th-Zone Big Bosses and credits non-boss +2 skips', () => {
   const s = createInitialState(1000);
   s.milestones.riftUnlocked = true;
-  s.rift.constructs = 1000;
+  s.rift.constructs = 1500;
   s.rift.sector = 'breach';
   s.rift.zone = 9;
   s.rift.cell = 15;
@@ -631,10 +633,59 @@ test('Anomaly Breach +2 zone skip credits bypassed zone toward maxZone and Colla
   s.rift.enemyMaxHp = 100;
   s.rift.enemyHp = 1;
 
+  // Clearing Zone 9 in Breach must stop ON Big Boss Zone 10 (no skipping Z10)
   assert.equal(canCollapse(s), false);
-  tick(s, 2);
-  assert.equal(s.rift.zone, 11, 'Clearing Zone 9 in Breach should leap to Zone 11');
-  assert.ok(s.rift.maxZoneRun >= 10, 'Bypassed Zone 10 should be credited to maxZoneRun');
-  assert.ok(s.rift.maxZoneAll >= 10, 'Bypassed Zone 10 should be credited to maxZoneAll');
-  assert.equal(canCollapse(s), true, 'Collapse should immediately unlock after leaping Zone 9 -> 11');
+  tick(s, 1);
+  assert.equal(s.rift.zone, 10, 'Clearing Zone 9 in Breach must stop on Big Boss Zone 10');
+  assert.equal(s.rift.maxZoneRun, 9, 'Zone 10 was not skipped so maxZoneRun should be 9');
+  assert.equal(canCollapse(s), false, 'Collapse should wait until Zone 10 Big Boss is actually cleared');
+
+  // Clearing Big Boss Zone 10 in Breach leaps +2 to Zone 12 (crediting bypassed Zone 11)
+  s.rift.cell = 15;
+  s.rift.enemyMaxHp = 100;
+  s.rift.enemyHp = 1;
+  tick(s, 1);
+  assert.equal(s.rift.zone, 12, 'Clearing Zone 10 in Breach should leap +2 to Zone 12');
+  assert.equal(s.rift.maxZoneRun, 11, 'Bypassed Zone 11 should be credited to maxZoneRun');
+  assert.equal(s.rift.maxZoneAll, 11, 'Bypassed Zone 11 should be credited to maxZoneAll');
+  assert.equal(canCollapse(s), true, 'Collapse should unlock after clearing Zone 10');
+});
+
+test('Convergence Auto-Perks respects max-spend % threshold, toggle, and persists across Eternity & Transcendence', () => {
+  const s = createInitialState(1000);
+  s.convergence.chronons = 5;
+  assert.equal(buyMetaUpgrade(s, 'auto_perks'), true, 'Should purchase auto_perks for 2 Chronons');
+  assert.equal(s.convergence.upgrades.auto_perks, 1);
+
+  // Clamp check
+  assert.equal(setAutoPerkMaxPct(s, 0), 1);
+  assert.equal(setAutoPerkMaxPct(s, 150), 100);
+  assert.equal(setAutoPerkMaxPct(s, 20), 20);
+
+  // With 10 Shards and 20% cap (budget = 2 Shards): buys spark_memory (cost 1 -> 9 Shards, budget 1.8),
+  // then spark_memory lv1 costs floor(1*1.8)=1 <= 1.8 -> 8 Shards (budget 1.6); cheapest remaining is 2 > 1.6 -> stops!
+  s.collapse.shards = 10;
+  tick(s, 1);
+  assert.equal(s.collapse.perks.spark_memory, 2, 'Should buy cheapest perks <= 20% of Shards');
+  assert.equal(s.collapse.shards, 8, 'Should stop and preserve reserve Shards above 20% threshold');
+  assert.equal(s.collapse.perks.auto_forge, 0, 'Should never auto-buy automation perks');
+
+  // Respects autoEnabled.perks = false
+  s.collapse.autoEnabled.perks = false;
+  s.collapse.shards = 1000;
+  tick(s, 1);
+  assert.equal(s.collapse.shards, 1000, 'Disabled Auto-Perks should not spend Shards');
+
+  // Persists across Eternity and Transcendence
+  s.rift.maxZoneRun = 70;
+  s.rift.maxZoneAll = 70;
+  s.totalAetherRun = 1e40;
+  assert.ok(doEternity(s) >= 1);
+  assert.equal(s.convergence.upgrades.auto_perks, 1, 'auto_perks should persist across Eternity');
+
+  s.rift.maxZoneRun = 105;
+  s.rift.maxZoneAll = 105;
+  s.totalAetherRun = 1e70;
+  assert.ok(doTranscend(s) >= 1);
+  assert.equal(s.convergence.upgrades.auto_perks, 1, 'auto_perks should persist across Transcendence');
 });
