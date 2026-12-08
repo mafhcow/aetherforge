@@ -665,6 +665,36 @@ button {
   margin-bottom: 14px;
 }
 
+.rift-hazard-banner {
+  margin-bottom: 10px;
+  padding: 7px 11px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rift-hazard-banner.hazard-solar {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(244, 63, 94, 0.5);
+  color: #fde68a;
+}
+
+.rift-hazard-banner.hazard-cryo {
+  background: rgba(34, 211, 238, 0.13);
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #bae6fd;
+}
+
+.rift-hazard-banner.hazard-storm {
+  background: rgba(168, 85, 247, 0.15);
+  border-color: rgba(168, 85, 247, 0.55);
+  color: #e9d5ff;
+}
+
 .zone-cell {
   height: 18px;
   border-radius: 4px;

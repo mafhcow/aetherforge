@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - _No unreleased changes yet._
 
+## [1.4.0] - 2026-12-07
+
+### Added
+- **Rift Spatial Boss Hazard Banner**: Added a color-coded **Spatial Boss Hazard** banner (with 0.5s hover tooltip) and Zone Boss title badge directly on the Rift Expeditions tab for every 5th Zone (`Solar Flare`, `Cryo Lock`, `Phase Storm`).
+- **Wiki Suggested Harvest Loadouts**: Added 4 phase-gated visual Harvest circuit diagrams with one-click `AFG1:...` Copy Blueprint buttons across Phase III (3×3 Singularity & Relic Harvest), Phase IV (4×4 Prestige & Relic Harvest Matrix), Phase VI (5×5 Chronon & Essence Harvest Matrix), and Phase VIII (6×6 Parallel Timeline III Harvest Engine).
+
 ## [1.3.1] - 2026-12-07
 
 ### Fixed
@@ -64,7 +70,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v1.3.1...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/mafhcow/aetherforge/compare/v1.3.1...v1.4.0
 [1.3.1]: https://github.com/mafhcow/aetherforge/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/mafhcow/aetherforge/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/mafhcow/aetherforge/compare/v1.1.0...v1.2.0

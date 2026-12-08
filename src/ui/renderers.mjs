@@ -816,7 +816,53 @@ export function renderRift(state) {
   $('rift-construct-hp-bar').style.width = `${cPct}%`;
   $('rift-construct-hp-text').textContent = `${fmt(state, state.rift.constructHp)} / ${fmt(state, cStats.maxHp)} HP`;
 
-  $('rift-enemy-name').textContent = eStats.isBoss ? `★ Zone ${state.rift.zone} Boss` : `Rift Sentinel #${state.rift.cell}`;
+  const hazard = mults.grid?.hazard;
+  const HAZARD_UI = {
+    solar_flare: {
+      cls: 'hazard-solar',
+      short: 'Solar Flare',
+      banner: '⚠ Spatial Boss Hazard: Solar Flare (+3 Ambient Grid Heat)',
+      tipTitle: 'Spatial Boss Hazard: Solar Flare',
+      tipBody:
+        'Adds +3 ambient Heat to your Resonance Circuit Grid for this entire Zone! Counter it with Cryo Chronometers or Void Coolants to stay Stable, or lean into the Overheat bonus (+20% Forge & Combat per excess Heat) and Thermal Tempering.',
+      tipFormula: 'Active every 15n+5 Zones (Z5, Z20, Z35, ...) · Ambient Heat: +3',
+    },
+    cryo_lock: {
+      cls: 'hazard-cryo',
+      short: 'Cryo Lock',
+      banner: '❄ Spatial Boss Hazard: Cryo Lock (-3 Heat · Bottom Grid Row Frozen unless Coolant-adjacent)',
+      tipTitle: 'Spatial Boss Hazard: Cryo Lock',
+      tipBody:
+        'Reduces ambient Grid Heat by -3, but freezes every node on the bottom row of your Resonance Circuit unless it is orthogonally adjacent to a Coolant node (Cryo Chronometer, Void Coolant, or Cosmic Cryo). Place Coolants above the bottom row to thaw!',
+      tipFormula: 'Active every 15n+10 Zones (Z10, Z25, Z40, ...) · Ambient Heat: -3 · Bottom Row Frozen',
+    },
+    phase_storm: {
+      cls: 'hazard-storm',
+      short: 'Phase Storm',
+      banner: '✦ Spatial Boss Hazard: Phase Storm (Zone Flux Surge doubled to +90%!)',
+      tipTitle: 'Spatial Boss Hazard: Phase Storm',
+      tipBody:
+        'Supercharges the active Zone Flux Anomaly on your Resonance Circuit Grid from +40% up to +90%! Place your highest-impact nodes (or Amplifiers & Mirrors) on the glowing Flux cells to skyrocket output.',
+      tipFormula: 'Active every 15n Zones (Z15, Z30, Z45, ...) · Zone Flux Boost: +90%',
+    },
+  };
+  const hInfo = hazard && hazard.id !== 'none' ? HAZARD_UI[hazard.id] : null;
+  const hBanner = $('rift-hazard-banner');
+  if (hBanner) {
+    if (hInfo) {
+      hBanner.className = `rift-hazard-banner ${hInfo.cls}`;
+      if (hBanner.textContent !== hInfo.banner) hBanner.textContent = hInfo.banner;
+      setTip(hBanner, hInfo.tipTitle, hInfo.tipBody, hInfo.tipFormula);
+    } else {
+      hBanner.classList.add('hidden');
+    }
+  }
+
+  $('rift-enemy-name').textContent = eStats.isBoss
+    ? hInfo
+      ? `★ Zone ${state.rift.zone} Boss · ${hInfo.short}`
+      : `★ Zone ${state.rift.zone} Boss`
+    : `Rift Sentinel #${state.rift.cell}`;
   $('rift-enemy-atk').textContent = `${fmt(state, eStats.attack)} ATK`;
   const ePct = state.rift.enemyMaxHp > 0 ? Math.max(0, Math.min(100, (state.rift.enemyHp / state.rift.enemyMaxHp) * 100)) : 0;
   $('rift-enemy-hp-bar').style.width = `${ePct}%`;
