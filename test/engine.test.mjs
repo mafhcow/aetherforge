@@ -689,3 +689,37 @@ test('Convergence Auto-Perks respects max-spend % threshold, toggle, and persist
   assert.ok(doTranscend(s) >= 1);
   assert.equal(s.convergence.upgrades.auto_perks, 1, 'auto_perks should persist across Transcendence');
 });
+
+test('offline rift combat matches online swing rate at high attack speed without 400-swing throttling', () => {
+  // Compare 120s simulated in 1s online ticks vs a single 120s offline sub-step at >10 attacks/s
+  const makeHighSpeedState = () => {
+    const s = createInitialState(1000);
+    s.milestones.riftUnlocked = true;
+    s.milestones.focusUnlocked = true;
+    s.focus.levels.probing = 600; // attackSpeed ~ 11/s -> ~1320 swings in 120s (well above old 400 cap!)
+    s.aether = 1e20;
+    buildConstructs(s, 30);
+    setSector(s, 'nebula');
+    return s;
+  };
+
+  const online = makeHighSpeedState();
+  for (let i = 0; i < 120; i++) tick(online, 1);
+
+  const offline = makeHighSpeedState();
+  // 8-hour offline block uses 120s sub-steps; test a single 120s step via tick(offline, 120)
+  // and also a full 8-hour (28800s) offline step
+  tick(offline, 120);
+
+  assert.equal(offline.rift.kills, online.rift.kills, '120s offline step should match 120×1s online kills 1:1');
+  assert.ok(
+    Math.abs(offline.rift.relicShards - online.rift.relicShards) / online.rift.relicShards < 1e-6,
+    'Offline Relic Shards should match online Relic Shards 1:1'
+  );
+
+  // Also verify 8-hour (28800s) offline block does not leave thousands of throttled swings in attackAccumulator
+  const sleepState = makeHighSpeedState();
+  tick(sleepState, 28800);
+  assert.ok(sleepState.rift.attackAccumulator < 2, '8h offline block should process all swings without backlog');
+  assert.ok(sleepState.rift.kills > 250000, `Expected >250k kills over 8h at ~11/s, got ${sleepState.rift.kills}`);
+});

@@ -182,22 +182,64 @@ export function stepRiftCombat(
   }
 
   if (state.rift.respawnTimer > 0) {
-    state.rift.respawnTimer = Math.max(0, state.rift.respawnTimer - dt);
-    if (state.rift.respawnTimer === 0) {
-      if (state.rift.pendingSector) {
-        state.rift.sector = state.rift.pendingSector;
-        state.rift.pendingSector = null;
-      }
-      state.rift.constructHp = cStats.maxHp;
-      const eStats = getEnemyStats(state);
-      state.rift.enemyMaxHp = eStats.maxHp;
-      state.rift.enemyHp = eStats.maxHp;
+    if (dt < state.rift.respawnTimer) {
+      state.rift.respawnTimer -= dt;
+      return;
     }
-    return;
+    dt -= state.rift.respawnTimer;
+    state.rift.respawnTimer = 0;
+    if (state.rift.pendingSector) {
+      state.rift.sector = state.rift.pendingSector;
+      state.rift.pendingSector = null;
+    }
+    state.rift.constructHp = cStats.maxHp;
+    const resetEnemy = getEnemyStats(state);
+    state.rift.enemyMaxHp = resetEnemy.maxHp;
+    state.rift.enemyHp = resetEnemy.maxHp;
+    if (dt <= 0) return;
   }
 
   state.rift.attackAccumulator += dt * mults.attackSpeed;
-  const maxSwings = Math.min(400, Math.max(25, Math.ceil(dt * mults.attackSpeed) + 5));
+
+  // Fast-forward full 1-shot Relic Nebula loops in O(1) so long offline blocks at high attackSpeed
+  // match online Relic farming 1:1 without hitting any loop cap.
+  if (
+    state.rift.sector === 'nebula' &&
+    !state.rift.pendingSector &&
+    state.rift.cell === 1 &&
+    state.rift.attackAccumulator >= BALANCE.cellsPerZone &&
+    cStats.attack > 0
+  ) {
+    const bossStats = getEnemyStats(state, state.rift.zone, BALANCE.cellsPerZone);
+    if (cStats.attack >= bossStats.maxHp) {
+      const regularStats = getEnemyStats(state, state.rift.zone, BALANCE.cellsPerZone - 1);
+      const overkill = cStats.attack / Math.max(1, regularStats.maxHp);
+      let cellAdvance = 1;
+      if (overkill >= 5) {
+        const piercerSkip = mults.piercerLvl;
+        const spireSurgeSkip =
+          (state.eternity?.count || 0) >= 8 || (state.transcendence?.count || 0) >= 2 ? 4 : 0;
+        const omegaSurgeSkip = (state.transcendence?.count || 0) >= 8 ? 4 : 0;
+        cellAdvance = 1 + Math.min(9, piercerSkip + spireSurgeSkip + omegaSurgeSkip);
+      }
+      const nonBossKills = Math.ceil((BALANCE.cellsPerZone - 1) / cellAdvance);
+      const swingsPerLoop = nonBossKills + 1; // +1 for Boss on cell 15
+      const fullLoops = Math.floor(state.rift.attackAccumulator / swingsPerLoop);
+      if (fullLoops >= 1) {
+        const baseDrop = (1 + state.rift.zone * 0.7) * mults.lootMult;
+        const shardsPerLoop = baseDrop * (nonBossKills + 3.5);
+        state.rift.attackAccumulator -= fullLoops * swingsPerLoop;
+        state.rift.kills += fullLoops * swingsPerLoop;
+        state.rift.relicShards += fullLoops * shardsPerLoop;
+        state.rift.constructHp = cStats.maxHp;
+        const clearedZone = state.rift.zone;
+        if (clearedZone > state.rift.maxZoneRun) state.rift.maxZoneRun = clearedZone;
+        if (clearedZone > state.rift.maxZoneAll) state.rift.maxZoneAll = clearedZone;
+      }
+    }
+  }
+
+  const maxSwings = Math.min(20000, Math.max(25, Math.ceil(state.rift.attackAccumulator) + 5));
   let swings = 0;
   let eStats = getEnemyStats(state);
   if (state.rift.enemyMaxHp !== eStats.maxHp) {

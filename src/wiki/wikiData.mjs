@@ -246,6 +246,30 @@ export const WIKI_TOPICS = [
         ],
       },
       {
+        minPhase: 5,
+        heading: 'Phase V: Integrating Void Conduits (4×4 Push)',
+        body: 'At <strong>Zone 50</strong> you unlock <strong>Void Conduits</strong> (+250% Forge &amp; +150% Combat, +3 Heat). Place them orthogonally adjacent to <strong>Harmonic Amplifiers</strong> to replace flat early nodes like Aether Catalysts and Vanguard Cores, and pair them with <strong>Temporal Cryo-Nexuses</strong> (-2 Heat) to keep Overheat controlled while building Thermal Flux Tempering.',
+        tips: [
+          '<strong>Watch Echo Mirror Priority</strong>: Void Conduits rank above Quantum Cores and Rift Siphons in Echo Mirror priority. On deep pushes (Zone 50+), Quantum Cores (+22% × Zone Combat) and Rift Siphons (+16% × Zone Forge) outscale Void Conduit’s flat bonus — keep Echo Mirrors adjacent to Quantum Cores or Siphons rather than touching a Void Conduit!',
+          'In the blueprint below, both Quantum Cores sit between dual Amplifiers (+100% boost), both Void Conduits get +50% Amplifier boosts, and the two Echo Mirrors copy Quantum Core (top-left) and Rift Siphon (mid-right) without touching either Void Conduit.',
+        ],
+        circuits: [
+          {
+            id: 'p5_push',
+            name: '4×4 Void Conduit Push Matrix',
+            role: 'Push Loadout · 4×4 (Z50+)',
+            dim: 4,
+            note: 'Pre-Eternity Z50–Z68 wall breaker. Uses at most 2 copies per node; dual Amplifiers supercharge both Quantum Cores (+100%) and both Void Conduits (+50%), while Echo Mirrors copy Quantum Core & Rift Siphon cleanly.',
+            cells: [
+              'mirror', 'quantum_core', 'amplifier', 'void_conduit',
+              'siphon', 'amplifier', 'quantum_core', 'temporal_nexus',
+              'bastion_core', 'void_conduit', 'siphon', 'mirror',
+              'temporal_nexus', 'prism', 'bastion_core', 'chronometer',
+            ],
+          },
+        ],
+      },
+      {
         minPhase: 6,
         heading: '5×5 Matrix V & Omega Relays',
         body: 'Unlocking <strong>Grid Matrix V</strong> expands the board to 5×5 (25 cells, Thermal Cap 18), and Eternity upgrades Parallel Timeline II to <strong>65% efficiency</strong>. Place <strong>Omega Relays</strong> (+85% neighbor boost, +40% Chronons) on interior intersections surrounded by Void Conduits, Quantum Cores, and Echo Mirrors, balanced by Temporal Cryo-Nexuses.',

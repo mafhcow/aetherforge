@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - _No unreleased changes yet._
 
+## [1.6.0] - 2026-12-08
+
+### Added
+- **Wiki Phase V Void Conduit Circuit**: Added a `minPhase: 5` **4×4 Void Conduit Push Matrix** blueprint (`AFG1:...` copyable) and Echo Mirror priority guide in `src/wiki/wikiData.mjs` bridging Zones 50–68 before Eternity.
+
+### Fixed
+- **Offline Rift Combat Swing Parity**: Raised the per-step swing cap in `stepRiftCombat()` (`400 → 20,000`), added O(1) fast-forwarding for 1-shot Relic Nebula loops, and preserved remaining sub-step time after squad respawns so long offline/sleep blocks at high Probing attack speeds match online Rift combat and Relic Shard farming 1:1.
+- **Prestige Panel Unlock Copy**: Updated stale hardcoded unlock requirements in `index.html` for Temporal Convergence (`Zone 24 & 1e14` → `Zone 25 & 1e15`) and Eternity Horizon (`Zone 65` → `Zone 68`, and reworded `"Transcend at..."` to `"Enter Eternity at..."` to avoid confusion with Cosmic Transcendence).
+
 ## [1.5.0] - 2026-12-07
 
 ### Added
@@ -84,7 +93,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/mafhcow/aetherforge/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/mafhcow/aetherforge/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/mafhcow/aetherforge/compare/v1.3.1...v1.4.0
 [1.3.1]: https://github.com/mafhcow/aetherforge/compare/v1.3.0...v1.3.1
