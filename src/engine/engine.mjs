@@ -574,6 +574,26 @@ export function clearGrid(state) {
   state.grid.cells = Array(36).fill(null);
 }
 
+export function swapGridCells(state, fromIdx, toIdx) {
+  if (!state.milestones.gridUnlocked) return false;
+  const maxCells = getGridDimension(state) ** 2;
+  if (
+    !Number.isInteger(fromIdx) ||
+    !Number.isInteger(toIdx) ||
+    fromIdx === toIdx ||
+    fromIdx < 0 ||
+    fromIdx >= maxCells ||
+    toIdx < 0 ||
+    toIdx >= maxCells
+  ) {
+    return false;
+  }
+  const tmp = state.grid.cells[fromIdx];
+  state.grid.cells[fromIdx] = state.grid.cells[toIdx];
+  state.grid.cells[toIdx] = tmp;
+  return true;
+}
+
 export function saveGridLoadout(state, name) {
   if (!state.grid.loadouts || !(name in state.grid.loadouts)) return false;
   state.grid.loadouts[name] = state.grid.cells.slice(0, 36);

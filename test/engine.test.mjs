@@ -11,6 +11,7 @@ import {
   setSector,
   setAutoNebulaZone,
   placeGridNode,
+  swapGridCells,
   saveGridLoadout,
   loadGridLoadout,
   encodeGridBlueprint,
@@ -688,6 +689,88 @@ test('Convergence Auto-Perks respects max-spend % threshold, toggle, and persist
   s.totalAetherRun = 1e70;
   assert.ok(doTranscend(s) >= 1);
   assert.equal(s.convergence.upgrades.auto_perks, 1, 'auto_perks should persist across Transcendence');
+});
+
+test('evaluateGrid returns structured synergy links for amp, mirror, thaw, and catalyst', () => {
+  const s = createInitialState(1000);
+  s.milestones.gridUnlocked = true;
+  s.rift.zone = 10; // Zone 10 Cryo Lock (freezesBottomRow = true)
+  s.grid.unlockedNodes = ['catalyst', 'amplifier', 'mirror', 'chronometer', 'siphon'];
+
+  // 3x3 layout:
+  // [0: catalyst]    [1: amplifier]   [2: mirror]
+  // [3: chronometer] [4: siphon]      [5: -]
+  // [6: catalyst]    [7: -]           [8: -]
+  // Note: cell 6 (bottom row) is thawed by cell 3 (chronometer, heat -1)!
+  placeGridNode(s, 0, 'catalyst');
+  placeGridNode(s, 1, 'amplifier');
+  placeGridNode(s, 2, 'mirror');
+  placeGridNode(s, 3, 'chronometer');
+  placeGridNode(s, 4, 'siphon');
+  placeGridNode(s, 6, 'catalyst');
+
+  const g = evaluateGrid(s, 1.0);
+  assert.ok(g.links, 'evaluateGrid should return links object');
+
+  // Amplifier at 1 boosts occupied non-frozen orthogonal neighbors 0, 2, 4
+  assert.deepEqual(
+    g.links.amp
+      .filter((e) => e.from === 1)
+      .map((e) => ({ to: e.to, boost: e.boost }))
+      .sort((a, b) => a.to - b.to),
+    [
+      { to: 0, boost: 0.5 },
+      { to: 2, boost: 0.5 },
+      { to: 4, boost: 0.5 },
+    ]
+  );
+
+  // Echo Mirror at 2 has only 1 occupied neighbor: amplifier at 1
+  assert.deepEqual(g.links.mirror, [{ from: 1, to: 2, copiedId: 'amplifier' }]);
+
+  // Cryo Lock thaw link: chronometer at 3 thaws bottom-row catalyst at 6
+  assert.deepEqual(g.links.thaw, [{ from: 3, to: 6 }]);
+
+  // Catalyst at 0 has occupied non-frozen neighbors 1 and 3; catalyst at 6 has neighbor 3
+  assert.deepEqual(
+    g.links.catalyst.filter((e) => e.to === 0).map((e) => e.from).sort((a, b) => a - b),
+    [1, 3]
+  );
+  assert.deepEqual(
+    g.links.catalyst.filter((e) => e.to === 6).map((e) => e.from),
+    [3]
+  );
+
+  // Hollow Circuit returns empty links
+  s.challenges.active = 'hollow_circuit';
+  const gDisabled = evaluateGrid(s, 1.0);
+  assert.deepEqual(gDisabled.links, { amp: [], mirror: [], thaw: [], catalyst: [] });
+});
+
+test('swapGridCells moves to empty and swaps occupied cells without tripping max copy cap', () => {
+  const s = createInitialState(1000);
+  assert.equal(swapGridCells(s, 0, 1), false, 'Should reject when grid is locked');
+
+  s.milestones.gridUnlocked = true;
+  s.grid.unlockedNodes = ['catalyst', 'amplifier'];
+  placeGridNode(s, 0, 'catalyst');
+  placeGridNode(s, 1, 'catalyst'); // now at 2/2 max copies!
+  placeGridNode(s, 4, 'amplifier');
+
+  // Move to empty cell at max copies
+  assert.equal(swapGridCells(s, 0, 8), true);
+  assert.equal(s.grid.cells[0], null);
+  assert.equal(s.grid.cells[8], 'catalyst');
+
+  // Swap two occupied cells
+  assert.equal(swapGridCells(s, 1, 4), true);
+  assert.equal(s.grid.cells[1], 'amplifier');
+  assert.equal(s.grid.cells[4], 'catalyst');
+
+  // Reject same index and out-of-bounds for 3x3
+  assert.equal(swapGridCells(s, 1, 1), false);
+  assert.equal(swapGridCells(s, -1, 2), false);
+  assert.equal(swapGridCells(s, 0, 9), false, 'Index 9 is out of bounds for 3x3 grid');
 });
 
 test('offline rift combat matches online swing rate at high attack speed without 400-swing throttling', () => {

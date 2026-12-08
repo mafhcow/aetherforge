@@ -163,17 +163,24 @@ function evaluateCells(cells, dim, maxZone, zone, globalGridMult, thermalFlux = 
   let chronoGen = 0;
   let totalHeat = hazard.ambientHeat;
 
+  const links = { amp: [], mirror: [], thaw: [], catalyst: [] };
+
   const frozenCells = Array(totalCells).fill(false);
   if (hazard.freezesBottomRow) {
     const startBottom = (dim - 1) * dim;
     for (let i = startBottom; i < totalCells; i++) {
-      const hasAdjacentCoolant = getNeighbors(i, dim).some((n) => {
+      const coolantNeighbors = getNeighbors(i, dim).filter((n) => {
         const nid = cells[n];
         return nid && (GRID_NODES[nid]?.heat || 0) < 0;
       });
+      const hasAdjacentCoolant = coolantNeighbors.length > 0;
       const selfCoolant = cells[i] && (GRID_NODES[cells[i]]?.heat || 0) < 0;
       if (!hasAdjacentCoolant && !selfCoolant) {
         frozenCells[i] = true;
+      } else if (hasAdjacentCoolant && cells[i]) {
+        for (const coolantIdx of coolantNeighbors) {
+          links.thaw.push({ from: coolantIdx, to: i });
+        }
       }
     }
   }
@@ -186,18 +193,19 @@ function evaluateCells(cells, dim, maxZone, zone, globalGridMult, thermalFlux = 
     totalHeat += GRID_NODES[nodeId].heat || 0;
 
     if (nodeId === 'mirror') {
-      const neighbors = getNeighbors(i, dim)
-        .map((n) => cells[n])
-        .filter((id) => id && id !== 'mirror' && GRID_NODES[id]);
-      if (neighbors.length === 0) {
+      const candidates = getNeighbors(i, dim)
+        .map((n) => ({ idx: n, id: cells[n] }))
+        .filter((c) => c.id && c.id !== 'mirror' && GRID_NODES[c.id]);
+      if (candidates.length === 0) {
         cellEffective[i] = { id: 'mirror', copied: null };
       } else {
-        neighbors.sort((a, b) => {
-          const pa = MIRROR_PRIORITY.indexOf(a);
-          const pb = MIRROR_PRIORITY.indexOf(b);
+        candidates.sort((a, b) => {
+          const pa = MIRROR_PRIORITY.indexOf(a.id);
+          const pb = MIRROR_PRIORITY.indexOf(b.id);
           return (pa === -1 ? 99 : pa) - (pb === -1 ? 99 : pb);
         });
-        cellEffective[i] = { id: 'mirror', copied: neighbors[0] };
+        cellEffective[i] = { id: 'mirror', copied: candidates[0].id };
+        links.mirror.push({ from: candidates[0].idx, to: i, copiedId: candidates[0].id });
       }
     } else {
       cellEffective[i] = { id: nodeId, copied: nodeId };
@@ -233,6 +241,22 @@ function evaluateCells(cells, dim, maxZone, zone, globalGridMult, thermalFlux = 
 
     const node = GRID_NODES[eff.copied];
     const b = node.baseEffect;
+
+    if (b.neighborBoost) {
+      for (const n of neighbors) {
+        if (!frozenCells[n] && cells[n]) {
+          links.amp.push({ from: i, to: n, boost: b.neighborBoost });
+        }
+      }
+    }
+
+    if (eff.copied === 'catalyst') {
+      for (const n of neighbors) {
+        if (!frozenCells[n] && cells[n]) {
+          links.catalyst.push({ from: n, to: i });
+        }
+      }
+    }
 
     if (b.forgeMult) {
       const synergyBonus = eff.copied === 'catalyst' ? nonEmptyNeighbors * 0.25 : 0;
@@ -285,6 +309,7 @@ function evaluateCells(cells, dim, maxZone, zone, globalGridMult, thermalFlux = 
     chronoGen,
     cellPower,
     cellEffective,
+    links,
   };
 }
 
@@ -322,6 +347,7 @@ export function evaluateGrid(state, globalGridMult = 1.0) {
       parallelHarvestWeight: 0,
       cellPower: Array(totalCells).fill(0),
       cellEffective: Array(totalCells).fill(null),
+      links: { amp: [], mirror: [], thaw: [], catalyst: [] },
     };
   }
 

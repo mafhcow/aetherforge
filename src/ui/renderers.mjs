@@ -205,7 +205,12 @@ const dom = {
   lastBreakdownSig: '',
   lastAutoNebulaSynced: null,
   lastAutoPerkPctSynced: null,
+  lastSynergySig: '',
 };
+
+export function invalidateGridSynergy() {
+  dom.lastSynergySig = '';
+}
 
 function buildAutomationStripDom() {
   const host = $('auto-strip-pills');
@@ -1047,10 +1052,13 @@ export function renderRift(state) {
 }
 
 function buildGridDom(dim) {
+  const wrapEl = $('resonance-grid-wrap');
   const gridEl = $('resonance-grid');
   gridEl.innerHTML = '';
   gridEl.style.gridTemplateColumns = `repeat(${dim}, 1fr)`;
-  gridEl.style.maxWidth = dim === 6 ? '540px' : dim === 5 ? '500px' : dim === 4 ? '440px' : '380px';
+  const maxW = dim === 6 ? '540px' : dim === 5 ? '500px' : dim === 4 ? '440px' : '380px';
+  if (wrapEl) wrapEl.style.maxWidth = maxW;
+  gridEl.style.maxWidth = '100%';
   gridEl.classList.toggle('dim-6', dim >= 6);
   dom.gridCellNodes = [];
   for (let i = 0; i < dim * dim; i++) {
@@ -1061,6 +1069,7 @@ function buildGridDom(dim) {
       <span class="grid-cell-power"></span>
       <span class="grid-cell-symbol"></span>
       <span class="grid-cell-name"></span>
+      <span class="cell-rel-tag hidden"></span>
     `;
     gridEl.appendChild(btn);
     dom.gridCellNodes.push({
@@ -1068,9 +1077,11 @@ function buildGridDom(dim) {
       power: btn.querySelector('.grid-cell-power'),
       symbol: btn.querySelector('.grid-cell-symbol'),
       name: btn.querySelector('.grid-cell-name'),
+      relTag: btn.querySelector('.cell-rel-tag'),
     });
   }
   dom.gridDimBuilt = dim;
+  dom.lastSynergySig = '';
 }
 
 function buildPaletteDom() {
@@ -1101,7 +1112,197 @@ function buildPaletteDom() {
   dom.paletteBuilt = true;
 }
 
-export function renderGrid(state, selectedNodeId) {
+function renderGridSynergyOverlay(state, dim, links, hoveredCell, gridTraces) {
+  const wrapEl = $('resonance-grid-wrap');
+  const svgEl = $('grid-synergy-svg');
+  if (!wrapEl || !svgEl) return;
+
+  const wrapRect = wrapEl.getBoundingClientRect();
+  if (wrapRect.width <= 0 || wrapRect.height <= 0) return;
+
+  const effHover =
+    hoveredCell !== null &&
+    hoveredCell >= 0 &&
+    hoveredCell < dim * dim &&
+    Boolean(state.grid.cells[hoveredCell])
+      ? hoveredCell
+      : null;
+
+  const ampSig = links.amp.map((l) => `${l.from}>${l.to}:${l.boost}`).join(',');
+  const mirSig = links.mirror.map((l) => `${l.from}>${l.to}`).join(',');
+  const thawSig = links.thaw.map((l) => `${l.from}>${l.to}`).join(',');
+  const catSig = links.catalyst.map((l) => `${l.from}>${l.to}`).join(',');
+  const sig = `${dim}|${effHover}|${gridTraces}|${Math.round(wrapRect.width)}x${Math.round(wrapRect.height)}|${ampSig}|${mirSig}|${thawSig}|${catSig}`;
+  if (sig === dom.lastSynergySig) return;
+  dom.lastSynergySig = sig;
+
+  const focusClasses = [
+    'dimmed',
+    'focus-source',
+    'focus-amp-target',
+    'focus-mirror-src',
+    'focus-thaw-target',
+    'focus-cat-target',
+  ];
+
+  // 1. Apply hover-focus classes & per-cell relationship tags
+  if (effHover === null) {
+    for (let i = 0; i < dim * dim; i++) {
+      const refs = dom.gridCellNodes[i];
+      refs.btn.classList.remove(...focusClasses);
+      refs.relTag.className = 'cell-rel-tag hidden';
+      refs.relTag.textContent = '';
+    }
+  } else {
+    const related = new Map(); // cellIdx -> { focusCls, tagText, tagCls, prio }
+    const setRel = (idx, focusCls, tagText, tagCls, prio) => {
+      const prev = related.get(idx);
+      if (!prev || prio > prev.prio) {
+        related.set(idx, { focusCls, tagText, tagCls, prio });
+      }
+    };
+
+    for (const l of links.amp) {
+      if (l.from === effHover) {
+        const pct = Math.round(l.boost * 100);
+        const lbl = l.boost >= 0.8 ? `+${pct}% OMEGA` : `+${pct}% AMP`;
+        setRel(l.to, 'focus-amp-target', lbl, 'rel-amp', 3);
+      } else if (l.to === effHover) {
+        setRel(l.from, 'focus-amp-target', 'BOOSTING', 'rel-amp', 2);
+      }
+    }
+    for (const l of links.mirror) {
+      if (l.to === effHover) {
+        setRel(l.from, 'focus-mirror-src', 'COPIED', 'rel-mirror', 4);
+      } else if (l.from === effHover) {
+        setRel(l.to, 'focus-mirror-src', 'COPIES', 'rel-mirror', 4);
+      }
+    }
+    for (const l of links.thaw) {
+      if (l.from === effHover) {
+        setRel(l.to, 'focus-thaw-target', 'THAWED', 'rel-thaw', 5);
+      } else if (l.to === effHover) {
+        setRel(l.from, 'focus-thaw-target', 'THAWS', 'rel-thaw', 5);
+      }
+    }
+    for (const l of links.catalyst) {
+      if (l.from === effHover) {
+        setRel(l.to, 'focus-cat-target', '+25% SYN', 'rel-cat', 1);
+      } else if (l.to === effHover) {
+        setRel(l.from, 'focus-cat-target', '+25% SYN', 'rel-cat', 1);
+      }
+    }
+
+    for (let i = 0; i < dim * dim; i++) {
+      const refs = dom.gridCellNodes[i];
+      refs.btn.classList.remove(...focusClasses);
+      if (i === effHover) {
+        refs.btn.classList.add('focus-source');
+        refs.relTag.className = 'cell-rel-tag hidden';
+        refs.relTag.textContent = '';
+      } else if (related.has(i)) {
+        const r = related.get(i);
+        refs.btn.classList.add(r.focusCls);
+        refs.relTag.className = `cell-rel-tag ${r.tagCls}`;
+        refs.relTag.textContent = r.tagText;
+      } else {
+        refs.btn.classList.add('dimmed');
+        refs.relTag.className = 'cell-rel-tag hidden';
+        refs.relTag.textContent = '';
+      }
+    }
+  }
+
+  // 2. Collect beams to draw
+  const beams = [];
+  if (effHover !== null) {
+    for (const l of links.amp) {
+      if (l.from === effHover || l.to === effHover) beams.push({ from: l.from, to: l.to, kind: 'amp', active: true });
+    }
+    for (const l of links.mirror) {
+      if (l.from === effHover || l.to === effHover) beams.push({ from: l.from, to: l.to, kind: 'mirror', active: true });
+    }
+    for (const l of links.thaw) {
+      if (l.from === effHover || l.to === effHover) beams.push({ from: l.from, to: l.to, kind: 'thaw', active: true });
+    }
+    for (const l of links.catalyst) {
+      if (l.from === effHover || l.to === effHover) beams.push({ from: l.from, to: l.to, kind: 'cat', active: true });
+    }
+  } else if (gridTraces === 'subtle') {
+    for (const l of links.amp) beams.push({ from: l.from, to: l.to, kind: 'amp', active: false });
+    for (const l of links.mirror) beams.push({ from: l.from, to: l.to, kind: 'mirror', active: false });
+    for (const l of links.thaw) beams.push({ from: l.from, to: l.to, kind: 'thaw', active: false });
+  }
+
+  if (beams.length === 0) {
+    svgEl.innerHTML = '';
+    return;
+  }
+
+  // 3. Measure cell centers relative to wrap
+  const centers = [];
+  let cellSize = 60;
+  for (let i = 0; i < dim * dim; i++) {
+    const r = dom.gridCellNodes[i].btn.getBoundingClientRect();
+    if (i === 0 && r.width > 0) cellSize = r.width;
+    centers.push({
+      x: r.left - wrapRect.left + r.width / 2,
+      y: r.top - wrapRect.top + r.height / 2,
+    });
+  }
+
+  // Detect bidirectional pairs to apply subtle perpendicular offset
+  const pairSet = new Set(beams.map((b) => `${b.from}:${b.to}`));
+  const COLORS = {
+    amp: '#c084fc',
+    mirror: '#e2e8f0',
+    thaw: '#22d3ee',
+    cat: '#38bdf8',
+  };
+
+  const defs = `
+    <defs>
+      ${Object.entries(COLORS)
+        .map(
+          ([k, color]) => `
+        <marker id="af-arrow-${k}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+          <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="${color}" />
+        </marker>`
+        )
+        .join('')}
+    </defs>
+  `;
+
+  const inset = Math.max(12, cellSize * 0.28);
+  const linesHtml = beams
+    .map((b) => {
+      const a = centers[b.from];
+      const c = centers[b.to];
+      if (!a || !c) return '';
+      const dx = c.x - a.x;
+      const dy = c.y - a.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 1) return '';
+      const ux = dx / dist;
+      const uy = dy / dist;
+      const hasReverse = pairSet.has(`${b.to}:${b.from}`);
+      const perp = hasReverse ? 4.5 : 0;
+      const ox = -uy * perp;
+      const oy = ux * perp;
+      const x1 = (a.x + ux * inset + ox).toFixed(1);
+      const y1 = (a.y + uy * inset + oy).toFixed(1);
+      const x2 = (c.x - ux * inset + ox).toFixed(1);
+      const y2 = (c.y - uy * inset + oy).toFixed(1);
+      const sw = b.active ? 2.4 : 1.7;
+      return `<line class="synergy-beam beam-${b.kind} ${b.active ? 'active' : 'subtle'}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${COLORS[b.kind]}" stroke-width="${sw}" marker-end="url(#af-arrow-${b.kind})" />`;
+    })
+    .join('');
+
+  svgEl.setAttribute('viewBox', `0 0 ${wrapRect.width.toFixed(1)} ${wrapRect.height.toFixed(1)}`);
+  svgEl.innerHTML = defs + linesHtml;
+}
+
+export function renderGrid(state, selectedNodeId, hoveredCell = null) {
   const mults = computeMultipliers(state);
   const g = mults.grid;
   const dim = getGridDimension(state);
@@ -1109,6 +1310,13 @@ export function renderGrid(state, selectedNodeId) {
 
   if (dom.gridDimBuilt !== dim) buildGridDom(dim);
   if (!dom.paletteBuilt) buildPaletteDom();
+
+  const gridTraces = state.settings.gridTraces === 'hover' ? 'hover' : 'subtle';
+  const tracesBtn = $('btn-grid-traces');
+  if (tracesBtn) {
+    tracesBtn.textContent = gridTraces === 'subtle' ? 'Traces: Subtle' : 'Traces: Hover';
+    tracesBtn.classList.toggle('active', gridTraces === 'subtle');
+  }
 
   const gridDisabled = state.challenges.active === 'hollow_circuit' || state.challenges.active === 'void_eclipse';
   $('grid-title').textContent = `${dim}×${dim} Resonance Circuit${gridDisabled ? ' (DISABLED)' : ''}`;
@@ -1170,6 +1378,7 @@ export function renderGrid(state, selectedNodeId) {
     const isFrozen = g.frozenCells?.[i];
 
     refs.btn.classList.toggle('filled', Boolean(node));
+    refs.btn.draggable = Boolean(node);
     refs.btn.classList.toggle('anomaly-boost', Boolean(isAnomaly));
     refs.btn.classList.toggle('frozen-cell', Boolean(isFrozen));
     refs.btn.style.borderColor = node ? node.color : '';
@@ -1197,6 +1406,8 @@ export function renderGrid(state, selectedNodeId) {
       );
     }
   }
+
+  renderGridSynergyOverlay(state, dim, g.links || { amp: [], mirror: [], thaw: [], catalyst: [] }, hoveredCell, gridTraces);
 
   if (!dom.gridSummaryBuilt) {
     const sumEl = $('grid-summary');
@@ -1265,6 +1476,7 @@ export function renderGrid(state, selectedNodeId) {
     const selected = selectedNodeId === node.id;
 
     refs.btn.classList.toggle('locked', !unlocked);
+    refs.btn.draggable = unlocked;
     refs.btn.classList.toggle('selected', selected);
     refs.meta.textContent = unlocked
       ? ` (${placed}/${maxCopies} placed · Heat ${node.heat > 0 ? `+${node.heat}` : node.heat})`

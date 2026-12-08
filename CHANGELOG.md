@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - _No unreleased changes yet._
 
+## [1.8.0] - 2026-12-08
+
+### Added
+- **Resonance Circuit Synergy Visualizer**: Added directional SVG circuit beams (purple Amplifier/Omega Relay arrows, silver Echo Mirror copy arrows, cyan Cryo Lock thaw beams), hover-focus cell highlighting with floating delta tags (`+50% AMP`, `+85% OMEGA`, `COPIED`, `THAWED`, `+25% SYN`), and a `Traces: Subtle / Hover` toggle.
+- **Resonance Grid Drag-and-Drop**: Drag filled Grid cells onto empty slots to move them or onto occupied slots to swap positions (plus drag unlocked nodes directly from the palette onto cells).
+
 ## [1.7.1] - 2026-12-08
 
 ### Changed
@@ -113,7 +119,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v1.7.1...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/mafhcow/aetherforge/compare/v1.7.1...v1.8.0
 [1.7.1]: https://github.com/mafhcow/aetherforge/compare/v1.7.0...v1.7.1
 [1.7.0]: https://github.com/mafhcow/aetherforge/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/mafhcow/aetherforge/compare/v1.5.0...v1.6.0

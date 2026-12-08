@@ -22,6 +22,7 @@ import {
   getRelicUpgradeCost,
   buyRelicUpgrade,
   placeGridNode,
+  swapGridCells,
   clearGrid,
   saveGridLoadout,
   loadGridLoadout,
@@ -72,6 +73,7 @@ import {
   renderRift,
   renderCombatBreakdown,
   renderGrid,
+  invalidateGridSynergy,
   renderIncubators,
   renderCollapse,
   renderConvergence,
@@ -80,7 +82,7 @@ import {
   renderStats,
   renderSaveBadge,
 } from './renderers.mjs';
-import { initTooltipSystem, refreshTooltip, showToast } from './tooltip.mjs';
+import { initTooltipSystem, refreshTooltip, hideTooltip, showToast } from './tooltip.mjs';
 import { TUTORIALS } from './tutorials.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -90,6 +92,9 @@ let activeTab = 'forge';
 let riftSubTab = 'expeditions';
 let prestigeSubTab = 'collapse';
 let selectedNodeId = null;
+let hoveredGridCell = null;
+let dragPayload = null;
+let dragSourceEl = null;
 let lastSaveAt = Date.now();
 let lastSaveStorage = 'cookie';
 let prevLogCount = 1;
@@ -318,7 +323,7 @@ function renderAll() {
       renderRift(state);
     }
   } else if (activeTab === 'grid') {
-    renderGrid(state, selectedNodeId);
+    renderGrid(state, selectedNodeId, hoveredGridCell);
   } else if (activeTab === 'prestige') {
     if (prestigeSubTab === 'collapse') {
       renderCollapse(state);
@@ -435,7 +440,23 @@ function bindEvents() {
 
   $('btn-grid-clear').addEventListener('click', () => {
     clearGrid(state);
-    renderGrid(state, selectedNodeId);
+    hoveredGridCell = null;
+    renderGrid(state, selectedNodeId, hoveredGridCell);
+  });
+
+  $('btn-grid-traces').addEventListener('click', () => {
+    const cur = state.settings.gridTraces === 'hover' ? 'hover' : 'subtle';
+    state.settings.gridTraces = cur === 'subtle' ? 'hover' : 'subtle';
+    flashElement($('btn-grid-traces'));
+    performSave();
+    renderGrid(state, selectedNodeId, hoveredGridCell);
+  });
+
+  window.addEventListener('resize', () => {
+    invalidateGridSynergy();
+    if (activeTab === 'grid') {
+      renderGrid(state, selectedNodeId, hoveredGridCell);
+    }
   });
 
   $('btn-grid-copy-bp').addEventListener('click', async () => {
@@ -1026,8 +1047,128 @@ function bindEvents() {
     if (!item || item.classList.contains('locked')) return;
     const id = item.dataset.nodeId;
     selectedNodeId = selectedNodeId === id ? null : id;
-    renderGrid(state, selectedNodeId);
+    renderGrid(state, selectedNodeId, hoveredGridCell);
   });
+
+  $('resonance-grid').addEventListener('pointerover', (e) => {
+    const cell = e.target.closest('[data-cell]');
+    const next = cell ? Number(cell.dataset.cell) : null;
+    if (next !== hoveredGridCell) {
+      hoveredGridCell = next;
+      renderGrid(state, selectedNodeId, hoveredGridCell);
+    }
+  });
+
+  $('resonance-grid').addEventListener('pointerleave', () => {
+    if (hoveredGridCell !== null) {
+      hoveredGridCell = null;
+      renderGrid(state, selectedNodeId, hoveredGridCell);
+    }
+  });
+
+  const clearDragVisuals = () => {
+    if (dragSourceEl) {
+      dragSourceEl.classList.remove('dragging');
+      dragSourceEl = null;
+    }
+    dragPayload = null;
+    for (const el of $('resonance-grid').querySelectorAll('.drag-over')) {
+      el.classList.remove('drag-over');
+    }
+  };
+
+  $('resonance-grid').addEventListener('dragstart', (e) => {
+    const cell = e.target.closest('[data-cell]');
+    if (!cell) return;
+    const idx = Number(cell.dataset.cell);
+    if (!state.grid.cells[idx]) {
+      e.preventDefault();
+      return;
+    }
+    dragPayload = { type: 'cell', idx };
+    dragSourceEl = cell;
+    cell.classList.add('dragging');
+    hideTooltip();
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', JSON.stringify(dragPayload));
+    }
+  });
+
+  $('node-palette').addEventListener('dragstart', (e) => {
+    const item = e.target.closest('[data-node-id]');
+    if (!item || item.classList.contains('locked')) {
+      e.preventDefault();
+      return;
+    }
+    dragPayload = { type: 'palette', nodeId: item.dataset.nodeId };
+    dragSourceEl = item;
+    item.classList.add('dragging');
+    hideTooltip();
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = 'copy';
+      e.dataTransfer.setData('text/plain', JSON.stringify(dragPayload));
+    }
+  });
+
+  $('resonance-grid').addEventListener('dragover', (e) => {
+    const cell = e.target.closest('[data-cell]');
+    if (!cell) return;
+    e.preventDefault();
+    if (e.dataTransfer) {
+      e.dataTransfer.dropEffect = dragPayload?.type === 'palette' ? 'copy' : 'move';
+    }
+    for (const el of $('resonance-grid').querySelectorAll('.drag-over')) {
+      if (el !== cell) el.classList.remove('drag-over');
+    }
+    cell.classList.add('drag-over');
+  });
+
+  $('resonance-grid').addEventListener('dragleave', (e) => {
+    const cell = e.target.closest('[data-cell]');
+    if (cell && !cell.contains(e.relatedTarget)) {
+      cell.classList.remove('drag-over');
+    }
+  });
+
+  $('resonance-grid').addEventListener('drop', (e) => {
+    const cell = e.target.closest('[data-cell]');
+    if (!cell) return;
+    e.preventDefault();
+    const toIdx = Number(cell.dataset.cell);
+    let payload = dragPayload;
+    if (!payload && e.dataTransfer) {
+      try {
+        payload = JSON.parse(e.dataTransfer.getData('text/plain'));
+      } catch {
+        payload = null;
+      }
+    }
+    clearDragVisuals();
+    if (!payload) return;
+
+    let changed = false;
+    if (payload.type === 'cell' && Number.isInteger(payload.idx)) {
+      changed = swapGridCells(state, payload.idx, toIdx);
+      if (changed) {
+        flashElement(cell);
+        const srcCell = $('resonance-grid').querySelector(`[data-cell="${payload.idx}"]`);
+        if (srcCell && state.grid.cells[payload.idx]) flashElement(srcCell);
+      }
+    } else if (payload.type === 'palette' && payload.nodeId) {
+      changed = placeGridNode(state, toIdx, payload.nodeId);
+      if (changed) flashElement(cell);
+    }
+
+    if (changed) {
+      hoveredGridCell = null;
+      performSave();
+      renderAll();
+    }
+  });
+
+  $('resonance-grid').addEventListener('dragend', clearDragVisuals);
+  $('node-palette').addEventListener('dragend', clearDragVisuals);
 
   $('resonance-grid').addEventListener('click', (e) => {
     const cell = e.target.closest('[data-cell]');

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AETHERFORGE — Incremental Stellar Engine</title>
-  <link rel="stylesheet" href="styles.css?v=1.7.1" />
+  <link rel="stylesheet" href="styles.css?v=1.8.0" />
 </head>
 <body>
   <div id="app">
@@ -14,7 +14,7 @@
         <div>
           <div class="brand-title-row">
             <h1>AETHERFORGE</h1>
-            <span class="version-badge" id="game-version">v1.7.1</span>
+            <span class="version-badge" id="game-version">v1.8.0</span>
           </div>
           <div class="subtitle" id="phase-label">Phase I · The Ignition</div>
         </div>
@@ -261,7 +261,10 @@
                 <h2 class="title-with-help"><span id="grid-title">3×3 Resonance Circuit</span> <button class="btn-help-q" data-tutorial="grid" title="Resonance Grid Guide">?</button></h2>
                 <p class="muted" id="grid-anomaly-label">Select a node from the palette, then click a cell. Orthogonal neighbors synergize!</p>
               </div>
-              <button class="chip" id="btn-grid-clear">Clear Grid</button>
+              <div class="header-actions-inline">
+                <button class="chip active" id="btn-grid-traces" title="Toggle synergy beams between Subtle (always visible) and Hover-only">Traces: Subtle</button>
+                <button class="chip" id="btn-grid-clear">Clear Grid</button>
+              </div>
             </div>
 
             <div class="grid-meta-bar">
@@ -290,7 +293,17 @@
               </span>
             </div>
 
-            <div class="resonance-grid" id="resonance-grid"></div>
+            <div class="grid-synergy-legend" id="grid-synergy-legend">
+              <span class="legend-item"><span class="legend-swatch amp"></span>◈ Amp</span>
+              <span class="legend-item"><span class="legend-swatch mirror"></span>⬡ Mirror Copy</span>
+              <span class="legend-item"><span class="legend-swatch thaw"></span>◷ Coolant Thaw</span>
+              <span class="muted small legend-hint">Hover any node to inspect links</span>
+            </div>
+
+            <div class="resonance-grid-wrap" id="resonance-grid-wrap">
+              <div class="resonance-grid" id="resonance-grid"></div>
+              <svg class="grid-synergy-svg" id="grid-synergy-svg" aria-hidden="true"></svg>
+            </div>
 
             <div class="grid-summary" id="grid-summary"></div>
           </div>
@@ -705,6 +718,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/ui/app.mjs?v=1.7.1"></script>
+  <script type="module" src="src/ui/app.mjs?v=1.8.0"></script>
 </body>
 </html>
