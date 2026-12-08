@@ -248,10 +248,10 @@ export const WIKI_TOPICS = [
       {
         minPhase: 5,
         heading: 'Phase V: Integrating Void Conduits (4×4 Push)',
-        body: 'At <strong>Zone 50</strong> you unlock <strong>Void Conduits</strong> (+250% Forge &amp; +150% Combat, +3 Heat). Place them orthogonally adjacent to <strong>Harmonic Amplifiers</strong> to replace flat early nodes like Aether Catalysts and Vanguard Cores, and pair them with <strong>Temporal Cryo-Nexuses</strong> (-2 Heat) to keep Overheat controlled while building Thermal Flux Tempering.',
+        body: 'At <strong>Zone 50</strong> you unlock <strong>Void Conduits</strong> (+250% Forge &amp; +150% Combat, +3 Heat). Place them orthogonally adjacent to <strong>Harmonic Amplifiers</strong> and skip Coolants on your Push board: once Overheat reaches +6, Construct HP is already at its 45% floor, so every additional +1 Heat is pure <strong>+20% Forge &amp; Combat</strong> plus faster Thermal Flux Tempering! (Keep your Temporal Cryo-Nexuses in your saved <strong>Idle Loadout</strong> for Parallel Timeline II instead.)',
         tips: [
           '<strong>Watch Echo Mirror Priority</strong>: Void Conduits rank above Quantum Cores and Rift Siphons in Echo Mirror priority. On deep pushes (Zone 50+), Quantum Cores (+22% × Zone Combat) and Rift Siphons (+16% × Zone Forge) outscale Void Conduit’s flat bonus — keep Echo Mirrors adjacent to Quantum Cores or Siphons rather than touching a Void Conduit!',
-          'In the blueprint below, both Quantum Cores sit between dual Amplifiers (+100% boost), both Void Conduits get +50% Amplifier boosts, and the two Echo Mirrors copy Quantum Core (top-left) and Rift Siphon (mid-right) without touching either Void Conduit.',
+          'In the Coolant-free blueprint below, both Quantum Cores sit between dual Amplifiers (+100% boost), both Void Conduits get +50% Amplifier boosts, and the two Echo Mirrors copy Quantum Core (top-left) and Rift Siphon (mid-right) while riding +17 Overheat.',
         ],
         circuits: [
           {
@@ -259,12 +259,12 @@ export const WIKI_TOPICS = [
             name: '4×4 Void Conduit Push Matrix',
             role: 'Push Loadout · 4×4 (Z50+)',
             dim: 4,
-            note: 'Pre-Eternity Z50–Z68 wall breaker. Uses at most 2 copies per node; dual Amplifiers supercharge both Quantum Cores (+100%) and both Void Conduits (+50%), while Echo Mirrors copy Quantum Core & Rift Siphon cleanly.',
+            note: 'Coolant-free Z50–Z68 wall breaker (2 copies max per node). Dual Amplifiers supercharge both Quantum Cores (+100%) and both Void Conduits (+50%), Echo Mirrors copy Quantum Core & Rift Siphon, and +17 Overheat maximizes Forge, Combat & Tempering.',
             cells: [
               'mirror', 'quantum_core', 'amplifier', 'void_conduit',
-              'siphon', 'amplifier', 'quantum_core', 'temporal_nexus',
+              'siphon', 'amplifier', 'quantum_core', 'singularity_lens',
               'bastion_core', 'void_conduit', 'siphon', 'mirror',
-              'temporal_nexus', 'prism', 'bastion_core', 'chronometer',
+              'catalyst', 'singularity_lens', 'bastion_core', 'catalyst',
             ],
           },
         ],

@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - _No unreleased changes yet._
 
+## [1.7.0] - 2026-12-08
+
+### Changed
+- **Optimized Phase V Void Conduit Push Circuit (`p5_push`)**: Refined the `minPhase: 5` **4×4 Void Conduit Push Matrix** Wiki blueprint (`AFG1:...`) to achieve 190.3× Forge Output and 324.1× Construct Combat at Zone 52.
+
 ## [1.6.0] - 2026-12-08
 
 ### Added
@@ -93,7 +98,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/mafhcow/aetherforge/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/mafhcow/aetherforge/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/mafhcow/aetherforge/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/mafhcow/aetherforge/compare/v1.3.1...v1.4.0
