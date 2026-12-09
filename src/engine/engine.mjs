@@ -3,11 +3,19 @@
  * and public facade re-exporting all domain engine modules.
  */
 
-import { BALANCE, FORGE_TIERS, FOCUS_CHANNELS, GRID_NODES, COLLAPSE_PERKS } from './config.mjs';
+import {
+  BALANCE,
+  FORGE_TIERS,
+  FOCUS_CHANNELS,
+  GRID_NODES,
+  COLLAPSE_PERKS,
+  CONVERGENCE_UPGRADES,
+} from './config.mjs';
 import {
   countPlacedNode,
   getGridDimension,
   getMaxCopiesPerNode,
+  remapGridCells,
   encodeGridBlueprint,
   importGridBlueprint,
 } from './grid.mjs';
@@ -264,12 +272,49 @@ function stepAutomation(state, mults = null) {
       }
     }
   }
+
+  // Eternity Automation: Auto-Convergence (buys cheapest non-automation Convergence Meta-Upgrades <= configured % of Chronons)
+  if (
+    (state.eternity?.upgrades?.auto_convergence || 0) > 0 &&
+    auto.convergence !== false &&
+    state.convergence.chronons > 0
+  ) {
+    const maxRatio =
+      Math.min(100, Math.max(1, Number(state.convergence.autoConvergenceMaxPct) || 100)) / 100;
+    for (let cGuard = 0; cGuard < 5; cGuard++) {
+      const budget = state.convergence.chronons * maxRatio;
+      let bestId = null;
+      let bestCost = Infinity;
+      for (const u of CONVERGENCE_UPGRADES) {
+        if (u.isAutomation) continue;
+        const lvl = state.convergence.upgrades[u.id] || 0;
+        if (lvl >= u.maxLevel) continue;
+        const cost = getMetaUpgradeCost(u.id, lvl);
+        if (cost <= budget && cost < bestCost) {
+          bestCost = cost;
+          bestId = u.id;
+        }
+      }
+      if (bestId) {
+        buyMetaUpgrade(state, bestId);
+      } else {
+        break;
+      }
+    }
+  }
 }
 
 export function setAutoPerkMaxPct(state, pct) {
   const num = Math.round(Number(pct));
   const clamped = Number.isFinite(num) ? Math.min(100, Math.max(1, num)) : 25;
   state.collapse.autoPerkMaxPct = clamped;
+  return clamped;
+}
+
+export function setAutoConvergenceMaxPct(state, pct) {
+  const num = Math.round(Number(pct));
+  const clamped = Number.isFinite(num) ? Math.min(100, Math.max(1, num)) : 100;
+  state.convergence.autoConvergenceMaxPct = clamped;
   return clamped;
 }
 
@@ -603,7 +648,20 @@ export function saveGridLoadout(state, name) {
 
 export function loadGridLoadout(state, name) {
   if (!state.grid.loadouts || !Array.isArray(state.grid.loadouts[name])) return false;
-  state.grid.cells = state.grid.loadouts[name].slice(0, 36);
+  const saved = state.grid.loadouts[name];
+  const activeDim = getGridDimension(state);
+  const savedSide = Math.round(Math.sqrt(saved.length));
+  if (
+    savedSide * savedSide === saved.length &&
+    [3, 4, 5].includes(savedSide) &&
+    savedSide < activeDim
+  ) {
+    state.grid.cells = remapGridCells(saved, savedSide, activeDim);
+  } else {
+    const out = Array(36).fill(null);
+    for (let i = 0; i < Math.min(36, saved.length); i++) out[i] = saved[i];
+    state.grid.cells = out;
+  }
   state.grid.activeLoadout = name;
   return true;
 }

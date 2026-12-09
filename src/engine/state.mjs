@@ -123,6 +123,7 @@ export function createInitialState(now = Date.now()) {
         focus: true,
         relics: true,
         perks: true,
+        convergence: true,
       },
     },
 
@@ -135,6 +136,7 @@ export function createInitialState(now = Date.now()) {
       count: 0,
       chronons: 0,
       totalChronons: 0,
+      autoConvergenceMaxPct: 100,
       upgrades: metaUpgrades,
     },
 
@@ -252,6 +254,13 @@ export function mergeWithDefaults(raw) {
     convergence: {
       ...base.convergence,
       ...(raw.convergence || {}),
+      autoConvergenceMaxPct: Math.min(
+        100,
+        Math.max(
+          1,
+          Math.round(Number(raw.convergence?.autoConvergenceMaxPct) || base.convergence.autoConvergenceMaxPct)
+        )
+      ),
       upgrades: { ...base.convergence.upgrades, ...(raw.convergence?.upgrades || {}) },
     },
     eternity: {

@@ -3,7 +3,7 @@
  * Tuned and verified via sim/simulate.mjs across a 100-day human-schedule simulation.
  */
 
-export const GAME_VERSION = '1.8.0';
+export const GAME_VERSION = '1.9.0';
 export const SAVE_VERSION = 5;
 
 export const FORGE_TIERS = [
@@ -781,6 +781,15 @@ export const ETERNITY_UPGRADES = [
     baseCost: 2,
     costScale: 3.4,
     maxLevel: 12,
+  },
+  {
+    id: 'auto_convergence',
+    name: 'Automation: Auto-Convergence',
+    desc: 'Automatically buys the cheapest Convergence Meta-Upgrades below your configured % of Chronons (persists through Transcendence!).',
+    baseCost: 2,
+    costScale: 1,
+    maxLevel: 1,
+    isAutomation: true,
   },
 ];
 

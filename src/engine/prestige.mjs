@@ -20,6 +20,7 @@ import {
 } from './config.mjs';
 import { computeMultipliers } from './multipliers.mjs';
 import { getEnemyStats } from './rift.mjs';
+import { getGridDimension, remapStateGrid } from './grid.mjs';
 
 export function addLog(state, text) {
   state.log.unshift({ t: Math.floor(state.totalPlayTime), text });
@@ -277,8 +278,11 @@ export function buyMetaUpgrade(state, upgradeId) {
   const cost = getMetaUpgradeCost(upgradeId, lvl);
   if (state.convergence.chronons < cost) return false;
 
+  const oldDim = getGridDimension(state);
   state.convergence.chronons -= cost;
   state.convergence.upgrades[upgradeId] = lvl + 1;
+  const newDim = getGridDimension(state);
+  if (newDim > oldDim) remapStateGrid(state, oldDim, newDim);
   return true;
 }
 
@@ -320,8 +324,11 @@ export function buyEternityUpgrade(state, upgradeId) {
   const cost = getEternityUpgradeCost(upgradeId, lvl);
   if (state.eternity.essence < cost) return false;
 
+  const oldDim = getGridDimension(state);
   state.eternity.essence -= cost;
   state.eternity.upgrades[upgradeId] = lvl + 1;
+  const newDim = getGridDimension(state);
+  if (newDim > oldDim) remapStateGrid(state, oldDim, newDim);
   return true;
 }
 
@@ -336,10 +343,13 @@ export function doTranscend(state) {
 
   // Reset Eternity, Convergence, and Collapse (preserve Automation, Challenges, Incubators, Grid expansions!)
   const keepGrid5 = state.eternity.upgrades.grid_expand_5 || 0;
+  const keepAutoConv = state.eternity.upgrades.auto_convergence || 0;
   state.eternity.essence = keepEternity ? 50 : 0;
   state.eternity.count = 0;
   for (const u of ETERNITY_UPGRADES) {
-    state.eternity.upgrades[u.id] = u.id === 'grid_expand_5' ? keepGrid5 : 0;
+    if (u.id === 'grid_expand_5') state.eternity.upgrades[u.id] = keepGrid5;
+    else if (u.id === 'auto_convergence' || u.isAutomation) state.eternity.upgrades[u.id] = keepAutoConv;
+    else state.eternity.upgrades[u.id] = 0;
   }
 
   const keepGrid4 = state.convergence.upgrades.grid_expand_4 || 0;
@@ -372,7 +382,10 @@ export function buyTranscendenceUpgrade(state, upgradeId) {
   const cost = getTranscendenceUpgradeCost(upgradeId, lvl);
   if (state.transcendence.cores < cost) return false;
 
+  const oldDim = getGridDimension(state);
   state.transcendence.cores -= cost;
   state.transcendence.upgrades[upgradeId] = lvl + 1;
+  const newDim = getGridDimension(state);
+  if (newDim > oldDim) remapStateGrid(state, oldDim, newDim);
   return true;
 }

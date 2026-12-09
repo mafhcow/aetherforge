@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - _No unreleased changes yet._
 
+## [1.9.0] - 2026-12-09
+
+### Added
+- **Automation: Auto-Convergence (Eternity)**: Added a cheap `Automation: Auto-Convergence` Eternity Upgrade (`2` Eternity Essence, persists through Transcendence) that automatically purchases the cheapest Convergence Meta-Upgrades up to a configurable `1–100%` Chronon max-spend threshold (default `100%`), complete with an Automation Status Strip toggle and inline Convergence budget `%` control.
+
+### Fixed
+- **Resonance Grid Coordinate-Preserving Expansion**: Expanding the Resonance Grid (`3×3 → 4×4`, `4×4 → 5×5`, `5×5 → 6×6`) now preserves every node's `(row, col)` position in the top-left of the expanded board (across both the active circuit and saved Loadouts, leaving newly added right columns and bottom rows empty) and remaps smaller legacy presets cleanly without altering existing save files.
+
 ## [1.8.0] - 2026-12-08
 
 ### Added
@@ -119,7 +127,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v1.8.0...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v1.9.0...HEAD
+[1.9.0]: https://github.com/mafhcow/aetherforge/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/mafhcow/aetherforge/compare/v1.7.1...v1.8.0
 [1.7.1]: https://github.com/mafhcow/aetherforge/compare/v1.7.0...v1.7.1
 [1.7.0]: https://github.com/mafhcow/aetherforge/compare/v1.6.0...v1.7.0

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AETHERFORGE — Incremental Stellar Engine</title>
-  <link rel="stylesheet" href="styles.css?v=1.8.0" />
+  <link rel="stylesheet" href="styles.css?v=1.9.0" />
 </head>
 <body>
   <div id="app">
@@ -14,7 +14,7 @@
         <div>
           <div class="brand-title-row">
             <h1>AETHERFORGE</h1>
-            <span class="version-badge" id="game-version">v1.8.0</span>
+            <span class="version-badge" id="game-version">v1.9.0</span>
           </div>
           <div class="subtitle" id="phase-label">Phase I · The Ignition</div>
         </div>
@@ -396,6 +396,13 @@
             </div>
             <span class="badge rose" id="meta-chronons-avail">0 Chronons</span>
           </div>
+          <div class="auto-nebula-row hidden" id="auto-conv-pct-row">
+            <label for="input-auto-conv-pct" class="muted small">Auto-Convergence max spend:</label>
+            <input type="number" id="input-auto-conv-pct" class="input-compact" style="width:58px;" min="1" max="100" step="1" placeholder="100" />
+            <span class="muted small">%</span>
+            <button class="chip accent" id="btn-auto-conv-pct-set">Set</button>
+            <span class="badge rose" id="auto-conv-pct-status">&lt;= 100%</span>
+          </div>
           <div id="meta-list" class="perks-list"></div>
         </div>
         </div>
@@ -718,6 +725,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/ui/app.mjs?v=1.8.0"></script>
+  <script type="module" src="src/ui/app.mjs?v=1.9.0"></script>
 </body>
 </html>

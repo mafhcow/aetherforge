@@ -22,9 +22,11 @@ import {
   doCollapse,
   buyPerk,
   setAutoPerkMaxPct,
+  setAutoConvergenceMaxPct,
   doConverge,
   buyMetaUpgrade,
   doEternity,
+  buyEternityUpgrade,
   doTranscend,
   buyTranscendenceUpgrade,
   hasTranscendenceMilestone,
@@ -771,6 +773,109 @@ test('swapGridCells moves to empty and swaps occupied cells without tripping max
   assert.equal(swapGridCells(s, 1, 1), false);
   assert.equal(swapGridCells(s, -1, 2), false);
   assert.equal(swapGridCells(s, 0, 9), false, 'Index 9 is out of bounds for 3x3 grid');
+});
+
+test('Eternity Auto-Convergence buys cheapest Convergence upgrades within % cap, respects toggle, persists, and migrates cleanly', () => {
+  const s = createInitialState(1000);
+  s.eternity.essence = 5;
+  assert.equal(buyEternityUpgrade(s, 'auto_convergence'), true, 'Should purchase auto_convergence for 2 Essence');
+  assert.equal(s.eternity.upgrades.auto_convergence, 1);
+
+  // Clamp check
+  assert.equal(setAutoConvergenceMaxPct(s, 0), 1);
+  assert.equal(setAutoConvergenceMaxPct(s, 200), 100);
+  assert.equal(setAutoConvergenceMaxPct(s, 25), 25);
+
+  // With 10 Chronons and 25% cap (budget = 2.5):
+  // buys chrono_mastery (cost 1 -> 9 Chronons, budget 2.25),
+  // then grid_overcharge (cost 2 -> 7 Chronons, budget 1.75); next cheapest is 2 > 1.75 -> stops!
+  s.convergence.chronons = 10;
+  tick(s, 1);
+  assert.equal(s.convergence.upgrades.chrono_mastery, 1, 'Should buy cheapest Convergence upgrade (cost 1)');
+  assert.equal(s.convergence.upgrades.grid_overcharge, 1, 'Should buy next cheapest upgrade (cost 2 <= 2.25)');
+  assert.equal(s.convergence.chronons, 7, 'Should stop and preserve Chronons above 25% threshold');
+  assert.equal(s.convergence.upgrades.auto_perks, 0, 'Should never auto-buy automation upgrades');
+
+  // Respects autoEnabled.convergence = false
+  s.collapse.autoEnabled.convergence = false;
+  s.convergence.chronons = 1000;
+  tick(s, 1);
+  assert.equal(s.convergence.chronons, 1000, 'Disabled Auto-Convergence should not spend Chronons');
+
+  // Persists across Transcendence
+  s.rift.maxZoneRun = 105;
+  s.rift.maxZoneAll = 105;
+  s.totalAetherRun = 1e70;
+  assert.ok(doTranscend(s) >= 1);
+  assert.equal(s.eternity.upgrades.auto_convergence, 1, 'auto_convergence should persist across Transcendence');
+
+  // Backward compatibility: v4 save without autoConvergenceMaxPct or autoEnabled.convergence defaults cleanly
+  const migrated = migrateSaveState({ version: 4, aether: 100 });
+  assert.equal(migrated.convergence.autoConvergenceMaxPct, 100);
+  assert.equal(migrated.collapse.autoEnabled.convergence, true);
+});
+
+test('expanding Resonance Grid and loading smaller presets preserve (row, col) coordinates without breaking past saves', () => {
+  // 1. Expanding 4x4 -> 5x5 preserves every (row, col) on active grid & saved loadouts, filling col 4 & row 4 with null
+  const s = createInitialState(1000);
+  s.milestones.gridUnlocked = true;
+  s.convergence.upgrades.grid_expand_4 = 1;
+  s.grid.unlockedNodes = ['catalyst', 'amplifier', 'siphon', 'prism', 'chronometer', 'mirror', 'bastion_core', 'void_conduit'];
+
+  // Fill a distinctive 4x4 pattern (corners + inner cells)
+  s.grid.cells[0] = 'catalyst';       // (0,0)
+  s.grid.cells[3] = 'amplifier';      // (0,3)
+  s.grid.cells[5] = 'siphon';         // (1,1)
+  s.grid.cells[12] = 'prism';         // (3,0)
+  s.grid.cells[15] = 'chronometer';   // (3,3)
+  saveGridLoadout(s, 'idle');
+
+  s.eternity.essence = 10;
+  assert.equal(buyEternityUpgrade(s, 'grid_expand_5'), true);
+  assert.equal(getGridDimension(s), 5);
+
+  // Verify exact (r, c) mapping in 5x5: index = r * 5 + c
+  assert.equal(s.grid.cells[0 * 5 + 0], 'catalyst');
+  assert.equal(s.grid.cells[0 * 5 + 3], 'amplifier');
+  assert.equal(s.grid.cells[1 * 5 + 1], 'siphon');
+  assert.equal(s.grid.cells[3 * 5 + 0], 'prism');
+  assert.equal(s.grid.cells[3 * 5 + 3], 'chronometer');
+  // New right column (col 4) and bottom row (row 4) are all null
+  for (let r = 0; r < 5; r++) assert.equal(s.grid.cells[r * 5 + 4], null, `col 4 row ${r} should be null`);
+  for (let c = 0; c < 5; c++) assert.equal(s.grid.cells[4 * 5 + c], null, `row 4 col ${c} should be null`);
+  // Saved idle loadout was also remapped cleanly
+  assert.equal(s.grid.loadouts.idle[3 * 5 + 3], 'chronometer');
+  assert.equal(s.grid.loadouts.idle[0 * 5 + 4], null);
+
+  // 2. Loading a 16-cell (4x4) preset onto a 5x5 grid preserves (row, col) positions
+  const preset4x4 = Array(16).fill(null);
+  preset4x4[0] = 'catalyst';     // (0,0)
+  preset4x4[3] = 'amplifier';    // (0,3)
+  preset4x4[12] = 'prism';       // (3,0)
+  preset4x4[15] = 'siphon';      // (3,3)
+  s.grid.loadouts.harvest = preset4x4;
+  assert.equal(loadGridLoadout(s, 'harvest'), true);
+  assert.equal(s.grid.cells[0 * 5 + 0], 'catalyst');
+  assert.equal(s.grid.cells[0 * 5 + 3], 'amplifier');
+  assert.equal(s.grid.cells[3 * 5 + 0], 'prism');
+  assert.equal(s.grid.cells[3 * 5 + 3], 'siphon');
+  assert.equal(s.grid.cells[0 * 5 + 4], null);
+  assert.equal(s.grid.cells[4 * 5 + 0], null);
+
+  // 3. Loading an existing 5x5 (25-cell) save leaves its exact layout completely untouched
+  const existing5x5 = Array(25).fill(null);
+  existing5x5[4] = 'amplifier';      // (0,4)
+  existing5x5[12] = 'void_conduit';  // (2,2)
+  existing5x5[24] = 'omega_relay';   // (4,4)
+  const migrated5x5 = migrateSaveState({
+    version: 3,
+    eternity: { count: 1, essence: 0, totalEssence: 4, upgrades: { grid_expand_5: 1 } },
+    grid: { cells: existing5x5, unlockedNodes: ['amplifier', 'void_conduit', 'omega_relay'] },
+  });
+  assert.equal(getGridDimension(migrated5x5), 5);
+  assert.equal(migrated5x5.grid.cells[4], 'amplifier', 'Existing 5x5 cell (0,4) must remain untouched');
+  assert.equal(migrated5x5.grid.cells[12], 'void_conduit', 'Existing 5x5 cell (2,2) must remain untouched');
+  assert.equal(migrated5x5.grid.cells[24], 'omega_relay', 'Existing 5x5 cell (4,4) must remain untouched');
 });
 
 test('offline rift combat matches online swing rate at high attack speed without 400-swing throttling', () => {

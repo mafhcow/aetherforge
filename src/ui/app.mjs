@@ -19,6 +19,7 @@ import {
   setSector,
   setAutoNebulaZone,
   setAutoPerkMaxPct,
+  setAutoConvergenceMaxPct,
   getRelicUpgradeCost,
   buyRelicUpgrade,
   placeGridNode,
@@ -796,7 +797,7 @@ function bindEvents() {
     if (!btn) return;
     const k = btn.dataset.autoToggle;
     const prev =
-      k === 'relics' || k === 'perks'
+      k === 'relics' || k === 'perks' || k === 'convergence'
         ? state.collapse.autoEnabled[k] !== false
         : Boolean(state.collapse.autoEnabled[k]);
     state.collapse.autoEnabled[k] = !prev;
@@ -822,6 +823,25 @@ function bindEvents() {
     if (e.key === 'Enter') {
       e.preventDefault();
       applyAutoPerkPctInput();
+    }
+  });
+
+  const applyAutoConvPctInput = () => {
+    const input = $('input-auto-conv-pct');
+    const stored = setAutoConvergenceMaxPct(state, Number(input.value));
+    input.value = String(stored);
+    input.blur();
+    flashElement($('btn-auto-conv-pct-set'));
+    showToast(`Auto-Convergence max spend set to <= ${stored}% of Chronons.`, 'success');
+    performSave();
+    renderAll();
+  };
+
+  $('btn-auto-conv-pct-set').addEventListener('click', applyAutoConvPctInput);
+  $('input-auto-conv-pct').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      applyAutoConvPctInput();
     }
   });
 
@@ -1277,6 +1297,15 @@ function bindEvents() {
   });
 
   $('eternity-upgrades-list').addEventListener('click', (e) => {
+    const toggle = e.target.closest('[data-auto-toggle]');
+    if (toggle) {
+      const k = toggle.dataset.autoToggle;
+      const prev = state.collapse.autoEnabled[k] !== false;
+      state.collapse.autoEnabled[k] = !prev;
+      flashElement(toggle);
+      renderAll();
+      return;
+    }
     const maxBtn = e.target.closest('[data-eternity-up-max]');
     if (maxBtn) {
       const n = buyMaxLoop(() => buyEternityUpgrade(state, maxBtn.dataset.eternityUpMax));

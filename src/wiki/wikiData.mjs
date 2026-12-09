@@ -56,7 +56,7 @@ export const WIKI_TOPICS = [
       {
         minPhase: 6,
         heading: 'Late-Game Automation & Milestones',
-        body: 'Eternity Milestones remove repetitive early-run chores: Incubators auto-harvest offline, half of your Collapse Perks survive Convergence, and Passive Singularity Stream feeds Shards and Chronons continuously every minute. Use the <strong>Automation Status Strip</strong> at the top of the screen to toggle any unlocked automation in one click.',
+        body: 'Eternity Milestones remove repetitive early-run chores: Incubators auto-harvest offline, half of your Collapse Perks survive Convergence, and Passive Singularity Stream feeds Shards and Chronons continuously every minute. You can also purchase <strong>Automation: Auto-Convergence</strong> (2 Eternity Essence) to auto-buy Convergence Meta-Upgrades up to a configurable Chronon budget %. Use the <strong>Automation Status Strip</strong> at the top of the screen to toggle any unlocked automation in one click.',
       },
       {
         minPhase: 8,
@@ -430,6 +430,7 @@ export const WIKI_TOPICS = [
         heading: 'Eternity Essence & Milestones',
         body: `Reaching Zone ${BALANCE.eternityUnlockZone} and ${formatNumber(BALANCE.eternityUnlockAether)} Aether unlocks <strong>Eternity Horizon</strong>. Each Eternity grants <strong>Eternity Essence</strong> and progresses permanent <strong>Eternity Milestones</strong>.<br /><br /><strong>Eternity Essence Formula:</strong> <code>floor(zonePart × aetherPart × essenceMult)</code>, where <code>zonePart = 1.18^(maxZoneRun − ${BALANCE.eternityBaseZone})</code> and <code>aetherPart = max(1, log10(totalAetherRun) − 38) × 0.25</code>.`,
         tips: [
+          '<strong>Automation: Auto-Convergence</strong> (2 Eternity Essence) automatically purchases the cheapest Convergence Meta-Upgrades costing up to your configured <strong>1–100% Chronon max-spend threshold</strong> (default 100%) — and it persists permanently through Transcendence!',
           '<strong>Zones Beat Aether Farming:</strong> Each additional Zone beyond Zone 60 multiplies Eternity Essence by <strong>1.18×</strong> exponentially, whereas Aether contributes only logarithmically.',
         ],
         tableType: 'milestones',

@@ -161,6 +161,8 @@ const dom = {
   autoStripNodes: {},
   autoPerksBtn: null,
   autoPerksText: null,
+  autoConvBtn: null,
+  autoConvText: null,
   autoRelicBtn: null,
   autoRelicText: null,
   autoHarvestPill: null,
@@ -205,6 +207,7 @@ const dom = {
   lastBreakdownSig: '',
   lastAutoNebulaSynced: null,
   lastAutoPerkPctSynced: null,
+  lastAutoConvergencePctSynced: null,
   lastSynergySig: '',
 };
 
@@ -241,6 +244,14 @@ function buildAutomationStripDom() {
   host.appendChild(perksBtn);
   dom.autoPerksBtn = perksBtn;
   dom.autoPerksText = perksBtn.querySelector('.auto-pill-text');
+
+  const convBtn = document.createElement('button');
+  convBtn.className = 'auto-pill hidden';
+  convBtn.dataset.autoToggle = 'convergence';
+  convBtn.innerHTML = `<span class="auto-dot"></span><span class="auto-pill-text"></span>`;
+  host.appendChild(convBtn);
+  dom.autoConvBtn = convBtn;
+  dom.autoConvText = convBtn.querySelector('.auto-pill-text');
 
   const relicBtn = document.createElement('button');
   relicBtn.className = 'auto-pill hidden';
@@ -299,6 +310,24 @@ export function renderAutomationStrip(state) {
         dom.autoPerksBtn,
         `Automation: Auto-Perks (${on ? 'ON' : 'OFF'})`,
         `Automatically buys cheapest Collapse Perks costing <= ${pct}% of your current Singularity Shards (preserving reserve Shards for Incubators). Click to toggle ${on ? 'OFF' : 'ON'}.`
+      );
+    }
+  }
+
+  const hasAutoConv = (state.eternity?.upgrades?.auto_convergence || 0) > 0;
+  if (dom.autoConvBtn) {
+    dom.autoConvBtn.classList.toggle('hidden', !hasAutoConv);
+    if (hasAutoConv) {
+      anyVisible = true;
+      const on = state.collapse?.autoEnabled?.convergence !== false;
+      const pct = state.convergence?.autoConvergenceMaxPct ?? 100;
+      dom.autoConvBtn.classList.toggle('on', on);
+      dom.autoConvBtn.classList.toggle('off', !on);
+      dom.autoConvText.textContent = `Auto-Conv: ${on ? 'ON' : 'OFF'}`;
+      setTip(
+        dom.autoConvBtn,
+        `Automation: Auto-Convergence (${on ? 'ON' : 'OFF'})`,
+        `Automatically buys cheapest Convergence Meta-Upgrades costing <= ${pct}% of your current Chronons. Click to toggle ${on ? 'OFF' : 'ON'}.`
       );
     }
   }
@@ -1837,6 +1866,34 @@ export function renderConvergence(state) {
     : `Requires Zone ${BALANCE.convergenceUnlockZone} (Now: ${state.rift.maxZoneRun}) & ${fmt(state, BALANCE.convergenceUnlockAether)} Aether`;
   $('meta-chronons-avail').textContent = `${fmt(state, state.convergence.chronons, 0)} Chronons`;
 
+  const hasAutoConv = (state.eternity?.upgrades?.auto_convergence || 0) > 0;
+  const convPctRow = $('auto-conv-pct-row');
+  if (convPctRow) {
+    convPctRow.classList.toggle('hidden', !hasAutoConv);
+    if (hasAutoConv) {
+      const pct = state.convergence?.autoConvergenceMaxPct ?? 100;
+      const convOn = state.collapse?.autoEnabled?.convergence !== false;
+      const pctInput = $('input-auto-conv-pct');
+      if (pctInput && pct !== dom.lastAutoConvergencePctSynced) {
+        dom.lastAutoConvergencePctSynced = pct;
+        if (document.activeElement !== pctInput) {
+          pctInput.value = String(pct);
+        }
+      }
+      const pctStatus = $('auto-conv-pct-status');
+      if (pctStatus) {
+        pctStatus.textContent = convOn ? `<= ${pct}%` : 'Paused';
+        pctStatus.className = `badge ${convOn ? 'rose' : 'amber'}`;
+      }
+      setTip(
+        convPctRow,
+        'Auto-Convergence Max Spend Threshold',
+        `Auto-Convergence only purchases Convergence Meta-Upgrades costing <= ${pct}% of your current Chronons.`,
+        `Current Limit: <= ${pct}% of Chronons (${convOn ? 'ON' : 'Paused'})`
+      );
+    }
+  }
+
   const zV = state.rift.maxZoneRun;
   const vZonePart = Math.pow(1.15, Math.max(0, zV - BALANCE.convergenceBaseZone));
   const vAetherPart = Math.max(1, Math.log10(Math.max(1, state.totalAetherRun)) - 13) * 0.30;
@@ -1884,12 +1941,14 @@ function buildEternityDom() {
     for (const up of ETERNITY_UPGRADES) {
       const row = document.createElement('div');
       row.className = 'upgrade-row';
+      const autoKey = up.isAutomation ? up.id.replace('auto_', '') : '';
       row.innerHTML = `
         <div>
           <h4>${up.name} <span class="muted et-lvl"></span></h4>
           <p class="muted">${up.desc}</p>
         </div>
         <div class="upgrade-actions">
+          ${up.isAutomation ? `<button class="chip hidden" data-auto-toggle="${autoKey}">ON</button>` : ''}
           <button class="btn-eternity-up" data-eternity-up="${up.id}"></button>
           ${up.maxLevel > 1 ? `<button class="btn-max-sm" data-eternity-up-max="${up.id}">Max</button>` : ''}
         </div>
@@ -1898,6 +1957,7 @@ function buildEternityDom() {
       dom.eternityUpNodes[up.id] = {
         row,
         lvl: row.querySelector('.et-lvl'),
+        toggle: up.isAutomation ? row.querySelector('[data-auto-toggle]') : null,
         btn: row.querySelector('[data-eternity-up]'),
         btnMax: up.maxLevel > 1 ? row.querySelector('[data-eternity-up-max]') : null,
       };

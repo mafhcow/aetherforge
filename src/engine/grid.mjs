@@ -18,6 +18,38 @@ export function getGridDimension(state) {
   return 3;
 }
 
+/**
+ * Remaps a flat row-major grid array from oldDim×oldDim to newDim×newDim,
+ * preserving each cell's (row, col) coordinates in the top-left and filling
+ * newly added right columns / bottom rows with null.
+ */
+export function remapGridCells(cells, oldDim, newDim) {
+  const out = Array(36).fill(null);
+  if (!Array.isArray(cells) || oldDim <= 0 || newDim <= 0) return out;
+  const copyDim = Math.min(oldDim, newDim);
+  for (let r = 0; r < copyDim; r++) {
+    for (let c = 0; c < copyDim; c++) {
+      out[r * newDim + c] = cells[r * oldDim + c] ?? null;
+    }
+  }
+  return out;
+}
+
+/**
+ * Remaps active grid cells and all saved loadouts when the Resonance Grid expands.
+ */
+export function remapStateGrid(state, oldDim, newDim) {
+  if (!state?.grid || oldDim === newDim || oldDim <= 0 || newDim <= 0) return;
+  state.grid.cells = remapGridCells(state.grid.cells, oldDim, newDim);
+  if (state.grid.loadouts) {
+    for (const key of Object.keys(state.grid.loadouts)) {
+      if (Array.isArray(state.grid.loadouts[key])) {
+        state.grid.loadouts[key] = remapGridCells(state.grid.loadouts[key], oldDim, newDim);
+      }
+    }
+  }
+}
+
 export function getThermalCap(dim) {
   return dim === 6 ? 27 : dim === 5 ? 18 : dim === 4 ? 11 : 6;
 }
