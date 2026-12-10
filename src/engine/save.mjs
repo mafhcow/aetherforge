@@ -231,7 +231,28 @@ function resolveSession(doc, options) {
   return fallbackSession;
 }
 
+function resolveDocAndOptions(docOrOptions, maybeOptions) {
+  const isDocArg =
+    docOrOptions === null ||
+    (typeof docOrOptions === 'object' && 'cookie' in docOrOptions);
+  if (isDocArg) {
+    return {
+      doc: docOrOptions,
+      options: maybeOptions && typeof maybeOptions === 'object' ? maybeOptions : {},
+    };
+  }
+  const doc = typeof document !== 'undefined' ? document : null;
+  const options =
+    docOrOptions && typeof docOrOptions === 'object'
+      ? docOrOptions
+      : maybeOptions && typeof maybeOptions === 'object'
+        ? maybeOptions
+        : {};
+  return { doc, options };
+}
+
 function readStoredSave(doc) {
+  let cookieSave = null;
   if (doc && typeof doc.cookie === 'string') {
     const map = parseCookies(doc.cookie);
     const count = Number(map[COOKIE_META]);
@@ -247,44 +268,54 @@ function readStoredSave(doc) {
       }
       if (valid && combined.length > 0) {
         try {
-          return { state: decodeSave(combined), storage: 'cookie' };
+          cookieSave = decodeSave(combined);
         } catch {
-          // fall through to localStorage fallback
+          // ignore corrupted cookie save
         }
       }
     }
   }
 
+  let localSave = null;
   try {
     if (typeof localStorage !== 'undefined') {
       const raw = localStorage.getItem(LOCAL_KEY);
       if (raw) {
-        return { state: decodeSave(raw), storage: 'localStorage' };
+        localSave = decodeSave(raw);
       }
     }
   } catch {
-    // ignore
+    // ignore storage errors or corrupted localStorage save
   }
 
-  return { state: null, storage: 'none' };
+  if (!cookieSave && !localSave) {
+    return { state: null, storage: 'none' };
+  }
+  if (!localSave) {
+    return { state: cookieSave, storage: 'cookie' };
+  }
+  if (!cookieSave) {
+    return { state: localSave, storage: 'localStorage' };
+  }
+
+  const cmp = compareSaveProgressDetail(localSave, cookieSave).cmp;
+  if (cmp > 0) return { state: localSave, storage: 'localStorage' };
+  if (cmp < 0) return { state: cookieSave, storage: 'cookie' };
+
+  const localSeq = Number(localSave._saveSeq) || 0;
+  const cookieSeq = Number(cookieSave._saveSeq) || 0;
+  if (localSeq > cookieSeq) return { state: localSave, storage: 'localStorage' };
+  if (localSeq < cookieSeq) return { state: cookieSave, storage: 'cookie' };
+
+  const localTick = Number(localSave.lastTickAt) || 0;
+  const cookieTick = Number(cookieSave.lastTickAt) || 0;
+  if (localTick > cookieTick) return { state: localSave, storage: 'localStorage' };
+
+  return { state: cookieSave, storage: 'cookie' };
 }
 
-export function saveToCookies(
-  state,
-  docOrOptions = typeof document !== 'undefined' ? document : null,
-  maybeOptions = {}
-) {
-  const isOptionsArg =
-    docOrOptions &&
-    typeof docOrOptions === 'object' &&
-    !('cookie' in docOrOptions) &&
-    ('force' in docOrOptions || 'session' in docOrOptions);
-  const doc = isOptionsArg
-    ? typeof document !== 'undefined'
-      ? document
-      : null
-    : docOrOptions;
-  const options = isOptionsArg ? docOrOptions : maybeOptions || {};
+export function saveToCookies(state, docOrOptions, maybeOptions) {
+  const { doc, options } = resolveDocAndOptions(docOrOptions, maybeOptions);
   const session = resolveSession(doc, options);
 
   const existing = readStoredSave(doc);
@@ -384,21 +415,8 @@ export function saveToCookies(
 
 export const saveGame = saveToCookies;
 
-export function loadFromCookies(
-  docOrOptions = typeof document !== 'undefined' ? document : null,
-  maybeOptions = {}
-) {
-  const isOptionsArg =
-    docOrOptions &&
-    typeof docOrOptions === 'object' &&
-    !('cookie' in docOrOptions) &&
-    'session' in docOrOptions;
-  const doc = isOptionsArg
-    ? typeof document !== 'undefined'
-      ? document
-      : null
-    : docOrOptions;
-  const options = isOptionsArg ? docOrOptions : maybeOptions || {};
+export function loadFromCookies(docOrOptions, maybeOptions) {
+  const { doc, options } = resolveDocAndOptions(docOrOptions, maybeOptions);
   const session = resolveSession(doc, options);
 
   const loaded = readStoredSave(doc);
@@ -407,21 +425,8 @@ export function loadFromCookies(
   return loaded;
 }
 
-export function clearSavedData(
-  docOrOptions = typeof document !== 'undefined' ? document : null,
-  maybeOptions = {}
-) {
-  const isOptionsArg =
-    docOrOptions &&
-    typeof docOrOptions === 'object' &&
-    !('cookie' in docOrOptions) &&
-    'session' in docOrOptions;
-  const doc = isOptionsArg
-    ? typeof document !== 'undefined'
-      ? document
-      : null
-    : docOrOptions;
-  const options = isOptionsArg ? docOrOptions : maybeOptions || {};
+export function clearSavedData(docOrOptions, maybeOptions) {
+  const { doc, options } = resolveDocAndOptions(docOrOptions, maybeOptions);
   const session = resolveSession(doc, options);
 
   if (doc && typeof doc.cookie === 'string') {

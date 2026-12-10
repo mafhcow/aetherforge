@@ -1214,3 +1214,102 @@ test('offline rift combat matches online swing rate at high attack speed without
   assert.ok(sleepState.rift.attackAccumulator < 2, '8h offline block should process all swings without backlog');
   assert.ok(sleepState.rift.kills > 250000, `Expected >250k kills over 8h at ~11/s, got ${sleepState.rift.kills}`);
 });
+
+function createMockLocalStorage() {
+  const store = new Map();
+  return {
+    getItem(key) {
+      return store.has(key) ? store.get(key) : null;
+    },
+    setItem(key, value) {
+      store.set(key, String(value));
+    },
+    removeItem(key) {
+      store.delete(key);
+    },
+    clear() {
+      store.clear();
+    },
+  };
+}
+
+test('saveToCookies(state, {}) writes to document.cookie and readStoredSave reconciles cookie vs localStorage', () => {
+  const prevDoc = globalThis.document;
+  const prevLS = globalThis.localStorage;
+  const mockDoc = createMockDocument();
+  const mockLS = createMockLocalStorage();
+
+  try {
+    globalThis.document = mockDoc;
+    globalThis.localStorage = mockLS;
+
+    // 1. saveToCookies(state, {}) with empty options object must resolve global document & write cookie
+    const s1 = createInitialState(1000);
+    s1.transcendence.cores = 9;
+    s1.transcendence.totalCores = 9;
+    s1.rift.maxZoneAll = 101;
+    const res1 = saveToCookies(s1, {});
+    assert.equal(res1.ok, true);
+    assert.equal(res1.clash, false);
+    assert.equal(res1.storage, 'cookie', 'saveToCookies(state, {}) must write to document.cookie');
+    assert.ok(mockDoc.cookie.includes('af_save_meta='), 'document.cookie must contain af_save_meta');
+    assert.ok(mockLS.getItem('aetherforge_save_v1'), 'localStorage mirror must also be written');
+
+    // 2. Cookie has older save (9 Cores, Z101) while localStorage has newer save (33 Cores, Z103)
+    const newerLS = createInitialState(2000);
+    newerLS.transcendence.cores = 33;
+    newerLS.transcendence.totalCores = 33;
+    newerLS.rift.maxZoneAll = 103;
+    newerLS._saveSeq = 12;
+    mockLS.setItem('aetherforge_save_v1', encodeSave(newerLS));
+
+    const loadedNewer = loadFromCookies();
+    assert.equal(loadedNewer.storage, 'localStorage');
+    assert.equal(loadedNewer.state.transcendence.totalCores, 33);
+    assert.equal(loadedNewer.state.rift.maxZoneAll, 103);
+
+    // Subsequent saveToCookies(loaded.state, {}) succeeds without clash and re-syncs document.cookie!
+    const resResync = saveToCookies(loadedNewer.state, {});
+    assert.equal(resResync.ok, true);
+    assert.equal(resResync.clash, false);
+    assert.equal(resResync.storage, 'cookie');
+    assert.equal(resResync.saveSeq, 13);
+
+    // Verify cookie itself now holds 33 Cores / Z103 even if localStorage is cleared
+    mockLS.clear();
+    const fromCookieOnly = loadFromCookies({});
+    assert.equal(fromCookieOnly.storage, 'cookie');
+    assert.equal(fromCookieOnly.state.transcendence.totalCores, 33);
+    assert.equal(fromCookieOnly.state.rift.maxZoneAll, 103);
+
+    // 3. Cookie is newer (33 Cores, Z103) than localStorage (9 Cores, Z101) -> loads cookie
+    mockLS.setItem('aetherforge_save_v1', encodeSave(s1));
+    const loadedCookie = loadFromCookies();
+    assert.equal(loadedCookie.storage, 'cookie');
+    assert.equal(loadedCookie.state.transcendence.totalCores, 33);
+    assert.equal(loadedCookie.state.rift.maxZoneAll, 103);
+
+    // 4. Equal progress tie-breakers: higher _saveSeq wins, then higher lastTickAt wins, exact tie prefers cookie
+    const eqLS = createInitialState(5000);
+    eqLS.transcendence.totalCores = 33;
+    eqLS.rift.maxZoneAll = 103;
+    eqLS._saveSeq = 99;
+    mockLS.setItem('aetherforge_save_v1', encodeSave(eqLS));
+    assert.equal(loadFromCookies().storage, 'localStorage', 'Higher _saveSeq should win on progress tie');
+
+    eqLS._saveSeq = 13;
+    eqLS.lastTickAt = 999999;
+    mockLS.setItem('aetherforge_save_v1', encodeSave(eqLS));
+    assert.equal(loadFromCookies().storage, 'localStorage', 'Higher lastTickAt should win on progress + seq tie');
+
+    // clearSavedData({}) clears both cookie and localStorage
+    clearCookies({});
+    assert.equal(loadFromCookies().state, null);
+    assert.equal(mockLS.getItem('aetherforge_save_v1'), null);
+  } finally {
+    if (prevDoc === undefined) delete globalThis.document;
+    else globalThis.document = prevDoc;
+    if (prevLS === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = prevLS;
+  }
+});
