@@ -20,6 +20,7 @@ import {
   setAutoNebulaZone,
   setAutoPerkMaxPct,
   setAutoConvergenceMaxPct,
+  setAutoEternityMaxPct,
   getRelicUpgradeCost,
   buyRelicUpgrade,
   placeGridNode,
@@ -867,7 +868,7 @@ function bindEvents() {
     if (!btn) return;
     const k = btn.dataset.autoToggle;
     const prev =
-      k === 'relics' || k === 'perks' || k === 'convergence'
+      k === 'relics' || k === 'perks' || k === 'convergence' || k === 'eternity'
         ? state.collapse.autoEnabled[k] !== false
         : Boolean(state.collapse.autoEnabled[k]);
     state.collapse.autoEnabled[k] = !prev;
@@ -912,6 +913,25 @@ function bindEvents() {
     if (e.key === 'Enter') {
       e.preventDefault();
       applyAutoConvPctInput();
+    }
+  });
+
+  const applyAutoEterPctInput = () => {
+    const input = $('input-auto-eternity-pct');
+    const stored = setAutoEternityMaxPct(state, Number(input.value));
+    input.value = String(stored);
+    input.blur();
+    flashElement($('btn-auto-eternity-pct-set'));
+    showToast(`Auto-Eternity max spend set to <= ${stored}% of Essence.`, 'success');
+    performSave();
+    renderAll();
+  };
+
+  $('btn-auto-eternity-pct-set').addEventListener('click', applyAutoEterPctInput);
+  $('input-auto-eternity-pct').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      applyAutoEterPctInput();
     }
   });
 
@@ -1400,6 +1420,15 @@ function bindEvents() {
   });
 
   $('transcend-upgrades-list').addEventListener('click', (e) => {
+    const toggle = e.target.closest('[data-auto-toggle]');
+    if (toggle) {
+      const k = toggle.dataset.autoToggle;
+      const prev = state.collapse.autoEnabled[k] !== false;
+      state.collapse.autoEnabled[k] = !prev;
+      flashElement(toggle);
+      renderAll();
+      return;
+    }
     const maxBtn = e.target.closest('[data-transcend-up-max]');
     if (maxBtn) {
       const n = buyMaxLoop(() => buyTranscendenceUpgrade(state, maxBtn.dataset.transcendUpMax));

@@ -455,6 +455,7 @@ export const WIKI_TOPICS = [
         tableTypes: ['transcendence_milestones', 'transcendence_upgrades'],
         tips: [
           '<strong>Zones Beat Aether Farming:</strong> Pushing deeper Rift Zones scales Cosmic Cores exponentially (<code>1.131×</code> per Zone), while Aether scales logarithmically — prioritize <strong>Horizon Breaker</strong> and Push circuits to break through Zone walls before Transcending.',
+          '<strong>Automation: Auto-Eternity</strong> (2 Cosmic Cores) automatically purchases the cheapest Eternity Upgrades costing up to your configured <strong>1–100% Eternity Essence max-spend threshold</strong> (default 100%) — toggleable anytime in the Automation Strip or Transcendence Upgrades card.',
           'Buy <strong>Grid Matrix VI (6×6)</strong> and <strong>Cosmic Ascendance</strong> early, then invest steadily in <strong>Horizon Breaker</strong> to soften the steep Zone 100+ Cosmic Wall.',
           'Once you reach <strong>1 Transcendence</strong>, toggle <strong>Auto-Relic Upgrades</strong> in the Automation Strip so Relic Shards automatically fuel Forge, Combat, and Focus every tick.',
         ],

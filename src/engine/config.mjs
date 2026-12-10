@@ -3,7 +3,7 @@
  * Tuned and verified via sim/simulate.mjs across a 100-day human-schedule simulation.
  */
 
-export const GAME_VERSION = '1.10.1';
+export const GAME_VERSION = '1.11.0';
 export const SAVE_VERSION = 5;
 
 export const FORGE_TIERS = [
@@ -868,6 +868,15 @@ export const TRANSCENDENCE_UPGRADES = [
     baseCost: 3,
     costScale: 3.1,
     maxLevel: 20,
+  },
+  {
+    id: 'auto_eternity',
+    name: 'Automation: Auto-Eternity',
+    desc: 'Automatically buys the cheapest Eternity Upgrades below your configured % of Eternity Essence.',
+    baseCost: 2,
+    costScale: 1,
+    maxLevel: 1,
+    isAutomation: true,
   },
 ];
 

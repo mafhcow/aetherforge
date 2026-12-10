@@ -10,6 +10,7 @@ import {
   GRID_NODES,
   COLLAPSE_PERKS,
   CONVERGENCE_UPGRADES,
+  ETERNITY_UPGRADES,
 } from './config.mjs';
 import {
   countPlacedNode,
@@ -302,6 +303,36 @@ function stepAutomation(state, mults = null) {
       }
     }
   }
+
+  // Transcendence Automation: Auto-Eternity (buys cheapest non-automation Eternity Upgrades <= configured % of Essence)
+  if (
+    (state.transcendence?.upgrades?.auto_eternity || 0) > 0 &&
+    auto.eternity !== false &&
+    state.eternity.essence > 0
+  ) {
+    const maxRatio =
+      Math.min(100, Math.max(1, Number(state.eternity.autoEternityMaxPct) || 100)) / 100;
+    for (let eGuard = 0; eGuard < 5; eGuard++) {
+      const budget = state.eternity.essence * maxRatio;
+      let bestId = null;
+      let bestCost = Infinity;
+      for (const u of ETERNITY_UPGRADES) {
+        if (u.isAutomation) continue;
+        const lvl = state.eternity.upgrades[u.id] || 0;
+        if (lvl >= u.maxLevel) continue;
+        const cost = getEternityUpgradeCost(u.id, lvl);
+        if (cost <= budget && cost < bestCost) {
+          bestCost = cost;
+          bestId = u.id;
+        }
+      }
+      if (bestId) {
+        buyEternityUpgrade(state, bestId);
+      } else {
+        break;
+      }
+    }
+  }
 }
 
 export function setAutoPerkMaxPct(state, pct) {
@@ -315,6 +346,13 @@ export function setAutoConvergenceMaxPct(state, pct) {
   const num = Math.round(Number(pct));
   const clamped = Number.isFinite(num) ? Math.min(100, Math.max(1, num)) : 100;
   state.convergence.autoConvergenceMaxPct = clamped;
+  return clamped;
+}
+
+export function setAutoEternityMaxPct(state, pct) {
+  const num = Math.round(Number(pct));
+  const clamped = Number.isFinite(num) ? Math.min(100, Math.max(1, num)) : 100;
+  state.eternity.autoEternityMaxPct = clamped;
   return clamped;
 }
 

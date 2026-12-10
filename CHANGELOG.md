@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - _No unreleased changes yet._
 
+## [1.11.0] - 2026-12-10
+
+### Added
+- **Automation: Auto-Eternity (Transcendence)**: Added a cheap `Automation: Auto-Eternity` Transcendence Upgrade (`2` Cosmic Cores) that automatically purchases the cheapest Eternity Upgrades up to a configurable `1–100%` Eternity Essence max-spend threshold (default `100%`), complete with an Automation Status Strip toggle, inline Transcendence toggle chip, and blur-safe Eternity budget `%` control.
+
+### Fixed
+- **Transcendence Card Alignment & Milestone Badge Wrapping**: Aligned the Cosmic Transcendence hero CTA button & requirement text cleanly with the card layout, and prevented prestige count/milestone header pills (such as `1 Transcendences`) from wrapping onto two lines.
+- **Eternity Milestones Display on Transcendence #2+ (`keep_eternity`)**: Fixed Eternity Milestones displaying as inactive (`0/N`) after Transcendence #2+ when `keep_eternity` is unlocked, and audited `eternity.count` checks across the engine and UI to use `hasEternityMilestone()`.
+
 ## [1.10.1] - 2026-12-09
 
 ### Changed
@@ -140,7 +149,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v1.10.1...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v1.11.0...HEAD
+[1.11.0]: https://github.com/mafhcow/aetherforge/compare/v1.10.1...v1.11.0
 [1.10.1]: https://github.com/mafhcow/aetherforge/compare/v1.10.0...v1.10.1
 [1.10.0]: https://github.com/mafhcow/aetherforge/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/mafhcow/aetherforge/compare/v1.8.0...v1.9.0

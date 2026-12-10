@@ -137,7 +137,7 @@ function getNextGoalText(state) {
   if (!state.milestones.convergenceUnlocked && state.convergence.count === 0) {
     return `Next Goal: Clear Zone ${BALANCE.convergenceUnlockZone} & ${fmt(state, BALANCE.convergenceUnlockAether)} Aether for Temporal Convergence`;
   }
-  if (!state.milestones.eternityUnlocked && state.eternity.count === 0) {
+  if (!state.milestones.eternityUnlocked && state.eternity.count === 0 && (state.transcendence?.count || 0) === 0) {
     return `Next Goal: Clear Zone ${BALANCE.eternityUnlockZone} & ${fmt(state, BALANCE.eternityUnlockAether)} Aether for Eternity Horizon`;
   }
   if (!state.milestones.transcendenceUnlocked && (state.transcendence?.count || 0) === 0) {
@@ -163,6 +163,8 @@ const dom = {
   autoPerksText: null,
   autoConvBtn: null,
   autoConvText: null,
+  autoEterBtn: null,
+  autoEterText: null,
   autoRelicBtn: null,
   autoRelicText: null,
   autoHarvestPill: null,
@@ -208,6 +210,7 @@ const dom = {
   lastAutoNebulaSynced: null,
   lastAutoPerkPctSynced: null,
   lastAutoConvergencePctSynced: null,
+  lastAutoEternityPctSynced: null,
   lastSynergySig: '',
 };
 
@@ -252,6 +255,14 @@ function buildAutomationStripDom() {
   host.appendChild(convBtn);
   dom.autoConvBtn = convBtn;
   dom.autoConvText = convBtn.querySelector('.auto-pill-text');
+
+  const eterBtn = document.createElement('button');
+  eterBtn.className = 'auto-pill hidden';
+  eterBtn.dataset.autoToggle = 'eternity';
+  eterBtn.innerHTML = `<span class="auto-dot"></span><span class="auto-pill-text"></span>`;
+  host.appendChild(eterBtn);
+  dom.autoEterBtn = eterBtn;
+  dom.autoEterText = eterBtn.querySelector('.auto-pill-text');
 
   const relicBtn = document.createElement('button');
   relicBtn.className = 'auto-pill hidden';
@@ -328,6 +339,24 @@ export function renderAutomationStrip(state) {
         dom.autoConvBtn,
         `Automation: Auto-Convergence (${on ? 'ON' : 'OFF'})`,
         `Automatically buys cheapest Convergence Meta-Upgrades costing <= ${pct}% of your current Chronons. Click to toggle ${on ? 'OFF' : 'ON'}.`
+      );
+    }
+  }
+
+  const hasAutoEter = (state.transcendence?.upgrades?.auto_eternity || 0) > 0;
+  if (dom.autoEterBtn) {
+    dom.autoEterBtn.classList.toggle('hidden', !hasAutoEter);
+    if (hasAutoEter) {
+      anyVisible = true;
+      const on = state.collapse?.autoEnabled?.eternity !== false;
+      const pct = state.eternity?.autoEternityMaxPct ?? 100;
+      dom.autoEterBtn.classList.toggle('on', on);
+      dom.autoEterBtn.classList.toggle('off', !on);
+      dom.autoEterText.textContent = `Auto-Eternity: ${on ? 'ON' : 'OFF'}`;
+      setTip(
+        dom.autoEterBtn,
+        `Automation: Auto-Eternity (${on ? 'ON' : 'OFF'})`,
+        `Automatically buys cheapest Eternity Upgrades costing <= ${pct}% of your current Eternity Essence. Click to toggle ${on ? 'OFF' : 'ON'}.`
       );
     }
   }
@@ -2045,7 +2074,35 @@ export function renderEternity(state) {
     ? `Ready! Total Eternities: ${state.eternity.count}`
     : `Requires Zone ${BALANCE.eternityUnlockZone} (Now: ${state.rift.maxZoneRun}) & ${fmt(state, BALANCE.eternityUnlockAether)} Aether`;
   $('eternity-essence-avail').textContent = `${fmt(state, state.eternity.essence, 0)} Essence`;
-  $('eternity-count-badge').textContent = `${state.eternity.count} Eternities`;
+  $('eternity-count-badge').textContent = `${state.eternity.count} ${state.eternity.count === 1 ? 'Eternity' : 'Eternities'}`;
+
+  const hasAutoEter = (state.transcendence?.upgrades?.auto_eternity || 0) > 0;
+  const eterPctRow = $('auto-eternity-pct-row');
+  if (eterPctRow) {
+    eterPctRow.classList.toggle('hidden', !hasAutoEter);
+    if (hasAutoEter) {
+      const pct = state.eternity?.autoEternityMaxPct ?? 100;
+      const eterOn = state.collapse?.autoEnabled?.eternity !== false;
+      const pctInput = $('input-auto-eternity-pct');
+      if (pctInput && pct !== dom.lastAutoEternityPctSynced) {
+        dom.lastAutoEternityPctSynced = pct;
+        if (document.activeElement !== pctInput) {
+          pctInput.value = String(pct);
+        }
+      }
+      const pctStatus = $('auto-eternity-pct-status');
+      if (pctStatus) {
+        pctStatus.textContent = eterOn ? `<= ${pct}%` : 'Paused';
+        pctStatus.className = `badge ${eterOn ? 'amber' : 'rose'}`;
+      }
+      setTip(
+        eterPctRow,
+        'Auto-Eternity Max Spend Threshold',
+        `Auto-Eternity only purchases Eternity Upgrades costing <= ${pct}% of your current Eternity Essence.`,
+        `Current Limit: <= ${pct}% of Essence (${eterOn ? 'ON' : 'Paused'})`
+      );
+    }
+  }
 
   const zE = state.rift.maxZoneRun;
   const eZonePart = Math.pow(1.18, Math.max(0, zE - BALANCE.eternityBaseZone));
@@ -2087,10 +2144,25 @@ export function renderEternity(state) {
 
   for (const m of ETERNITY_MILESTONES) {
     const refs = dom.eternityMsNodes[m.id];
-    const unlocked = state.eternity.count >= m.count;
+    const unlocked = hasEternityMilestone(state, m.id);
+    const viaTranscendence = unlocked && state.eternity.count < m.count;
     refs.row.classList.toggle('unlocked', unlocked);
-    refs.badge.className = `badge ${unlocked ? '' : 'amber'}`;
-    refs.badge.textContent = unlocked ? 'ACTIVE' : `${state.eternity.count}/${m.count}`;
+    refs.badge.className = `badge ${viaTranscendence ? 'cosmic' : unlocked ? '' : 'amber'}`;
+    refs.badge.textContent = viaTranscendence
+      ? 'ACTIVE (Transcendence)'
+      : unlocked
+      ? 'ACTIVE'
+      : `${state.eternity.count}/${m.count}`;
+    setTip(
+      refs.row,
+      m.title,
+      m.desc,
+      viaTranscendence
+        ? 'Kept active by Transcendence Milestone 2 (Eternal Memory)'
+        : unlocked
+        ? 'Milestone Active'
+        : `Requires ${m.count} ${m.count === 1 ? 'Eternity' : 'Eternities'}`
+    );
   }
 }
 
@@ -2102,12 +2174,14 @@ function buildTranscendenceDom() {
     for (const up of TRANSCENDENCE_UPGRADES) {
       const row = document.createElement('div');
       row.className = 'upgrade-row';
+      const autoKey = up.isAutomation ? up.id.replace('auto_', '') : '';
       row.innerHTML = `
         <div>
           <h4>${up.name} <span class="muted tr-lvl"></span></h4>
           <p class="muted">${up.desc}</p>
         </div>
         <div class="upgrade-actions">
+          ${up.isAutomation ? `<button class="chip hidden" data-auto-toggle="${autoKey}">ON</button>` : ''}
           <button class="btn-cosmic-up" data-transcend-up="${up.id}"></button>
           ${up.maxLevel > 1 ? `<button class="btn-max-sm" data-transcend-up-max="${up.id}">Max</button>` : ''}
         </div>
@@ -2116,6 +2190,7 @@ function buildTranscendenceDom() {
       dom.transcendUpNodes[up.id] = {
         row,
         lvl: row.querySelector('.tr-lvl'),
+        toggle: up.isAutomation ? row.querySelector('[data-auto-toggle]') : null,
         btn: row.querySelector('[data-transcend-up]'),
         btnMax: up.maxLevel > 1 ? row.querySelector('[data-transcend-up-max]') : null,
       };
@@ -2162,7 +2237,7 @@ export function renderTranscendence(state) {
     ? `Ready! Total Transcendences: ${tr.count}`
     : `Requires Zone ${BALANCE.transcendenceUnlockZone} (Now: ${state.rift.maxZoneRun}) & ${fmt(state, BALANCE.transcendenceUnlockAether)} Aether`;
   $('transcend-cores-avail').textContent = `${fmt(state, tr.cores, 0)} Cores`;
-  $('transcend-count-badge').textContent = `${tr.count} Transcendences`;
+  $('transcend-count-badge').textContent = `${tr.count} ${tr.count === 1 ? 'Transcendence' : 'Transcendences'}`;
 
   const zT = state.rift.maxZoneRun;
   const tZonePart = Math.pow(1.131, Math.max(0, zT - BALANCE.transcendenceBaseZone));

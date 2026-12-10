@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AETHERFORGE — Incremental Stellar Engine</title>
-  <link rel="stylesheet" href="styles.css?v=1.10.1" />
+  <link rel="stylesheet" href="styles.css?v=1.11.0" />
 </head>
 <body>
   <div id="app">
@@ -14,7 +14,7 @@
         <div>
           <div class="brand-title-row">
             <h1>AETHERFORGE</h1>
-            <span class="version-badge" id="game-version">v1.10.1</span>
+            <span class="version-badge" id="game-version">v1.11.0</span>
           </div>
           <div class="subtitle" id="phase-label">Phase I · The Ignition</div>
         </div>
@@ -430,6 +430,13 @@
               </div>
               <span class="badge amber" id="eternity-essence-avail">0 Essence</span>
             </div>
+            <div class="auto-nebula-row hidden" id="auto-eternity-pct-row">
+              <label for="input-auto-eternity-pct" class="muted small">Auto-Eternity max spend:</label>
+              <input type="number" id="input-auto-eternity-pct" class="input-compact" style="width:58px;" min="1" max="100" step="1" placeholder="100" />
+              <span class="muted small">%</span>
+              <button class="chip accent" id="btn-auto-eternity-pct-set">Set</button>
+              <span class="badge amber" id="auto-eternity-pct-status">&lt;= 100%</span>
+            </div>
             <div id="eternity-upgrades-list" class="perks-list"></div>
           </div>
 
@@ -742,6 +749,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/ui/app.mjs?v=1.10.1"></script>
+  <script type="module" src="src/ui/app.mjs?v=1.11.0"></script>
 </body>
 </html>

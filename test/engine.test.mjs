@@ -23,12 +23,14 @@ import {
   buyPerk,
   setAutoPerkMaxPct,
   setAutoConvergenceMaxPct,
+  setAutoEternityMaxPct,
   doConverge,
   buyMetaUpgrade,
   doEternity,
   buyEternityUpgrade,
   doTranscend,
   buyTranscendenceUpgrade,
+  hasEternityMilestone,
   hasTranscendenceMilestone,
   getCurrentPhase,
   applyOfflineProgress,
@@ -36,6 +38,7 @@ import {
   getGridDimension,
 } from '../src/engine/engine.mjs';
 import { evaluateGrid } from '../src/engine/grid.mjs';
+import { ETERNITY_MILESTONES } from '../src/engine/config.mjs';
 import { formatNumber } from '../src/engine/format.mjs';
 import { migrateSaveState } from '../src/engine/migrations.mjs';
 import {
@@ -1092,6 +1095,90 @@ test('optimistic concurrency control (_saveSeq + _saveTabId) catches float-ident
   const afterLegacy = saveToCookies(loadedLegacy.state, doc, { session: sessC });
   assert.equal(afterLegacy.ok, true);
   assert.equal(afterLegacy.saveSeq, 1);
+});
+
+test('Transcendence #2 (keep_eternity) keeps all Eternity Milestones & effects active even when eternity.count === 0', () => {
+  const s = createInitialState(1000);
+  s.milestones.riftUnlocked = true;
+  s.milestones.incubatorsUnlocked = true;
+  s.transcendence.count = 1;
+  s.rift.maxZoneRun = 105;
+  s.rift.maxZoneAll = 105;
+  s.totalAetherRun = 1e70;
+
+  // Execute Transcendence #2 (resets eternity.count to 0, unlocks keep_eternity)
+  assert.ok(doTranscend(s) >= 1);
+  assert.equal(s.transcendence.count, 2);
+  assert.equal(s.eternity.count, 0);
+  assert.equal(hasTranscendenceMilestone(s, 'keep_eternity'), true);
+
+  // Every Eternity Milestone must report active via hasEternityMilestone()
+  for (const m of ETERNITY_MILESTONES) {
+    assert.equal(
+      hasEternityMilestone(s, m.id),
+      true,
+      `Eternity Milestone ${m.id} should be active on Transcendence #2`
+    );
+  }
+
+  // spire_surge: starting Aether >= 1e6 on reset
+  assert.ok(s.aether >= 1e6, 'spire_surge should grant >= 1e6 starting Aether');
+
+  // auto_harvest: mature incubator auto-harvests on tick
+  s.incubators.forge_seed.progressSec = 3600;
+  const harvestsBefore = s.incubators.forge_seed.harvestCount;
+  tick(s, 10);
+  assert.ok(
+    s.incubators.forge_seed.harvestCount > harvestsBefore,
+    'auto_harvest should auto-harvest mature incubators when eternity.count === 0 on Transcendence #2'
+  );
+
+  // passive_prestige: passively generates pending Shards & Chronons on tick
+  s.rift.maxZoneRun = 30;
+  s.totalAetherRun = 1e20;
+  const shardsBefore = s.collapse.shards;
+  const chrononsBefore = s.convergence.chronons;
+  tick(s, 60);
+  assert.ok(s.collapse.shards > shardsBefore, 'passive_prestige should passively generate Shards');
+  assert.ok(s.convergence.chronons > chrononsBefore, 'passive_prestige should passively generate Chronons');
+
+  // keep_perks: preserves 50% of Collapse Perk levels on Convergence
+  s.collapse.perks.spark_memory = 10;
+  assert.ok(doConverge(s) >= 1);
+  assert.equal(s.collapse.perks.spark_memory, 5, 'keep_perks should preserve 50% of perk levels on Convergence');
+});
+
+test('Transcendence Auto-Eternity buys cheapest Eternity upgrades within % cap, respects toggle, and migrates cleanly', () => {
+  const s = createInitialState(1000);
+  s.transcendence.cores = 5;
+  assert.equal(buyTranscendenceUpgrade(s, 'auto_eternity'), true, 'Should purchase auto_eternity for 2 Cores');
+  assert.equal(s.transcendence.upgrades.auto_eternity, 1);
+
+  // Clamp check
+  assert.equal(setAutoEternityMaxPct(s, 0), 1);
+  assert.equal(setAutoEternityMaxPct(s, 200), 100);
+  assert.equal(setAutoEternityMaxPct(s, 25), 25);
+
+  // With 10 Essence and 25% cap (budget = 2.5):
+  // buys eternal_ascendance (cost 1 -> 9 Essence, budget 2.25),
+  // then chronon_cascade (cost 2 -> 7 Essence, budget 1.75); next cheapest is 2 > 1.75 -> stops!
+  s.eternity.essence = 10;
+  tick(s, 1);
+  assert.equal(s.eternity.upgrades.eternal_ascendance, 1, 'Should buy cheapest Eternity upgrade (cost 1)');
+  assert.equal(s.eternity.upgrades.chronon_cascade, 1, 'Should buy next cheapest upgrade (cost 2 <= 2.25)');
+  assert.equal(s.eternity.essence, 7, 'Should stop and preserve Essence above 25% threshold');
+  assert.equal(s.eternity.upgrades.auto_convergence, 0, 'Should never auto-buy automation upgrades');
+
+  // Respects autoEnabled.eternity = false
+  s.collapse.autoEnabled.eternity = false;
+  s.eternity.essence = 1000;
+  tick(s, 1);
+  assert.equal(s.eternity.essence, 1000, 'Disabled Auto-Eternity should not spend Essence');
+
+  // Backward compatibility: v4 save without autoEternityMaxPct or autoEnabled.eternity defaults cleanly
+  const migrated = migrateSaveState({ version: 4, aether: 100 });
+  assert.equal(migrated.eternity.autoEternityMaxPct, 100);
+  assert.equal(migrated.collapse.autoEnabled.eternity, true);
 });
 
 test('offline rift combat matches online swing rate at high attack speed without 400-swing throttling', () => {

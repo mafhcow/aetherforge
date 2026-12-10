@@ -124,6 +124,7 @@ export function createInitialState(now = Date.now()) {
         relics: true,
         perks: true,
         convergence: true,
+        eternity: true,
       },
     },
 
@@ -144,6 +145,7 @@ export function createInitialState(now = Date.now()) {
       count: 0,
       essence: 0,
       totalEssence: 0,
+      autoEternityMaxPct: 100,
       upgrades: eternityUpgrades,
       spireCleared: false,
     },
@@ -266,6 +268,13 @@ export function mergeWithDefaults(raw) {
     eternity: {
       ...base.eternity,
       ...(raw.eternity || {}),
+      autoEternityMaxPct: Math.min(
+        100,
+        Math.max(
+          1,
+          Math.round(Number(raw.eternity?.autoEternityMaxPct) || base.eternity.autoEternityMaxPct)
+        )
+      ),
       upgrades: { ...base.eternity.upgrades, ...(raw.eternity?.upgrades || {}) },
     },
     transcendence: {
