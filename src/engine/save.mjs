@@ -80,7 +80,161 @@ function parseCookies(cookieStr) {
   return map;
 }
 
-export function saveToCookies(state, doc = typeof document !== 'undefined' ? document : null) {
+/**
+ * Extracts a strictly monotonic progress signature for multi-tab save clash detection.
+ * Uses the lifetime currency of the highest unlocked prestige tier (which never decreases
+ * on spending or resets) plus lifetime maxZoneAll as a monotonic tie-breaker.
+ */
+export function getSaveProgressSignature(state) {
+  const cores = Number(state?.transcendence?.totalCores) || 0;
+  const essence = Number(state?.eternity?.totalEssence) || 0;
+  const chronons = Number(state?.convergence?.totalChronons) || 0;
+  const shards = Number(state?.collapse?.totalShards) || 0;
+  const aether = Number(state?.totalAetherAll) || 0;
+  const maxZoneAll = Number(state?.rift?.maxZoneAll) || 0;
+
+  let tier = 0;
+  let key = 'aether';
+  let label = 'Lifetime Aether';
+  let value = aether;
+
+  if (cores > 0) {
+    tier = 4;
+    key = 'transcendence';
+    label = 'Cosmic Cores';
+    value = cores;
+  } else if (essence > 0) {
+    tier = 3;
+    key = 'eternity';
+    label = 'Eternity Essence';
+    value = essence;
+  } else if (chronons > 0) {
+    tier = 2;
+    key = 'convergence';
+    label = 'Chronons';
+    value = chronons;
+  } else if (shards > 0) {
+    tier = 1;
+    key = 'collapse';
+    label = 'Singularity Shards';
+    value = shards;
+  }
+
+  return {
+    tier,
+    key,
+    label,
+    value,
+    maxZoneAll,
+    totals: { aether, shards, chronons, essence, cores },
+  };
+}
+
+const PROGRESS_METRICS = [
+  { key: 'cores', label: 'Cosmic Cores', get: (sig) => sig.totals.cores, isInt: false },
+  { key: 'essence', label: 'Eternity Essence', get: (sig) => sig.totals.essence, isInt: false },
+  { key: 'chronons', label: 'Chronons', get: (sig) => sig.totals.chronons, isInt: false },
+  { key: 'shards', label: 'Singularity Shards', get: (sig) => sig.totals.shards, isInt: false },
+  { key: 'maxZoneAll', label: 'Best Zone', get: (sig) => sig.maxZoneAll, isInt: true },
+  { key: 'aether', label: 'Lifetime Aether', get: (sig) => sig.totals.aether, isInt: false },
+];
+
+/**
+ * Compares two save states by cascading strictly-monotonic progress:
+ *   tier -> cores -> essence -> chronons -> shards -> maxZoneAll -> aether
+ * Returns { cmp: -1 | 0 | 1, current, stored, diff } where diff identifies the deciding metric.
+ */
+export function compareSaveProgressDetail(candidate, stored) {
+  const c = getSaveProgressSignature(candidate);
+  const s = getSaveProgressSignature(stored);
+
+  for (const m of PROGRESS_METRICS) {
+    const cv = m.get(c);
+    const sv = m.get(s);
+    if (m.isInt) {
+      if (cv !== sv) {
+        return {
+          cmp: cv < sv ? -1 : 1,
+          current: c,
+          stored: s,
+          diff: { key: m.key, label: m.label, currentValue: cv, storedValue: sv },
+        };
+      }
+    } else {
+      const eps = Math.max(1e-9, Math.abs(sv) * 1e-9);
+      if (cv + eps < sv) {
+        return {
+          cmp: -1,
+          current: c,
+          stored: s,
+          diff: { key: m.key, label: m.label, currentValue: cv, storedValue: sv },
+        };
+      }
+      if (cv > sv + eps) {
+        return {
+          cmp: 1,
+          current: c,
+          stored: s,
+          diff: { key: m.key, label: m.label, currentValue: cv, storedValue: sv },
+        };
+      }
+    }
+  }
+
+  return { cmp: 0, current: c, stored: s, diff: null };
+}
+
+/**
+ * Compares two save states by monotonic progress.
+ * Returns -1 if candidate < stored, 1 if candidate > stored, 0 if equivalent.
+ */
+export function compareSaveProgress(candidate, stored) {
+  return compareSaveProgressDetail(candidate, stored).cmp;
+}
+
+/**
+ * Returns true if saving `candidate` over `stored` would regress monotonic progress.
+ */
+export function isSaveRegression(candidate, stored) {
+  if (!stored) return false;
+  return compareSaveProgress(candidate, stored) < 0;
+}
+
+export function saveToCookies(
+  state,
+  docOrOptions = typeof document !== 'undefined' ? document : null,
+  maybeOptions = {}
+) {
+  const isOptionsArg =
+    docOrOptions &&
+    typeof docOrOptions === 'object' &&
+    !('cookie' in docOrOptions) &&
+    'force' in docOrOptions;
+  const doc = isOptionsArg
+    ? typeof document !== 'undefined'
+      ? document
+      : null
+    : docOrOptions;
+  const options = isOptionsArg ? docOrOptions : maybeOptions || {};
+
+  if (!options.force) {
+    const existing = loadFromCookies(doc);
+    if (existing.state) {
+      const detail = compareSaveProgressDetail(state, existing.state);
+      if (detail.cmp < 0) {
+        return {
+          ok: false,
+          clash: true,
+          current: detail.current,
+          stored: detail.stored,
+          diff: detail.diff,
+          storage: existing.storage,
+          bytes: 0,
+        };
+      }
+    }
+  }
+
   const encoded = encodeSave(state);
   let cookieOk = false;
 
@@ -117,10 +271,13 @@ export function saveToCookies(state, doc = typeof document !== 'undefined' ? doc
 
   return {
     ok: cookieOk || typeof localStorage !== 'undefined',
+    clash: false,
     storage: cookieOk ? 'cookie' : 'localStorage',
     bytes: encoded.length,
   };
 }
+
+export const saveGame = saveToCookies;
 
 export function loadFromCookies(doc = typeof document !== 'undefined' ? document : null) {
   if (doc && typeof doc.cookie === 'string') {

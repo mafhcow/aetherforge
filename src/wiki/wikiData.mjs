@@ -37,7 +37,7 @@ export const WIKI_TOPICS = [
         heading: 'Core Loop',
         body: `Aetherforge is a long-form idle incremental game built around brief hourly check-ins and rewarding overnight/work offline blocks. Begin by clicking <strong>Condense Aether</strong> to buy your first <strong>Spark Emitters (T1)</strong>, then unlock your <strong>Focus Pool</strong> (${formatNumber(BALANCE.focusUnlockAether)} Aether) and <strong>Rift Expeditions</strong> (${formatNumber(BALANCE.riftUnlockAether)} Aether).`,
         tips: [
-          `Your game autosaves to browser cookies every 10 seconds. Use Save / Import to back up your <code>AF${SAVE_VERSION}:...</code> save code (older v1–v${SAVE_VERSION - 1} saves automatically migrate forward!).`,
+          `Your game autosaves to browser cookies every 10 seconds with <strong>multi-tab save clash protection</strong> (if another tab has more progress, autosave pauses with a header warning so an older tab can never accidentally overwrite a newer save — click the warning to manually force-overwrite if intended). Use Save / Import to back up your <code>AF${SAVE_VERSION}:...</code> save code (older v1–v${SAVE_VERSION - 1} saves automatically migrate forward!).`,
           'Overdrive (◷) charges passively and faster while offline — activate it during active check-ins for a 3.5× speed burst.',
           'Hover any stat, upgrade, or button for 0.5s to view live-updating tooltips, or click the <strong>?</strong> button on any panel header to replay its Feature Guide.',
           'Navigate the 5 main tabs with keys <strong>1–5</strong> (<code>Rift</code> holds Expeditions &amp; Incubators; <code>Prestige</code> holds Collapse, Convergence, Eternity &amp; Transcendence sub-tabs).',

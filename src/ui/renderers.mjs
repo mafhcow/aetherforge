@@ -358,13 +358,48 @@ export function renderAutomationStrip(state) {
   strip.classList.toggle('hidden', !anyVisible);
 }
 
-export function renderSaveBadge(lastSaveAt, lastSaveStorage) {
+export function renderSaveBadge(lastSaveAt, lastSaveStorage, saveClash = null, notation = 'standard') {
+  const el = $('save-status');
+  if (!el) return;
+  if (saveClash && saveClash.stored && saveClash.current) {
+    el.classList.add('clash');
+    el.textContent = '⚠ Save Clash';
+    const d = saveClash.diff;
+    const isZoneDiff = d?.key === 'maxZoneAll';
+    const sVal = d
+      ? isZoneDiff
+        ? `Zone ${d.storedValue}`
+        : `${formatNumber(d.storedValue, notation, 0)} ${d.label}`
+      : `${formatNumber(saveClash.stored.value, notation, 0)} ${saveClash.stored.label}`;
+    const cVal = d
+      ? isZoneDiff
+        ? `Zone ${d.currentValue}`
+        : `${formatNumber(d.currentValue, notation, 0)} ${d.label}`
+      : `${formatNumber(saveClash.current.value, notation, 0)} ${saveClash.current.label}`;
+    const summary = `Stored: ${sVal} vs This Tab: ${cVal}. Autosave paused — click to resolve.`;
+    el.title = summary;
+    setTip(
+      el,
+      'Save Clash Detected — Autosave Paused',
+      'Another tab has more progress stored in your browser. Autosaving is paused here to protect that progress. Click this badge to reload the stored save or force-overwrite it.',
+      `Deciding Metric — Stored: ${sVal} · This Tab: ${cVal}`
+    );
+    return;
+  }
+  el.classList.remove('clash');
   const secAgo = Math.floor((Date.now() - lastSaveAt) / 1000);
   const target = lastSaveStorage === 'cookie' ? 'Cookies' : 'Local';
-  $('save-status').textContent = `Saved (${target}) · ${secAgo}s ago`;
+  el.textContent = `Saved (${target}) · ${secAgo}s ago`;
+  el.title = `Autosaves to browser ${target === 'Cookies' ? 'cookies' : 'localStorage'} every 10s`;
+  setTip(
+    el,
+    'Autosave Active',
+    `Your game automatically saves to browser ${target === 'Cookies' ? 'cookies' : 'localStorage'} every 10 seconds (with multi-tab clash protection).`,
+    `Last saved ${secAgo}s ago`
+  );
 }
 
-export function renderHeader(state, { lastSaveAt, lastSaveStorage }) {
+export function renderHeader(state, { lastSaveAt, lastSaveStorage, saveClash = null }) {
   const mults = computeMultipliers(state);
   const aetherRate = getTierProduction(state, 0, mults) * (state.overdrive.active ? BALANCE.overdriveMult : 1);
 
@@ -465,7 +500,7 @@ export function renderHeader(state, { lastSaveAt, lastSaveStorage }) {
     chBanner.classList.add('hidden');
   }
 
-  renderSaveBadge(lastSaveAt, lastSaveStorage);
+  renderSaveBadge(lastSaveAt, lastSaveStorage, saveClash, state.settings.notation || 'standard');
 }
 
 export function renderTabs(state, activeTab, { riftSubTab = 'expeditions', prestigeSubTab = 'collapse' } = {}) {
@@ -1996,7 +2031,6 @@ export function renderEternity(state) {
   const ready = canEternity(state);
   const reward = getEternityReward(state, mults);
 
-  $('spire-victory-banner').classList.toggle('hidden', !state.eternity.spireCleared);
   $('eternity-reward').textContent = fmt(state, reward, 0);
   $('btn-eternity').disabled = !ready;
   $('eternity-req').textContent = ready

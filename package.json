@@ -1,6 +1,6 @@
 {
   "name": "aetherforge",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "description": "Aetherforge — Browser-based idle incremental game with cascading generators, focus allocation, rift expeditions, adjacency resonance grid, and automated balance testing.",
   "type": "module",
   "scripts": {

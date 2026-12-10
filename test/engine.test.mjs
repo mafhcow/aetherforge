@@ -44,6 +44,9 @@ import {
   saveToCookies,
   loadFromCookies,
   clearSavedData,
+  getSaveProgressSignature,
+  compareSaveProgress,
+  isSaveRegression,
 } from '../src/engine/save.mjs';
 
 function createMockDocument() {
@@ -876,6 +879,133 @@ test('expanding Resonance Grid and loading smaller presets preserve (row, col) c
   assert.equal(migrated5x5.grid.cells[4], 'amplifier', 'Existing 5x5 cell (0,4) must remain untouched');
   assert.equal(migrated5x5.grid.cells[12], 'void_conduit', 'Existing 5x5 cell (2,2) must remain untouched');
   assert.equal(migrated5x5.grid.cells[24], 'omega_relay', 'Existing 5x5 cell (4,4) must remain untouched');
+});
+
+test('multi-tab save clash protection rejects regressions, allows normal spending/prestige, supports force overwrite and catch-up', () => {
+  const doc = createMockDocument();
+
+  // 1. Tab A (Convergence tier, 10 lifetime Chronons) saves
+  const tabA = createInitialState(1000);
+  tabA.convergence.count = 1;
+  tabA.convergence.chronons = 10;
+  tabA.convergence.totalChronons = 10;
+  tabA.collapse.totalShards = 500;
+  tabA.rift.maxZoneAll = 30;
+  const resA = saveToCookies(tabA, doc);
+  assert.equal(resA.ok, true);
+  assert.equal(resA.clash, false);
+
+  // 2. Tab B (lower tier: Collapse only, 800 lifetime Shards) attempts normal save -> REJECTED!
+  const tabB = createInitialState(1000);
+  tabB.collapse.count = 5;
+  tabB.collapse.shards = 800;
+  tabB.collapse.totalShards = 800;
+  tabB.rift.maxZoneAll = 22;
+  const resB = saveToCookies(tabB, doc);
+  assert.equal(resB.ok, false);
+  assert.equal(resB.clash, true);
+  assert.equal(resB.current.tier, 1);
+  assert.equal(resB.stored.tier, 2);
+  assert.equal(resB.stored.label, 'Chronons');
+  assert.equal(loadFromCookies(doc).state.convergence.totalChronons, 10, 'Stored save must remain Tab A');
+
+  // 3. Same-tier lower lifetime currency (Tab C with 4 Chronons vs stored 10 Chronons) -> REJECTED!
+  const tabC = createInitialState(1000);
+  tabC.convergence.chronons = 4;
+  tabC.convergence.totalChronons = 4;
+  const resC = saveToCookies(tabC, doc);
+  assert.equal(resC.ok, false);
+  assert.equal(resC.clash, true);
+  assert.equal(isSaveRegression(tabC, tabA), true);
+  assert.equal(compareSaveProgress(tabC, tabA), -1);
+
+  // 4. Normal spending & prestiging in Tab A never false-positives as a regression
+  assert.equal(buyMetaUpgrade(tabA, 'chrono_mastery'), true); // spends Chronons
+  assert.equal(tabA.convergence.chronons < 10, true);
+  const resAfterSpend = saveToCookies(tabA, doc);
+  assert.equal(resAfterSpend.ok, true);
+  assert.equal(resAfterSpend.clash, false);
+
+  tabA.rift.maxZoneRun = 26;
+  tabA.totalAetherRun = 1e18;
+  assert.ok(doConverge(tabA) >= 1);
+  const resAfterPrestige = saveToCookies(tabA, doc);
+  assert.equal(resAfterPrestige.ok, true);
+  assert.equal(resAfterPrestige.clash, false);
+
+  // 5. Force overwrite allows Tab B to intentionally replace stored save
+  const resForce = saveToCookies(tabB, doc, { force: true });
+  assert.equal(resForce.ok, true);
+  assert.equal(resForce.clash, false);
+  assert.equal(loadFromCookies(doc).state.collapse.totalShards, 800);
+  assert.equal(loadFromCookies(doc).state.convergence.totalChronons, 0);
+
+  // 6. Tab C catching up past stored save (Tier 2 > Tier 1) automatically succeeds without force
+  const resCatchUp = saveToCookies(tabC, doc);
+  assert.equal(resCatchUp.ok, true);
+  assert.equal(resCatchUp.clash, false);
+  assert.equal(getSaveProgressSignature(loadFromCookies(doc).state).tier, 2);
+
+  // 7. Cascading tiebreakers:
+  //    (a) Tied Eternity Essence (10) -> broken by Chronons (500 vs 5000)
+  const docTie = createMockDocument();
+  const storedTie = createInitialState(1000);
+  storedTie.eternity.totalEssence = 10;
+  storedTie.convergence.totalChronons = 5000;
+  storedTie.collapse.totalShards = 1e6;
+  storedTie.rift.maxZoneAll = 75;
+  storedTie.totalAetherAll = 1e42;
+  assert.equal(saveToCookies(storedTie, docTie).ok, true);
+
+  const behindChronons = createInitialState(1000);
+  behindChronons.eternity.totalEssence = 10;
+  behindChronons.convergence.totalChronons = 500;
+  behindChronons.collapse.totalShards = 1e6;
+  behindChronons.rift.maxZoneAll = 75;
+  behindChronons.totalAetherAll = 1e42;
+  const resTieChronons = saveToCookies(behindChronons, docTie);
+  assert.equal(resTieChronons.ok, false);
+  assert.equal(resTieChronons.clash, true);
+  assert.deepEqual(resTieChronons.diff, {
+    key: 'chronons',
+    label: 'Chronons',
+    currentValue: 500,
+    storedValue: 5000,
+  });
+
+  //    (b) Tied Essence, Chronons, Shards -> broken by maxZoneAll (70 vs 75)
+  const behindZone = createInitialState(1000);
+  behindZone.eternity.totalEssence = 10;
+  behindZone.convergence.totalChronons = 5000;
+  behindZone.collapse.totalShards = 1e6;
+  behindZone.rift.maxZoneAll = 70;
+  behindZone.totalAetherAll = 1e42;
+  const resTieZone = saveToCookies(behindZone, docTie);
+  assert.equal(resTieZone.ok, false);
+  assert.equal(resTieZone.clash, true);
+  assert.deepEqual(resTieZone.diff, {
+    key: 'maxZoneAll',
+    label: 'Best Zone',
+    currentValue: 70,
+    storedValue: 75,
+  });
+
+  //    (c) Tied Essence, Chronons, Shards, maxZoneAll -> broken by totalAetherAll (1e41 vs 1e42)
+  const behindAether = createInitialState(1000);
+  behindAether.eternity.totalEssence = 10;
+  behindAether.convergence.totalChronons = 5000;
+  behindAether.collapse.totalShards = 1e6;
+  behindAether.rift.maxZoneAll = 75;
+  behindAether.totalAetherAll = 1e41;
+  const resTieAether = saveToCookies(behindAether, docTie);
+  assert.equal(resTieAether.ok, false);
+  assert.equal(resTieAether.clash, true);
+  assert.deepEqual(resTieAether.diff, {
+    key: 'aether',
+    label: 'Lifetime Aether',
+    currentValue: 1e41,
+    storedValue: 1e42,
+  });
 });
 
 test('offline rift combat matches online swing rate at high attack speed without 400-swing throttling', () => {

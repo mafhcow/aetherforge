@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - _No unreleased changes yet._
 
+## [1.10.0] - 2026-12-09
+
+### Added
+- **Multi-Tab Save Clash Protection**: Automatically compares lifetime progress via cascading tiebreakers (Cosmic Cores → Eternity Essence → Chronons → Singularity Shards → `maxZoneAll` → Lifetime Aether) before writing autosaves, rejecting regressions from older tabs and showing a clickable `⚠ Save Clash` warning in the top-right Save indicator (with exact deciding metric in the tooltip and clash modal) to reload or manually force-overwrite.
+
+### Removed
+- **Obsolete Singularity Spire Victory Banner**: Removed the outdated `#spire-victory-banner` ("Endless Spire scaling is now unlocked!") from the Eternity sub-tab now that Zone 100 transitions into Cosmic Transcendence (Phases VIII–X) and Zone 200 Omega Victory (`#omega-victory-banner`).
+
 ## [1.9.0] - 2026-12-09
 
 ### Added
@@ -127,7 +135,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v1.9.0...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v1.10.0...HEAD
+[1.10.0]: https://github.com/mafhcow/aetherforge/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/mafhcow/aetherforge/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/mafhcow/aetherforge/compare/v1.7.1...v1.8.0
 [1.7.1]: https://github.com/mafhcow/aetherforge/compare/v1.7.0...v1.7.1

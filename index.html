@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AETHERFORGE — Incremental Stellar Engine</title>
-  <link rel="stylesheet" href="styles.css?v=1.9.0" />
+  <link rel="stylesheet" href="styles.css?v=1.10.0" />
 </head>
 <body>
   <div id="app">
@@ -14,7 +14,7 @@
         <div>
           <div class="brand-title-row">
             <h1>AETHERFORGE</h1>
-            <span class="version-badge" id="game-version">v1.9.0</span>
+            <span class="version-badge" id="game-version">v1.10.0</span>
           </div>
           <div class="subtitle" id="phase-label">Phase I · The Ignition</div>
         </div>
@@ -63,9 +63,9 @@
           <span class="od-icon">◷</span>
           <span id="od-label">Overdrive: 0s</span>
         </button>
-        <div class="save-badge" id="save-status" title="Autosaves to browser cookies every 10s">
+        <button type="button" class="save-badge" id="save-status" title="Autosaves to browser cookies every 10s">
           Cookie Save Ready
-        </div>
+        </button>
         <button id="btn-open-wiki" class="btn-ghost" title="Open the spoiler-free Codex Wiki at your current Phase">📖 Wiki</button>
         <button id="btn-open-save" class="btn-ghost">Save / Import</button>
       </div>
@@ -408,13 +408,6 @@
         </div>
 
         <div class="sub-panel" id="prestige-sub-eternity">
-        <div id="spire-victory-banner" class="prestige-hero gold-glow hidden">
-          <div>
-            <h2>★ SINGULARITY SPIRE CONQUERED (ZONE 100+) ★</h2>
-            <p class="muted">You have rebuilt the Stellar Engine across all timelines. Endless Spire scaling is now unlocked!</p>
-          </div>
-        </div>
-
         <div class="prestige-hero gold-glow">
           <div>
             <h2 class="title-with-help">Eternity Horizon <button class="btn-help-q" data-tutorial="eternity" title="Eternity Horizon Guide">?</button></h2>
@@ -543,6 +536,30 @@
         </div>
       </section>
     </main>
+  </div>
+
+  <!-- SAVE CLASH RESOLUTION MODAL -->
+  <div id="save-clash-modal" class="modal-backdrop hidden">
+    <div class="modal wipe-modal">
+      <div class="modal-head">
+        <h3 style="color:var(--amber)">⚠ Save Clash Detected — Autosave Paused</h3>
+        <button id="btn-close-clash" class="chip">✕</button>
+      </div>
+      <p class="muted" style="line-height:1.5; margin-bottom:10px;">
+        Another tab or session has a more progressed save stored in your browser. Autosaving is paused in this tab to protect your progress.
+      </p>
+      <div class="chal-confirm-box" style="margin-bottom:12px;">
+        <div class="pr-confirm-line"><strong>Stored Browser Save:</strong> <span id="clash-stored-info" style="color:#6ee7b7;"></span></div>
+        <div class="pr-confirm-line" style="margin-top:6px;"><strong>This Tab:</strong> <span id="clash-current-info" style="color:#fda4af;"></span></div>
+      </div>
+      <div class="modal-footer" style="gap:8px; flex-wrap:wrap;">
+        <button id="btn-clash-cancel" class="btn-ghost">Cancel</button>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="btn-clash-overwrite" class="btn-danger-sm">Force Overwrite Save</button>
+          <button id="btn-clash-reload" class="btn-primary">Reload Stored Save</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- SAVE / IMPORT / EXPORT MODAL -->
@@ -725,6 +742,6 @@
     </div>
   </div>
 
-  <script type="module" src="src/ui/app.mjs?v=1.9.0"></script>
+  <script type="module" src="src/ui/app.mjs?v=1.10.0"></script>
 </body>
 </html>

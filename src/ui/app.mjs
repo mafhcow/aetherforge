@@ -98,6 +98,7 @@ let dragPayload = null;
 let dragSourceEl = null;
 let lastSaveAt = Date.now();
 let lastSaveStorage = 'cookie';
+let saveClash = null;
 let prevLogCount = 1;
 let tutorialQueue = [];
 let activeTutorialId = null;
@@ -152,13 +153,38 @@ function getCurrentPhaseNumber(s) {
   return getCurrentPhase(s);
 }
 
-function performSave() {
+function performSave(options = {}) {
   state.lastTickAt = Date.now();
-  const res = saveToCookies(state);
-  lastSaveAt = Date.now();
-  lastSaveStorage = res.storage;
-  renderSaveBadge(lastSaveAt, lastSaveStorage);
+  const res = saveToCookies(state, options);
+  if (res.clash) {
+    const wasClashing = Boolean(saveClash);
+    saveClash = { current: res.current, stored: res.stored, diff: res.diff || null };
+    if (!wasClashing) {
+      showToast('Autosave paused: another tab has a newer save. Click the top-right warning to resolve.', 'warn');
+    }
+  } else {
+    saveClash = null;
+    lastSaveAt = Date.now();
+    lastSaveStorage = res.storage;
+  }
+  renderSaveBadge(lastSaveAt, lastSaveStorage, saveClash, state.settings.notation || 'standard');
   return res;
+}
+
+function openSaveClashModal() {
+  if (!saveClash) return;
+  const notation = state.settings.notation || 'standard';
+  const d = saveClash.diff;
+  const fmtSig = (sig, diffVal) => {
+    const base = `${formatNumber(sig.value, notation, 0)} ${sig.label} (Best Zone ${sig.maxZoneAll})`;
+    if (d && d.key !== 'maxZoneAll' && d.label !== sig.label) {
+      return `${base} · ${formatNumber(diffVal, notation, 0)} ${d.label}`;
+    }
+    return base;
+  };
+  $('clash-stored-info').textContent = fmtSig(saveClash.stored, d?.storedValue);
+  $('clash-current-info').textContent = fmtSig(saveClash.current, d?.currentValue);
+  $('save-clash-modal').classList.remove('hidden');
 }
 
 function showOfflineModal(report) {
@@ -311,7 +337,7 @@ function buyMaxLoop(fn, cap = 200) {
 }
 
 function renderAll() {
-  renderHeader(state, { lastSaveAt, lastSaveStorage });
+  renderHeader(state, { lastSaveAt, lastSaveStorage, saveClash });
   renderAutomationStrip(state);
   renderTabs(state, activeTab, { riftSubTab, prestigeSubTab });
   if (activeTab === 'forge') {
@@ -394,7 +420,34 @@ function bindEvents() {
 
   $('btn-overdrive').addEventListener('click', () => {
     toggleOverdrive(state);
-    renderHeader(state, { lastSaveAt, lastSaveStorage });
+    renderHeader(state, { lastSaveAt, lastSaveStorage, saveClash });
+  });
+
+  $('save-status').addEventListener('click', () => {
+    if (saveClash) openSaveClashModal();
+  });
+  $('btn-close-clash').addEventListener('click', () => $('save-clash-modal').classList.add('hidden'));
+  $('btn-clash-cancel').addEventListener('click', () => $('save-clash-modal').classList.add('hidden'));
+  $('btn-clash-overwrite').addEventListener('click', () => {
+    performSave({ force: true });
+    $('save-clash-modal').classList.add('hidden');
+    flashElement($('save-status'));
+    showToast('Force-overwrote stored browser save with this tab.', 'warn');
+    renderAll();
+  });
+  $('btn-clash-reload').addEventListener('click', () => {
+    const loaded = loadFromCookies();
+    if (loaded.state) {
+      state = loaded.state;
+      saveClash = null;
+      lastSaveAt = Date.now();
+      lastSaveStorage = loaded.storage;
+      tutorialQueue = [];
+      activeTutorialId = null;
+      $('save-clash-modal').classList.add('hidden');
+      showToast('Reloaded newer stored browser save!', 'success');
+      renderAll();
+    }
   });
 
   $('btn-build-construct').addEventListener('click', () => {
@@ -880,7 +933,7 @@ function bindEvents() {
     state = createInitialState(Date.now());
     tutorialQueue = [];
     activeTutorialId = null;
-    performSave();
+    performSave({ force: true });
     $('wipe-modal').classList.add('hidden');
     switchRiftSubTab('expeditions');
     switchPrestigeSubTab('collapse');
@@ -913,7 +966,7 @@ function bindEvents() {
     } else if (key === 'o') {
       const on = toggleOverdrive(state);
       showToast(on ? 'Temporal Overdrive ENGAGED (3.5×).' : 'Temporal Overdrive paused.');
-      renderHeader(state, { lastSaveAt, lastSaveStorage });
+      renderHeader(state, { lastSaveAt, lastSaveStorage, saveClash });
     } else if (e.code === 'Space' && activeTab === 'forge') {
       e.preventDefault();
       clickAether(state);
@@ -928,7 +981,14 @@ function bindEvents() {
   $('btn-manual-save').addEventListener('click', () => {
     const res = performSave();
     $('save-textarea').value = encodeSave(state);
-    $('save-feedback').textContent = `Saved ${res.bytes} bytes to ${res.storage === 'cookie' ? 'browser cookies' : 'localStorage'}.`;
+    const fb = $('save-feedback');
+    if (res.clash) {
+      fb.classList.add('error');
+      fb.textContent = 'Save blocked: another tab has a newer save! Click the top-right ⚠ Save Paused badge to force-overwrite or reload.';
+    } else {
+      fb.classList.remove('error');
+      fb.textContent = `Saved ${res.bytes} bytes to ${res.storage === 'cookie' ? 'browser cookies' : 'localStorage'}.`;
+    }
   });
 
   $('btn-export-copy').addEventListener('click', async () => {
@@ -961,7 +1021,7 @@ function bindEvents() {
       state = decodeSave(raw);
       tutorialQueue = [];
       activeTutorialId = null;
-      performSave();
+      performSave({ force: true });
       renderAll();
       $('save-feedback').textContent = 'Save imported successfully!';
       showToast('Save imported successfully!', 'success');
