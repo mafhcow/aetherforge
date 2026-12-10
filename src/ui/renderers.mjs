@@ -366,6 +366,7 @@ export function renderSaveBadge(lastSaveAt, lastSaveStorage, saveClash = null, n
     el.textContent = '⚠ Save Clash';
     const d = saveClash.diff;
     const isZoneDiff = d?.key === 'maxZoneAll';
+    const isConcurrent = saveClash.reason === 'concurrent_tab';
     const sVal = d
       ? isZoneDiff
         ? `Zone ${d.storedValue}`
@@ -376,13 +377,20 @@ export function renderSaveBadge(lastSaveAt, lastSaveStorage, saveClash = null, n
         ? `Zone ${d.currentValue}`
         : `${formatNumber(d.currentValue, notation, 0)} ${d.label}`
       : `${formatNumber(saveClash.current.value, notation, 0)} ${saveClash.current.label}`;
-    const summary = `Stored: ${sVal} vs This Tab: ${cVal}. Autosave paused — click to resolve.`;
+    const revNote = isConcurrent ? ` (Rev #${saveClash.storedSeq} vs #${saveClash.localSeq})` : '';
+    const summary = isConcurrent
+      ? `Another tab saved a newer revision${revNote}. Stored: ${sVal} vs This Tab: ${cVal}. Autosave paused — click to resolve.`
+      : `Stored: ${sVal} vs This Tab: ${cVal}. Autosave paused — click to resolve.`;
     el.title = summary;
     setTip(
       el,
-      'Save Clash Detected — Autosave Paused',
-      'Another tab has more progress stored in your browser. Autosaving is paused here to protect that progress. Click this badge to reload the stored save or force-overwrite it.',
-      `Deciding Metric — Stored: ${sVal} · This Tab: ${cVal}`
+      isConcurrent ? 'Save Clash — Another Tab Saved' : 'Save Clash Detected — Autosave Paused',
+      isConcurrent
+        ? `Another tab saved a newer revision${revNote}. Autosaving is paused here to prevent overwriting its changes (even if currencies look identical). Click to reload or force-overwrite.`
+        : 'Another tab has more progress stored in your browser. Autosaving is paused here to protect that progress. Click this badge to reload the stored save or force-overwrite it.',
+      isConcurrent
+        ? `Stored Rev #${saveClash.storedSeq} (${sVal}) · This Tab Rev #${saveClash.localSeq} (${cVal})`
+        : `Deciding Metric — Stored: ${sVal} · This Tab: ${cVal}`
     );
     return;
   }

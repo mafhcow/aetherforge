@@ -200,86 +200,38 @@ export function isSaveRegression(candidate, stored) {
   return compareSaveProgress(candidate, stored) < 0;
 }
 
-export function saveToCookies(
-  state,
-  docOrOptions = typeof document !== 'undefined' ? document : null,
-  maybeOptions = {}
-) {
-  const isOptionsArg =
-    docOrOptions &&
-    typeof docOrOptions === 'object' &&
-    !('cookie' in docOrOptions) &&
-    'force' in docOrOptions;
-  const doc = isOptionsArg
-    ? typeof document !== 'undefined'
-      ? document
-      : null
-    : docOrOptions;
-  const options = isOptionsArg ? docOrOptions : maybeOptions || {};
+const DOC_SESSIONS = new WeakMap();
+let tabCounter = 0;
 
-  if (!options.force) {
-    const existing = loadFromCookies(doc);
-    if (existing.state) {
-      const detail = compareSaveProgressDetail(state, existing.state);
-      if (detail.cmp < 0) {
-        return {
-          ok: false,
-          clash: true,
-          current: detail.current,
-          stored: detail.stored,
-          diff: detail.diff,
-          storage: existing.storage,
-          bytes: 0,
-        };
-      }
-    }
-  }
-
-  const encoded = encodeSave(state);
-  let cookieOk = false;
-
-  if (doc && typeof doc.cookie === 'string') {
-    const chunks = [];
-    for (let i = 0; i < encoded.length; i += CHUNK_SIZE) {
-      chunks.push(encoded.slice(i, i + CHUNK_SIZE));
-    }
-
-    const attrs = `; Max-Age=${COOKIE_MAX_AGE}; Path=/; SameSite=Lax`;
-    for (let i = 0; i < chunks.length; i++) {
-      doc.cookie = `${COOKIE_PREFIX}${i}=${encodeURIComponent(chunks[i])}${attrs}`;
-    }
-    doc.cookie = `${COOKIE_META}=${chunks.length}${attrs}`;
-
-    // Clear stale trailing chunks if save shrank
-    for (let i = chunks.length; i < chunks.length + 4; i++) {
-      doc.cookie = `${COOKIE_PREFIX}${i}=; Max-Age=0; Path=/; SameSite=Lax`;
-    }
-
-    // Verify cookie write succeeded (file:// origins may ignore cookies)
-    const verify = parseCookies(doc.cookie);
-    cookieOk = Number(verify[COOKIE_META]) === chunks.length;
-  }
-
-  // Mirror to localStorage as fallback (e.g., file:// or strict cookie settings)
-  try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(LOCAL_KEY, encoded);
-    }
-  } catch {
-    // ignore storage quota / privacy errors
-  }
-
+/**
+ * Creates an isolated per-tab optimistic concurrency session for save clash detection.
+ */
+export function createSaveSession() {
+  tabCounter += 1;
+  const rand = Math.random().toString(36).slice(2, 10);
   return {
-    ok: cookieOk || typeof localStorage !== 'undefined',
-    clash: false,
-    storage: cookieOk ? 'cookie' : 'localStorage',
-    bytes: encoded.length,
+    tabId: `tab_${Date.now().toString(36)}_${tabCounter}_${rand}`,
+    lastKnownSeq: 0,
+    hasSaved: false,
   };
 }
 
-export const saveGame = saveToCookies;
+const fallbackSession = createSaveSession();
 
-export function loadFromCookies(doc = typeof document !== 'undefined' ? document : null) {
+function resolveSession(doc, options) {
+  if (options && options.session) return options.session;
+  if (doc && typeof doc === 'object') {
+    let sess = DOC_SESSIONS.get(doc);
+    if (!sess) {
+      sess = createSaveSession();
+      DOC_SESSIONS.set(doc, sess);
+    }
+    return sess;
+  }
+  return fallbackSession;
+}
+
+function readStoredSave(doc) {
   if (doc && typeof doc.cookie === 'string') {
     const map = parseCookies(doc.cookie);
     const count = Number(map[COOKIE_META]);
@@ -317,7 +269,161 @@ export function loadFromCookies(doc = typeof document !== 'undefined' ? document
   return { state: null, storage: 'none' };
 }
 
-export function clearSavedData(doc = typeof document !== 'undefined' ? document : null) {
+export function saveToCookies(
+  state,
+  docOrOptions = typeof document !== 'undefined' ? document : null,
+  maybeOptions = {}
+) {
+  const isOptionsArg =
+    docOrOptions &&
+    typeof docOrOptions === 'object' &&
+    !('cookie' in docOrOptions) &&
+    ('force' in docOrOptions || 'session' in docOrOptions);
+  const doc = isOptionsArg
+    ? typeof document !== 'undefined'
+      ? document
+      : null
+    : docOrOptions;
+  const options = isOptionsArg ? docOrOptions : maybeOptions || {};
+  const session = resolveSession(doc, options);
+
+  const existing = readStoredSave(doc);
+  const storedSeq = Number(existing.state?._saveSeq) || 0;
+  const storedTabId = existing.state?._saveTabId || null;
+
+  if (!options.force && existing.state) {
+    const detail = compareSaveProgressDetail(state, existing.state);
+
+    const isConcurrentTab =
+      storedSeq > session.lastKnownSeq ||
+      (session.hasSaved &&
+        storedSeq === session.lastKnownSeq &&
+        storedTabId &&
+        storedTabId !== session.tabId);
+
+    if (isConcurrentTab) {
+      return {
+        ok: false,
+        clash: true,
+        reason: 'concurrent_tab',
+        current: detail.current,
+        stored: detail.stored,
+        diff: detail.diff,
+        storedSeq,
+        localSeq: session.lastKnownSeq,
+        storage: existing.storage,
+        bytes: 0,
+      };
+    }
+
+    if (detail.cmp < 0) {
+      return {
+        ok: false,
+        clash: true,
+        reason: 'progress_regression',
+        current: detail.current,
+        stored: detail.stored,
+        diff: detail.diff,
+        storedSeq,
+        localSeq: session.lastKnownSeq,
+        storage: existing.storage,
+        bytes: 0,
+      };
+    }
+  }
+
+  const nextSeq = Math.max(session.lastKnownSeq, storedSeq) + 1;
+  state._saveSeq = nextSeq;
+  state._saveTabId = session.tabId;
+
+  const encoded = encodeSave(state);
+  let cookieOk = false;
+
+  if (doc && typeof doc.cookie === 'string') {
+    const chunks = [];
+    for (let i = 0; i < encoded.length; i += CHUNK_SIZE) {
+      chunks.push(encoded.slice(i, i + CHUNK_SIZE));
+    }
+
+    const attrs = `; Max-Age=${COOKIE_MAX_AGE}; Path=/; SameSite=Lax`;
+    for (let i = 0; i < chunks.length; i++) {
+      doc.cookie = `${COOKIE_PREFIX}${i}=${encodeURIComponent(chunks[i])}${attrs}`;
+    }
+    doc.cookie = `${COOKIE_META}=${chunks.length}${attrs}`;
+
+    // Clear stale trailing chunks if save shrank
+    for (let i = chunks.length; i < chunks.length + 4; i++) {
+      doc.cookie = `${COOKIE_PREFIX}${i}=; Max-Age=0; Path=/; SameSite=Lax`;
+    }
+
+    // Verify cookie write succeeded (file:// origins may ignore cookies)
+    const verify = parseCookies(doc.cookie);
+    cookieOk = Number(verify[COOKIE_META]) === chunks.length;
+  }
+
+  // Mirror to localStorage as fallback (e.g., file:// or strict cookie settings)
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(LOCAL_KEY, encoded);
+    }
+  } catch {
+    // ignore storage quota / privacy errors
+  }
+
+  session.lastKnownSeq = nextSeq;
+  session.hasSaved = true;
+
+  return {
+    ok: cookieOk || typeof localStorage !== 'undefined',
+    clash: false,
+    saveSeq: nextSeq,
+    storage: cookieOk ? 'cookie' : 'localStorage',
+    bytes: encoded.length,
+  };
+}
+
+export const saveGame = saveToCookies;
+
+export function loadFromCookies(
+  docOrOptions = typeof document !== 'undefined' ? document : null,
+  maybeOptions = {}
+) {
+  const isOptionsArg =
+    docOrOptions &&
+    typeof docOrOptions === 'object' &&
+    !('cookie' in docOrOptions) &&
+    'session' in docOrOptions;
+  const doc = isOptionsArg
+    ? typeof document !== 'undefined'
+      ? document
+      : null
+    : docOrOptions;
+  const options = isOptionsArg ? docOrOptions : maybeOptions || {};
+  const session = resolveSession(doc, options);
+
+  const loaded = readStoredSave(doc);
+  session.lastKnownSeq = Number(loaded.state?._saveSeq) || 0;
+  session.hasSaved = false;
+  return loaded;
+}
+
+export function clearSavedData(
+  docOrOptions = typeof document !== 'undefined' ? document : null,
+  maybeOptions = {}
+) {
+  const isOptionsArg =
+    docOrOptions &&
+    typeof docOrOptions === 'object' &&
+    !('cookie' in docOrOptions) &&
+    'session' in docOrOptions;
+  const doc = isOptionsArg
+    ? typeof document !== 'undefined'
+      ? document
+      : null
+    : docOrOptions;
+  const options = isOptionsArg ? docOrOptions : maybeOptions || {};
+  const session = resolveSession(doc, options);
+
   if (doc && typeof doc.cookie === 'string') {
     const map = parseCookies(doc.cookie);
     for (const key of Object.keys(map)) {
@@ -333,4 +439,9 @@ export function clearSavedData(doc = typeof document !== 'undefined' ? document 
   } catch {
     // ignore
   }
+
+  session.lastKnownSeq = 0;
+  session.hasSaved = false;
 }
+
+export const clearCookies = clearSavedData;

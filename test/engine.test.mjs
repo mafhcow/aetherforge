@@ -44,6 +44,8 @@ import {
   saveToCookies,
   loadFromCookies,
   clearSavedData,
+  clearCookies,
+  createSaveSession,
   getSaveProgressSignature,
   compareSaveProgress,
   isSaveRegression,
@@ -1006,6 +1008,90 @@ test('multi-tab save clash protection rejects regressions, allows normal spendin
     currentValue: 1e41,
     storedValue: 1e42,
   });
+});
+
+test('optimistic concurrency control (_saveSeq + _saveTabId) catches float-identical concurrent tabs and grid-only edits', () => {
+  const doc = createMockDocument();
+
+  // 1. Single-tab repeated saves have 0 false positives
+  const sessA = createSaveSession();
+  const stateA = createInitialState(1000);
+  stateA.totalAetherAll = 1e100;
+  const s1 = saveToCookies(stateA, doc, { session: sessA });
+  assert.equal(s1.ok, true);
+  assert.equal(s1.saveSeq, 1);
+  const s2 = saveToCookies(stateA, doc, { session: sessA });
+  assert.equal(s2.ok, true);
+  assert.equal(s2.saveSeq, 2);
+
+  // 2. Close Tab A -> fresh Tab C loads & saves cleanly (0 false positives)
+  const sessC = createSaveSession();
+  const loadedC = loadFromCookies(doc, { session: sessC });
+  assert.equal(sessC.lastKnownSeq, 2);
+  assert.equal(sessC.hasSaved, false);
+  const s3 = saveToCookies(loadedC.state, doc, { session: sessC });
+  assert.equal(s3.ok, true);
+  assert.equal(s3.saveSeq, 3);
+
+  // 3. Two open tabs with float-identical 1e100 Aether (Tab B loaded at seq 3, Tab C saves seq 4)
+  const sessB = createSaveSession();
+  const loadedB = loadFromCookies(doc, { session: sessB });
+  assert.equal(sessB.lastKnownSeq, 3);
+  // Tab C makes a Grid-only edit and saves (seq 4)
+  loadedC.state.grid.cells[0] = 'catalyst';
+  const s4 = saveToCookies(loadedC.state, doc, { session: sessC });
+  assert.equal(s4.ok, true);
+  assert.equal(s4.saveSeq, 4);
+  // Tab B tries to save (same 1e100 Aether!) -> caught deterministically as concurrent_tab!
+  const clashB = saveToCookies(loadedB.state, doc, { session: sessB });
+  assert.equal(clashB.ok, false);
+  assert.equal(clashB.clash, true);
+  assert.equal(clashB.reason, 'concurrent_tab');
+  assert.equal(clashB.storedSeq, 4);
+  assert.equal(clashB.localSeq, 3);
+
+  // 4. Same-millisecond race: two tabs both have hasSaved=true at seq 4 with different tabIds
+  const sessRace = createSaveSession();
+  sessRace.lastKnownSeq = 4;
+  sessRace.hasSaved = true; // different tabId than sessC!
+  const clashRace = saveToCookies(loadedB.state, doc, { session: sessRace });
+  assert.equal(clashRace.ok, false);
+  assert.equal(clashRace.clash, true);
+  assert.equal(clashRace.reason, 'concurrent_tab');
+
+  // 5. force: true bumps max(local, stored) + 1, claims ownership, and subsequent normal saves succeed
+  const forcedB = saveToCookies(loadedB.state, doc, { session: sessB, force: true });
+  assert.equal(forcedB.ok, true);
+  assert.equal(forcedB.clash, false);
+  assert.equal(forcedB.saveSeq, 5);
+  assert.equal(sessB.lastKnownSeq, 5);
+  const followUpB = saveToCookies(loadedB.state, doc, { session: sessB });
+  assert.equal(followUpB.ok, true);
+  assert.equal(followUpB.saveSeq, 6);
+
+  // 6. Reload Stored Save (loadFromCookies) syncs Tab C's session so subsequent saves succeed
+  const reloadedC = loadFromCookies(doc, { session: sessC });
+  assert.equal(sessC.lastKnownSeq, 6);
+  assert.equal(sessC.hasSaved, false);
+  const afterReloadC = saveToCookies(reloadedC.state, doc, { session: sessC });
+  assert.equal(afterReloadC.ok, true);
+  assert.equal(afterReloadC.saveSeq, 7);
+
+  // 7. clearCookies resets session cleanly, and legacy saves without _saveSeq default to 0
+  clearCookies(doc, { session: sessC });
+  assert.equal(sessC.lastKnownSeq, 0);
+  assert.equal(sessC.hasSaved, false);
+  const legacyNoSeq = createInitialState(1000);
+  delete legacyNoSeq._saveSeq;
+  delete legacyNoSeq._saveTabId;
+  const legacyEncoded = encodeSave(legacyNoSeq);
+  doc.cookie = `af_save_0=${encodeURIComponent(legacyEncoded)}; Max-Age=3600; Path=/`;
+  doc.cookie = `af_save_meta=1; Max-Age=3600; Path=/`;
+  const loadedLegacy = loadFromCookies(doc, { session: sessC });
+  assert.equal(sessC.lastKnownSeq, 0);
+  const afterLegacy = saveToCookies(loadedLegacy.state, doc, { session: sessC });
+  assert.equal(afterLegacy.ok, true);
+  assert.equal(afterLegacy.saveSeq, 1);
 });
 
 test('offline rift combat matches online swing rate at high attack speed without 400-swing throttling', () => {

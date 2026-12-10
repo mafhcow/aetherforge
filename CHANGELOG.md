@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - _No unreleased changes yet._
 
+## [1.10.1] - 2026-12-09
+
+### Changed
+- **Optimistic Concurrency Control for Multi-Tab Save Protection**: Upgraded `save.mjs` with monotonic `_saveSeq` + per-tab `_saveTabId` session tracking alongside cascading progress checks, deterministically catching concurrent edits from another tab even when lifetime currencies are float-identical (e.g., `1e100` Aether or Grid-only layout edits) with zero single-tab false positives.
+
 ## [1.10.0] - 2026-12-09
 
 ### Added
@@ -135,7 +140,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v1.10.0...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v1.10.1...HEAD
+[1.10.1]: https://github.com/mafhcow/aetherforge/compare/v1.10.0...v1.10.1
 [1.10.0]: https://github.com/mafhcow/aetherforge/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/mafhcow/aetherforge/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/mafhcow/aetherforge/compare/v1.7.1...v1.8.0

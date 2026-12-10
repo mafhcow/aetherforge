@@ -158,7 +158,14 @@ function performSave(options = {}) {
   const res = saveToCookies(state, options);
   if (res.clash) {
     const wasClashing = Boolean(saveClash);
-    saveClash = { current: res.current, stored: res.stored, diff: res.diff || null };
+    saveClash = {
+      reason: res.reason || 'progress_regression',
+      current: res.current,
+      stored: res.stored,
+      diff: res.diff || null,
+      storedSeq: res.storedSeq ?? 0,
+      localSeq: res.localSeq ?? 0,
+    };
     if (!wasClashing) {
       showToast('Autosave paused: another tab has a newer save. Click the top-right warning to resolve.', 'warn');
     }
@@ -175,15 +182,25 @@ function openSaveClashModal() {
   if (!saveClash) return;
   const notation = state.settings.notation || 'standard';
   const d = saveClash.diff;
-  const fmtSig = (sig, diffVal) => {
-    const base = `${formatNumber(sig.value, notation, 0)} ${sig.label} (Best Zone ${sig.maxZoneAll})`;
+  const isConcurrent = saveClash.reason === 'concurrent_tab';
+  const descEl = $('clash-reason-desc');
+  if (descEl) {
+    descEl.textContent = isConcurrent
+      ? `Another tab saved a newer revision (Rev #${saveClash.storedSeq} vs this tab's Rev #${saveClash.localSeq}). Autosaving is paused here so you don't overwrite the other tab's changes.`
+      : 'Another tab or session has a more progressed save stored in your browser. Autosaving is paused in this tab to protect your progress.';
+  }
+  const fmtSig = (sig, diffVal, seq) => {
+    let base = `${formatNumber(sig.value, notation, 0)} ${sig.label} (Best Zone ${sig.maxZoneAll})`;
     if (d && d.key !== 'maxZoneAll' && d.label !== sig.label) {
-      return `${base} · ${formatNumber(diffVal, notation, 0)} ${d.label}`;
+      base += ` · ${formatNumber(diffVal, notation, 0)} ${d.label}`;
+    }
+    if (isConcurrent) {
+      base += ` [Rev #${seq}]`;
     }
     return base;
   };
-  $('clash-stored-info').textContent = fmtSig(saveClash.stored, d?.storedValue);
-  $('clash-current-info').textContent = fmtSig(saveClash.current, d?.currentValue);
+  $('clash-stored-info').textContent = fmtSig(saveClash.stored, d?.storedValue, saveClash.storedSeq);
+  $('clash-current-info').textContent = fmtSig(saveClash.current, d?.currentValue, saveClash.localSeq);
   $('save-clash-modal').classList.remove('hidden');
 }
 
