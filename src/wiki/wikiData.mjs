@@ -60,7 +60,7 @@ export const WIKI_TOPICS = [
       {
         minPhase: 3,
         heading: 'Hourly Check-Ins & Overnight Play',
-        body: 'From Phase III onward, Aetherforge transitions into a multi-week, 3-month journey across 10 Phases. Before going to sleep or work, swap to a <strong>cool (Stable) Idle Grid Loadout</strong> and switch your Rift Sector to <strong>Relic Nebula</strong> to safely farm Shards and charge Overdrive while your Temporal Incubators mature.',
+        body: 'From Phase III onward, Aetherforge opens into a deep long-form campaign across escalating Prestige layers. Before going to sleep or work, swap to a <strong>cool (Stable) Idle Grid Loadout</strong> and switch your Rift Sector to <strong>Relic Nebula</strong> to safely farm Shards and charge Overdrive while your Temporal Incubators mature.',
       },
       {
         minPhase: 6,
@@ -490,7 +490,7 @@ export const WIKI_TOPICS = [
       {
         minPhase: 11,
         heading: 'Entering the Shattered Continuum & Astral Forge (A1–A8)',
-        body: `Clearing First Continuum Zone 200 opens a <strong>one-way soft reset</strong> into <strong>The Shattered Continuum</strong> — a fresh ~90-day progression arc built around 25-cell Astral Rift Zones, <strong>Void Armaments</strong>, <strong>Chassis Evolutions</strong>, the permanent <strong>Astral Sentinel</strong> companion, a redesigned <strong>Two-Sided Thermal Circuit</strong>, and 3 new Prestige Layers. Your First Continuum conquest grants a permanent <strong>${U2_BALANCE.veteranEchoMult}× Veteran's Echo</strong> bonus.`,
+        body: `Clearing First Continuum Zone 200 opens a <strong>one-way soft reset</strong> into <strong>The Shattered Continuum</strong> — an all-new endgame progression arc built around 25-cell Astral Rift Zones, <strong>Void Armaments</strong>, <strong>Chassis Evolutions</strong>, the permanent <strong>Astral Sentinel</strong> companion, a redesigned <strong>Two-Sided Thermal Circuit</strong>, and 3 new Prestige Layers. Your First Continuum conquest grants a permanent <strong>${U2_BALANCE.veteranEchoMult}× Veteran's Echo</strong> bonus.`,
         tips: [
           '<strong>Deep Runs Win Organically:</strong> The Shattered Continuum has zero artificial run-clock multipliers. Prestige currencies scale steeply with Rift Zone depth and super-linearly with <code>log10(Run Aether)</code>, so pushing deeper Zones with Armaments and Chassis Evolutions yields far more currency/hour than 15-minute reset spam.',
           'Shattered Continuum saves rank strictly above First Continuum saves in Multi-Tab Save Clash Protection so an old First Continuum tab can never accidentally overwrite your Shattered Continuum progress.',

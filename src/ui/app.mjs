@@ -1240,11 +1240,13 @@ function bindEvents() {
       }
       const bul = line.match(/^-\s+(.+)$/);
       if (bul) {
+        const txt = bul[1].trim();
+        if (/^_?no unreleased changes yet\.?_?$/i.test(txt)) continue;
         if (!curSec) {
           curSec = { title: 'Notes', items: [] };
           curRel.sections.push(curSec);
         }
-        curSec.items.push({ text: bul[1].trim(), sub: [] });
+        curSec.items.push({ text: txt, sub: [] });
       }
     }
     const htmlParts = [];

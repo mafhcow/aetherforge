@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - _No unreleased changes yet._
 
+## [2.0.1] - 2026-12-10
+
+### Changed
+- **In-Flavor Copy Polish**: Removed meta real-world time-horizon references (e.g., `90-day`, `3-month`, `multi-week`) from player-facing UI, tooltips, tutorials, engine descriptions, and Wiki copy in favor of clean in-flavor phrasing.
+
+### Fixed
+- **In-Game Changelog Viewer**: Filtered out placeholder `_No unreleased changes yet._` bullets so empty `Unreleased` sections are hidden cleanly in the Changelog modal.
+
 ## [2.0.0] - 2026-12-10
 
 ### Added
@@ -173,7 +181,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v2.0.1...HEAD
+[2.0.1]: https://github.com/mafhcow/aetherforge/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/mafhcow/aetherforge/compare/v1.11.1...v2.0.0
 [1.11.1]: https://github.com/mafhcow/aetherforge/compare/v1.11.0...v1.11.1
 [1.11.0]: https://github.com/mafhcow/aetherforge/compare/v1.10.1...v1.11.0
