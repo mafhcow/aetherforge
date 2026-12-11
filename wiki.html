@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AETHERFORGE — Spoiler-Free Codex &amp; Wiki</title>
-  <link rel="stylesheet" href="styles.css?v=1.11.1" />
-  <link rel="stylesheet" href="wiki.css?v=1.11.1" />
+  <link rel="stylesheet" href="styles.css?v=2.0.0" />
+  <link rel="stylesheet" href="wiki.css?v=2.0.0" />
 </head>
 <body>
   <div class="wiki-shell">
@@ -15,7 +15,7 @@
         <div>
           <div class="brand-title-row">
             <h1>AETHERFORGE CODEX</h1>
-            <span class="version-badge" id="wiki-version">v1.11.1</span>
+            <span class="version-badge" id="wiki-version">v2.0.0</span>
           </div>
           <div class="subtitle" id="spoiler-status">Spoiler Shield Active</div>
         </div>
@@ -37,6 +37,33 @@
     </div>
   </div>
 
-  <script type="module" src="src/wiki/wikiApp.mjs?v=1.11.1"></script>
+  <script type="importmap">
+  {
+    "imports": {
+      "./src/engine/config.mjs": "./src/engine/config.mjs?v=2.0.0",
+      "./src/engine/engine.mjs": "./src/engine/engine.mjs?v=2.0.0",
+      "./src/engine/format.mjs": "./src/engine/format.mjs?v=2.0.0",
+      "./src/engine/grid.mjs": "./src/engine/grid.mjs?v=2.0.0",
+      "./src/engine/incubators.mjs": "./src/engine/incubators.mjs?v=2.0.0",
+      "./src/engine/migrations.mjs": "./src/engine/migrations.mjs?v=2.0.0",
+      "./src/engine/multipliers.mjs": "./src/engine/multipliers.mjs?v=2.0.0",
+      "./src/engine/prestige.mjs": "./src/engine/prestige.mjs?v=2.0.0",
+      "./src/engine/rift.mjs": "./src/engine/rift.mjs?v=2.0.0",
+      "./src/engine/save.mjs": "./src/engine/save.mjs?v=2.0.0",
+      "./src/engine/state.mjs": "./src/engine/state.mjs?v=2.0.0",
+      "./src/engine/u2Config.mjs": "./src/engine/u2Config.mjs?v=2.0.0",
+      "./src/engine/u2Engine.mjs": "./src/engine/u2Engine.mjs?v=2.0.0",
+      "./src/engine/u2Grid.mjs": "./src/engine/u2Grid.mjs?v=2.0.0",
+      "./src/ui/app.mjs": "./src/ui/app.mjs?v=2.0.0",
+      "./src/ui/renderers.mjs": "./src/ui/renderers.mjs?v=2.0.0",
+      "./src/ui/tooltip.mjs": "./src/ui/tooltip.mjs?v=2.0.0",
+      "./src/ui/tutorials.mjs": "./src/ui/tutorials.mjs?v=2.0.0",
+      "./src/ui/u2Renderers.mjs": "./src/ui/u2Renderers.mjs?v=2.0.0",
+      "./src/wiki/wikiApp.mjs": "./src/wiki/wikiApp.mjs?v=2.0.0",
+      "./src/wiki/wikiData.mjs": "./src/wiki/wikiData.mjs?v=2.0.0"
+    }
+  }
+  </script>
+  <script type="module" src="src/wiki/wikiApp.mjs?v=2.0.0"></script>
 </body>
 </html>

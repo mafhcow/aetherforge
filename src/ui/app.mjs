@@ -3,7 +3,8 @@
  * modal lifecycle, and delegated user input routing to engine actions.
  */
 
-import { BALANCE, CHALLENGES, RIFT_SECTORS } from '../engine/config.mjs';
+import { BALANCE, CHALLENGES, RIFT_SECTORS, GAME_VERSION } from '../engine/config.mjs';
+import { U2_BALANCE, U2_CHALLENGES } from '../engine/u2Config.mjs';
 import { createInitialState } from '../engine/state.mjs';
 import {
   tick,
@@ -57,6 +58,52 @@ import {
   hasTranscendenceMilestone,
   doTranscend,
   buyTranscendenceUpgrade,
+  // Universe II exports
+  canEnterUniverse2,
+  enterUniverse2,
+  computeU2Multipliers,
+  clickU2Aether,
+  buyU2Tier,
+  buyMaxU2Tiers,
+  allocateU2Focus,
+  clearAllU2Focus,
+  balanceAllU2Focus,
+  toggleU2Overdrive,
+  buyU2Armament,
+  buyU2Modulator,
+  setU2AutoArmamentMode,
+  setU2SentinelStance,
+  buildU2Constructs,
+  setU2Stance,
+  setU2Sector,
+  setU2AutoNebulaZone,
+  getU2RelicUpgradeCost,
+  buyU2RelicUpgrade,
+  getU2GridDimension,
+  placeU2GridNode,
+  swapU2GridCells,
+  clearU2Grid,
+  saveU2GridLoadout,
+  loadU2GridLoadout,
+  encodeU2GridBlueprint,
+  importU2GridBlueprint,
+  canVoidCollapse,
+  getVoidCollapseReward,
+  doVoidCollapse,
+  buyU2VoidUpgrade,
+  canAstralFracture,
+  getAstralFractureReward,
+  doAstralFracture,
+  buyU2PrismUpgrade,
+  canReckoning,
+  getReckoningReward,
+  doReckoning,
+  buyU2PearlUpgrade,
+  setU2AutoVoidMaxPct,
+  setU2AutoPrismMaxPct,
+  setU2AutoPearlMaxPct,
+  startU2Challenge,
+  abandonU2Challenge,
 } from '../engine/engine.mjs';
 import {
   encodeSave,
@@ -76,6 +123,7 @@ import {
   renderCombatBreakdown,
   renderGrid,
   invalidateGridSynergy,
+  resetU1DomCaches,
   renderIncubators,
   renderCollapse,
   renderConvergence,
@@ -85,6 +133,22 @@ import {
   renderSaveBadge,
 } from './renderers.mjs';
 import { initTooltipSystem, refreshTooltip, hideTooltip, showToast } from './tooltip.mjs';
+import {
+  renderU2Header,
+  renderU2AutomationStrip,
+  renderU2Tabs,
+  renderU2Forge,
+  renderU2Focus,
+  renderU2Rift,
+  renderU2Sentinel,
+  renderU2Grid,
+  invalidateU2GridSynergy,
+  renderU2Void,
+  renderU2Fracture,
+  renderU2Reckoning,
+  renderU2Stats,
+  resetU2DomCaches,
+} from './u2Renderers.mjs';
 import { TUTORIALS } from './tutorials.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -105,6 +169,30 @@ let tutorialQueue = [];
 let activeTutorialId = null;
 let pendingChallengeId = null;
 let pendingPrestigeLayer = null;
+let lastRenderedUniverse = 1;
+
+function isU2() {
+  return (state?.universe || 1) === 2 && Boolean(state?.u2);
+}
+
+function syncUniverseTheme() {
+  const curU = isU2() ? 2 : 1;
+  document.body.classList.toggle('universe-2', curU === 2);
+  if (curU !== lastRenderedUniverse) {
+    lastRenderedUniverse = curU;
+    resetU1DomCaches();
+    resetU2DomCaches();
+    selectedNodeId = null;
+    hoveredGridCell = null;
+    if (curU === 2) {
+      if (riftSubTab === 'incubators') switchRiftSubTab('expeditions');
+      if (!prestigeSubTab.startsWith('u2_')) switchPrestigeSubTab('u2_void');
+    } else {
+      if (riftSubTab === 'sentinel') switchRiftSubTab('expeditions');
+      if (prestigeSubTab.startsWith('u2_')) switchPrestigeSubTab('collapse');
+    }
+  }
+}
 
 function boot() {
   const loaded = loadFromCookies();
@@ -355,6 +443,37 @@ function buyMaxLoop(fn, cap = 200) {
 }
 
 function renderAll() {
+  syncUniverseTheme();
+  if (isU2()) {
+    renderU2Header(state, { lastSaveAt, lastSaveStorage, saveClash });
+    renderU2AutomationStrip(state);
+    renderU2Tabs(state, activeTab, { riftSubTab, prestigeSubTab });
+    if (activeTab === 'forge') {
+      renderU2Forge(state);
+      renderU2Focus(state);
+    } else if (activeTab === 'rift') {
+      if (riftSubTab === 'sentinel') {
+        renderU2Sentinel(state);
+      } else {
+        renderU2Rift(state);
+      }
+    } else if (activeTab === 'grid') {
+      renderU2Grid(state, selectedNodeId, hoveredGridCell);
+    } else if (activeTab === 'prestige') {
+      if (prestigeSubTab === 'u2_void') {
+        renderU2Void(state);
+      } else if (prestigeSubTab === 'u2_fracture') {
+        renderU2Fracture(state);
+      } else if (prestigeSubTab === 'u2_reckoning') {
+        renderU2Reckoning(state);
+      }
+    } else if (activeTab === 'stats') {
+      renderU2Stats(state);
+    }
+    refreshTooltip();
+    return;
+  }
+
   renderHeader(state, { lastSaveAt, lastSaveStorage, saveClash });
   renderAutomationStrip(state);
   renderTabs(state, activeTab, { riftSubTab, prestigeSubTab });
@@ -403,7 +522,8 @@ function bindEvents() {
   });
 
   $('btn-gather').addEventListener('click', () => {
-    clickAether(state);
+    if (isU2()) clickU2Aether(state);
+    else clickAether(state);
     renderAll();
   });
 
@@ -414,11 +534,12 @@ function bindEvents() {
     for (const el of $('buy-mode-group').querySelectorAll('[data-buy]')) {
       el.classList.toggle('active', el.dataset.buy === state.settings.buyMode);
     }
-    renderForge(state);
+    if (isU2()) renderU2Forge(state);
+    else renderForge(state);
   });
 
   $('btn-buy-all').addEventListener('click', () => {
-    const n = buyMaxTiers(state);
+    const n = isU2() ? buyMaxU2Tiers(state) : buyMaxTiers(state);
     if (n > 0) {
       flashElement($('btn-buy-all'));
       showToast(`Purchased ${n} Conduit${n === 1 ? '' : 's'} (Buy All).`, 'success');
@@ -427,18 +548,33 @@ function bindEvents() {
   });
 
   $('btn-focus-balance').addEventListener('click', () => {
-    balanceAllFocus(state);
-    renderFocus(state);
+    if (isU2()) {
+      balanceAllU2Focus(state);
+      renderU2Focus(state);
+    } else {
+      balanceAllFocus(state);
+      renderFocus(state);
+    }
   });
 
   $('btn-focus-clear').addEventListener('click', () => {
-    clearAllFocus(state);
-    renderFocus(state);
+    if (isU2()) {
+      clearAllU2Focus(state);
+      renderU2Focus(state);
+    } else {
+      clearAllFocus(state);
+      renderFocus(state);
+    }
   });
 
   $('btn-overdrive').addEventListener('click', () => {
-    toggleOverdrive(state);
-    renderHeader(state, { lastSaveAt, lastSaveStorage, saveClash });
+    if (isU2()) {
+      toggleU2Overdrive(state);
+      renderU2Header(state, { lastSaveAt, lastSaveStorage, saveClash });
+    } else {
+      toggleOverdrive(state);
+      renderHeader(state, { lastSaveAt, lastSaveStorage, saveClash });
+    }
   });
 
   $('save-status').addEventListener('click', () => {
@@ -469,13 +605,13 @@ function bindEvents() {
   });
 
   $('btn-build-construct').addEventListener('click', () => {
-    const n = buildConstructs(state, 1);
+    const n = isU2() ? buildU2Constructs(state, 1) : buildConstructs(state, 1);
     if (n > 0) flashElement($('btn-build-construct'));
     renderAll();
   });
 
   $('btn-build-construct-max').addEventListener('click', () => {
-    const n = buildConstructs(state, 'max');
+    const n = isU2() ? buildU2Constructs(state, 'max') : buildConstructs(state, 'max');
     if (n > 0) {
       flashElement($('btn-build-construct-max'));
       showToast(`Deployed +${n} Construct${n === 1 ? '' : 's'}.`, 'success');
@@ -489,18 +625,21 @@ function bindEvents() {
       { id: 'combat', key: 'relicCombatLvl' },
       { id: 'focus', key: 'relicFocusLvl' },
     ];
+    const riftObj = isU2() ? state.u2.rift : state.rift;
+    const costFn = isU2() ? getU2RelicUpgradeCost : getRelicUpgradeCost;
+    const buyFn = isU2() ? buyU2RelicUpgrade : buyRelicUpgrade;
     let bought = 0;
     while (bought < 200) {
       let best = null;
       let bestCost = Infinity;
       for (const t of types) {
-        const c = getRelicUpgradeCost(state.rift[t.key]);
-        if (c < bestCost && state.rift.relicShards >= c) {
+        const c = costFn(riftObj[t.key]);
+        if (c < bestCost && riftObj.relicShards >= c) {
           bestCost = c;
           best = t.id;
         }
       }
-      if (!best || !buyRelicUpgrade(state, best)) break;
+      if (!best || !buyFn(state, best)) break;
       bought++;
     }
     if (bought > 0) {
@@ -511,9 +650,11 @@ function bindEvents() {
   });
 
   $('btn-grid-clear').addEventListener('click', () => {
-    clearGrid(state);
+    if (isU2()) clearU2Grid(state);
+    else clearGrid(state);
     hoveredGridCell = null;
-    renderGrid(state, selectedNodeId, hoveredGridCell);
+    if (isU2()) renderU2Grid(state, selectedNodeId, hoveredGridCell);
+    else renderGrid(state, selectedNodeId, hoveredGridCell);
   });
 
   $('btn-grid-traces').addEventListener('click', () => {
@@ -521,19 +662,24 @@ function bindEvents() {
     state.settings.gridTraces = cur === 'subtle' ? 'hover' : 'subtle';
     flashElement($('btn-grid-traces'));
     performSave();
-    renderGrid(state, selectedNodeId, hoveredGridCell);
+    if (isU2()) renderU2Grid(state, selectedNodeId, hoveredGridCell);
+    else renderGrid(state, selectedNodeId, hoveredGridCell);
   });
 
   window.addEventListener('resize', () => {
     invalidateGridSynergy();
+    invalidateU2GridSynergy();
     if (activeTab === 'grid') {
-      renderGrid(state, selectedNodeId, hoveredGridCell);
+      if (isU2()) renderU2Grid(state, selectedNodeId, hoveredGridCell);
+      else renderGrid(state, selectedNodeId, hoveredGridCell);
     }
   });
 
   $('btn-grid-copy-bp').addEventListener('click', async () => {
-    const dim = getGridDimension(state);
-    const code = encodeGridBlueprint(state.grid.cells, dim);
+    const dim = isU2() ? getU2GridDimension(state) : getGridDimension(state);
+    const code = isU2()
+      ? encodeU2GridBlueprint(state.u2.grid.cells, dim)
+      : encodeGridBlueprint(state.grid.cells, dim);
     try {
       await navigator.clipboard.writeText(code);
       flashElement($('btn-grid-copy-bp'));
@@ -573,7 +719,8 @@ function bindEvents() {
     const id = pendingChallengeId;
     pendingChallengeId = null;
     $('challenge-confirm-modal').classList.add('hidden');
-    if (startChallenge(state, id)) {
+    const started = isU2() ? startU2Challenge(state, id) : startChallenge(state, id);
+    if (started) {
       performSave();
       switchTab('forge');
       renderAll();
@@ -583,7 +730,7 @@ function bindEvents() {
   $('btn-apply-blueprint').addEventListener('click', () => {
     const raw = $('blueprint-textarea').value.trim();
     const fb = $('blueprint-feedback');
-    const res = importGridBlueprint(state, raw);
+    const res = isU2() ? importU2GridBlueprint(state, raw) : importGridBlueprint(state, raw);
     if (!res.ok) {
       fb.classList.add('error');
       fb.textContent = res.error;
@@ -610,14 +757,16 @@ function bindEvents() {
   $('loadout-bar').addEventListener('click', (e) => {
     const loadBtn = e.target.closest('[data-loadout-load]');
     if (loadBtn) {
-      loadGridLoadout(state, loadBtn.dataset.loadoutLoad);
+      if (isU2()) loadU2GridLoadout(state, loadBtn.dataset.loadoutLoad);
+      else loadGridLoadout(state, loadBtn.dataset.loadoutLoad);
       showToast(`Loaded "${loadBtn.dataset.loadoutLoad.toUpperCase()}" Grid Loadout.`);
       renderAll();
       return;
     }
     const saveBtn = e.target.closest('[data-loadout-save]');
     if (saveBtn) {
-      saveGridLoadout(state, saveBtn.dataset.loadoutSave);
+      if (isU2()) saveU2GridLoadout(state, saveBtn.dataset.loadoutSave);
+      else saveGridLoadout(state, saveBtn.dataset.loadoutSave);
       showToast(`Saved "${saveBtn.dataset.loadoutSave.toUpperCase()}" Grid Loadout.`, 'success');
       renderAll();
     }
@@ -782,8 +931,244 @@ function bindEvents() {
   });
 
   $('btn-abandon-challenge').addEventListener('click', () => {
-    abandonChallenge(state);
+    if (isU2()) abandonU2Challenge(state);
+    else abandonChallenge(state);
     renderAll();
+  });
+
+  // Universe II One-Way Portal Modal
+  $('btn-open-u2-portal').addEventListener('click', () => {
+    if (!canEnterUniverse2(state)) return;
+    $('u2-enter-checkbox').checked = false;
+    $('btn-confirm-u2-enter').disabled = true;
+    $('u2-enter-modal').classList.remove('hidden');
+  });
+  $('btn-close-u2-enter').addEventListener('click', () => $('u2-enter-modal').classList.add('hidden'));
+  $('btn-cancel-u2-enter').addEventListener('click', () => $('u2-enter-modal').classList.add('hidden'));
+  $('u2-enter-checkbox').addEventListener('change', (e) => {
+    $('btn-confirm-u2-enter').disabled = !e.target.checked;
+  });
+  $('btn-confirm-u2-enter').addEventListener('click', () => {
+    if (!$('u2-enter-checkbox').checked || !canEnterUniverse2(state)) return;
+    if (enterUniverse2(state)) {
+      $('u2-enter-modal').classList.add('hidden');
+      performSave({ force: true });
+      switchTab('forge');
+      showToast('Entered the Shattered Continuum! Veteran\'s Echo (1.25×) active.', 'success');
+      renderAll();
+    }
+  });
+
+  // U2 Prestige Trigger Buttons (direct with confirm toast + save)
+  $('btn-u2-void').addEventListener('click', () => {
+    if (!isU2() || !canVoidCollapse(state)) return;
+    const gained = doVoidCollapse(state);
+    if (gained > 0) {
+      performSave();
+      renderAll();
+    }
+  });
+  $('btn-u2-fracture').addEventListener('click', () => {
+    if (!isU2() || !canAstralFracture(state)) return;
+    const gained = doAstralFracture(state);
+    if (gained > 0) {
+      performSave();
+      renderAll();
+    }
+  });
+  $('btn-u2-reckoning').addEventListener('click', () => {
+    if (!isU2() || !canReckoning(state)) return;
+    const gained = doReckoning(state);
+    if (gained > 0) {
+      performSave();
+      renderAll();
+    }
+  });
+
+  // U2 Armaments, Prestige Upgrades, Auto-% inputs & U2 Challenges
+  $('u2-armaments-list').addEventListener('click', (e) => {
+    if (!isU2()) return;
+    const maxBtn = e.target.closest('[data-u2-arm-max]');
+    if (maxBtn) {
+      const n = buyMaxLoop(() => buyU2Armament(state, maxBtn.dataset.u2ArmMax));
+      if (n > 0) {
+        flashElement(maxBtn);
+        showToast(`Forged +${n} Armament level${n === 1 ? '' : 's'}.`, 'success');
+      }
+      renderAll();
+      return;
+    }
+    const btn = e.target.closest('[data-u2-arm]');
+    if (!btn) return;
+    if (buyU2Armament(state, btn.dataset.u2Arm)) flashElement(btn);
+    renderAll();
+  });
+
+  $('u2-modulators-list')?.addEventListener('click', (e) => {
+    if (!isU2()) return;
+    const maxBtn = e.target.closest('[data-u2-mod-max]');
+    if (maxBtn) {
+      const n = buyMaxLoop(() => buyU2Modulator(state, maxBtn.dataset.u2ModMax));
+      if (n > 0) {
+        flashElement(maxBtn);
+        showToast(`Forged +${n} Astral Modulator level${n === 1 ? '' : 's'}.`, 'success');
+      }
+      renderAll();
+      return;
+    }
+    const btn = e.target.closest('[data-u2-mod]');
+    if (!btn) return;
+    if (buyU2Modulator(state, btn.dataset.u2Mod)) flashElement(btn);
+    renderAll();
+  });
+
+  const handleU2SentinelStanceClick = (e) => {
+    if (!isU2()) return;
+    const btn = e.target.closest('[data-u2-sentinel-stance]');
+    if (!btn) return;
+    const stanceId = btn.dataset.u2SentinelStance;
+    if (setU2SentinelStance(state, stanceId)) {
+      flashElement(btn);
+      const label = stanceId === 'vanguard' ? 'Vanguard Aura (+60% ATK / -25% HP)' : stanceId === 'bastion' ? 'Bastion Aura (+80% HP / -20% ATK)' : 'Balanced Aura';
+      showToast(`Astral Sentinel: ${label}`, 'info');
+      renderAll();
+    }
+  };
+  $('u2-sentinel-stance-grid')?.addEventListener('click', handleU2SentinelStanceClick);
+  $('u2-expedition-aura-grid')?.addEventListener('click', handleU2SentinelStanceClick);
+
+  $('u2-auto-arm-btns')?.addEventListener('click', (e) => {
+    if (!isU2()) return;
+    const btn = e.target.closest('[data-u2-arm-mode]');
+    if (!btn) return;
+    const mode = btn.dataset.u2ArmMode;
+    if (setU2AutoArmamentMode(state, mode)) {
+      flashElement(btn);
+      showToast(`Auto-Armament Priority: ${mode.charAt(0).toUpperCase() + mode.slice(1)}`, 'info');
+      renderAll();
+    }
+  });
+
+  const handleU2AutoToggle = (toggle) => {
+    const k = toggle.dataset.u2AutoToggle;
+    const prev = state.u2.autoEnabled[k] !== false;
+    state.u2.autoEnabled[k] = !prev;
+    flashElement(toggle);
+    showToast(`Automation (${k}) ${state.u2.autoEnabled[k] ? 'ENABLED' : 'PAUSED'}.`, state.u2.autoEnabled[k] ? 'success' : 'info');
+    renderAll();
+  };
+
+  $('u2-void-upgrades-list').addEventListener('click', (e) => {
+    if (!isU2()) return;
+    const toggle = e.target.closest('[data-u2-auto-toggle]');
+    if (toggle) { handleU2AutoToggle(toggle); return; }
+    const maxBtn = e.target.closest('[data-u2-void-up-max]');
+    if (maxBtn) {
+      const n = buyMaxLoop(() => buyU2VoidUpgrade(state, maxBtn.dataset.u2VoidUpMax));
+      if (n > 0) { flashElement(maxBtn); showToast(`Purchased +${n} Void Upgrade level${n === 1 ? '' : 's'}.`, 'success'); }
+      renderAll();
+      return;
+    }
+    const btn = e.target.closest('[data-u2-void-up]');
+    if (btn && buyU2VoidUpgrade(state, btn.dataset.u2VoidUp)) flashElement(btn);
+    renderAll();
+  });
+
+  $('u2-prism-upgrades-list').addEventListener('click', (e) => {
+    if (!isU2()) return;
+    const toggle = e.target.closest('[data-u2-auto-toggle]');
+    if (toggle) { handleU2AutoToggle(toggle); return; }
+    const maxBtn = e.target.closest('[data-u2-prism-up-max]');
+    if (maxBtn) {
+      const n = buyMaxLoop(() => buyU2PrismUpgrade(state, maxBtn.dataset.u2PrismUpMax));
+      if (n > 0) { flashElement(maxBtn); showToast(`Purchased +${n} Astral Prism Upgrade level${n === 1 ? '' : 's'}.`, 'success'); }
+      renderAll();
+      return;
+    }
+    const btn = e.target.closest('[data-u2-prism-up]');
+    if (btn && buyU2PrismUpgrade(state, btn.dataset.u2PrismUp)) flashElement(btn);
+    renderAll();
+  });
+
+  $('u2-pearl-upgrades-list').addEventListener('click', (e) => {
+    if (!isU2()) return;
+    const toggle = e.target.closest('[data-u2-auto-toggle]');
+    if (toggle) { handleU2AutoToggle(toggle); return; }
+    const maxBtn = e.target.closest('[data-u2-pearl-up-max]');
+    if (maxBtn) {
+      const n = buyMaxLoop(() => buyU2PearlUpgrade(state, maxBtn.dataset.u2PearlUpMax));
+      if (n > 0) { flashElement(maxBtn); showToast(`Purchased +${n} Entropy Pearl Upgrade level${n === 1 ? '' : 's'}.`, 'success'); }
+      renderAll();
+      return;
+    }
+    const btn = e.target.closest('[data-u2-pearl-up]');
+    if (btn && buyU2PearlUpgrade(state, btn.dataset.u2PearlUp)) flashElement(btn);
+    renderAll();
+  });
+
+  const applyU2AutoVoidPct = () => {
+    if (!isU2()) return;
+    const inp = $('input-u2-auto-void-pct');
+    const stored = setU2AutoVoidMaxPct(state, Number(inp.value));
+    inp.value = String(stored);
+    inp.blur();
+    flashElement($('btn-u2-auto-void-pct-set'));
+    showToast(`Auto-Void max spend set to <= ${stored}% of Void Shards.`, 'success');
+    performSave();
+    renderAll();
+  };
+  $('btn-u2-auto-void-pct-set').addEventListener('click', applyU2AutoVoidPct);
+  $('input-u2-auto-void-pct').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); applyU2AutoVoidPct(); } });
+
+  const applyU2AutoPrismPct = () => {
+    if (!isU2()) return;
+    const inp = $('input-u2-auto-prism-pct');
+    const stored = setU2AutoPrismMaxPct(state, Number(inp.value));
+    inp.value = String(stored);
+    inp.blur();
+    flashElement($('btn-u2-auto-prism-pct-set'));
+    showToast(`Auto-Prisms max spend set to <= ${stored}% of Astral Prisms.`, 'success');
+    performSave();
+    renderAll();
+  };
+  $('btn-u2-auto-prism-pct-set').addEventListener('click', applyU2AutoPrismPct);
+  $('input-u2-auto-prism-pct').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); applyU2AutoPrismPct(); } });
+
+  const applyU2AutoPearlPct = () => {
+    if (!isU2()) return;
+    const inp = $('input-u2-auto-pearl-pct');
+    const stored = setU2AutoPearlMaxPct(state, Number(inp.value));
+    inp.value = String(stored);
+    inp.blur();
+    flashElement($('btn-u2-auto-pearl-pct-set'));
+    showToast(`Auto-Pearls max spend set to <= ${stored}% of Entropy Pearls.`, 'success');
+    performSave();
+    renderAll();
+  };
+  $('btn-u2-auto-pearl-pct-set')?.addEventListener('click', applyU2AutoPearlPct);
+  $('input-u2-auto-pearl-pct')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); applyU2AutoPearlPct(); } });
+
+  $('u2-challenges-list').addEventListener('click', (e) => {
+    if (!isU2()) return;
+    const btn = e.target.closest('[data-u2-challenge]');
+    if (!btn || btn.disabled) return;
+    const ch = U2_CHALLENGES.find((c) => c.id === btn.dataset.u2Challenge);
+    if (!ch) return;
+    pendingChallengeId = ch.id;
+    $('chal-confirm-title').textContent = `⚠ Enter ${ch.name}`;
+    $('chal-confirm-desc').textContent = ch.desc;
+    $('chal-confirm-goal').textContent = `Goal: Clear Astral Rift Zone ${ch.goalZone}`;
+    $('chal-confirm-reward').textContent = `Permanent Reward: ${ch.rewardDesc}`;
+    const notice = $('chal-confirm-shards');
+    if (canVoidCollapse(state)) {
+      const reward = getVoidCollapseReward(state);
+      notice.className = 'chal-shard-notice safe';
+      notice.textContent = `You will automatically harvest +${formatNumber(reward, state.settings.notation || 'standard', 0)} Void Shards before entering.`;
+    } else {
+      notice.className = 'chal-shard-notice warn';
+      notice.textContent = `Warning: You haven't reached Astral Zone ${U2_BALANCE.voidCollapseZone} yet — this run will yield 0 Void Shards!`;
+    }
+    $('challenge-confirm-modal').classList.remove('hidden');
   });
 
   $('notation-group').addEventListener('click', (e) => {
@@ -813,6 +1198,107 @@ function bindEvents() {
   $('btn-close-save').addEventListener('click', () => $('save-modal').classList.add('hidden'));
   $('btn-close-offline').addEventListener('click', () => $('offline-modal').classList.add('hidden'));
   $('btn-ok-offline').addEventListener('click', () => $('offline-modal').classList.add('hidden'));
+
+  // In-game Changelog modal (fetches ./CHANGELOG.md live, cached after first load)
+  let cachedChangelogHtml = null;
+  const escHtml = (s) =>
+    String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  const fmtInlineMd = (raw) =>
+    escHtml(raw)
+      .replace(/`([^`]+)`/g, '<code class="cl-body-code">$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+
+  const renderChangelogMarkdown = (md) => {
+    const lines = String(md || '').split(/\r?\n/);
+    const releases = [];
+    let curRel = null;
+    let curSec = null;
+    for (const line of lines) {
+      const h2 = line.match(/^##\s+\[([^\]]+)\](?:\s*-\s*(.+))?$/);
+      if (h2) {
+        curRel = { version: h2[1].trim(), date: (h2[2] || '').trim(), sections: [] };
+        releases.push(curRel);
+        curSec = null;
+        continue;
+      }
+      if (!curRel) continue;
+      const h3 = line.match(/^###\s+(.+)$/);
+      if (h3) {
+        curSec = { title: h3[1].trim(), items: [] };
+        curRel.sections.push(curSec);
+        continue;
+      }
+      const sub = line.match(/^\s{2,}-\s+(.+)$/);
+      if (sub && curSec && curSec.items.length > 0) {
+        curSec.items[curSec.items.length - 1].sub.push(sub[1].trim());
+        continue;
+      }
+      const bul = line.match(/^-\s+(.+)$/);
+      if (bul) {
+        if (!curSec) {
+          curSec = { title: 'Notes', items: [] };
+          curRel.sections.push(curSec);
+        }
+        curSec.items.push({ text: bul[1].trim(), sub: [] });
+      }
+    }
+    const htmlParts = [];
+    for (const rel of releases) {
+      const nonEmptySecs = rel.sections.filter((s) => s.items.length > 0);
+      if (nonEmptySecs.length === 0) continue;
+      const verLabel = rel.version.toLowerCase() === 'unreleased' ? 'Unreleased (Dev)' : `v${rel.version.replace(/^v/i, '')}`;
+      const secHtml = nonEmptySecs
+        .map((sec) => {
+          const slug = sec.title.toLowerCase().replace(/[^a-z]/g, '');
+          const itemsHtml = sec.items
+            .map((it) => {
+              const subHtml =
+                it.sub.length > 0
+                  ? `<ul class="cl-sublist">${it.sub.map((sb) => `<li>${fmtInlineMd(sb)}</li>`).join('')}</ul>`
+                  : '';
+              return `<li>${fmtInlineMd(it.text)}${subHtml}</li>`;
+            })
+            .join('');
+          return `<div class="cl-section"><span class="cl-sec-pill cl-sec-${escHtml(slug)}">${escHtml(sec.title)}</span><ul class="cl-list">${itemsHtml}</ul></div>`;
+        })
+        .join('');
+      htmlParts.push(
+        `<article class="cl-release"><div class="cl-release-head"><span class="cl-ver-pill">${escHtml(verLabel)}</span>${rel.date ? `<span class="cl-date">${escHtml(rel.date)}</span>` : ''}</div>${secHtml}</article>`
+      );
+    }
+    return htmlParts.join('') || '<p class="muted">No changelog entries found.</p>';
+  };
+
+  const openChangelogModal = async () => {
+    const modal = $('changelog-modal');
+    const body = $('changelog-body');
+    const verBadge = $('changelog-current-ver');
+    if (!modal || !body) return;
+    if (verBadge) verBadge.textContent = `v${GAME_VERSION}`;
+    modal.classList.remove('hidden');
+    if (cachedChangelogHtml) {
+      body.innerHTML = cachedChangelogHtml;
+      return;
+    }
+    body.innerHTML = '<p class="muted">Loading release notes...</p>';
+    try {
+      const res = await fetch(`./CHANGELOG.md?v=${encodeURIComponent(GAME_VERSION)}`, { cache: 'no-cache' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const md = await res.text();
+      cachedChangelogHtml = renderChangelogMarkdown(md);
+      body.innerHTML = cachedChangelogHtml;
+    } catch {
+      body.innerHTML = `<div class="cl-fallback"><p>Unable to load <code>CHANGELOG.md</code> directly from this origin.</p><p style="margin-top:8px;"><a href="https://github.com/mafhcow/aetherforge/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer" style="color:var(--cyan);">Open full Changelog on GitHub ↗</a></p></div>`;
+    }
+  };
+  $('btn-open-changelog')?.addEventListener('click', openChangelogModal);
+  $('btn-close-changelog')?.addEventListener('click', () => $('changelog-modal')?.classList.add('hidden'));
+  $('btn-ok-changelog')?.addEventListener('click', () => $('changelog-modal')?.classList.add('hidden'));
   $('btn-close-combat-breakdown').addEventListener('click', () => $('combat-breakdown-modal').classList.add('hidden'));
   $('btn-ok-combat-breakdown').addEventListener('click', () => $('combat-breakdown-modal').classList.add('hidden'));
   $('btn-close-tutorial').addEventListener('click', dismissTutorial);
@@ -864,6 +1350,16 @@ function bindEvents() {
 
   // Automation status strip quick toggles
   $('auto-strip-pills').addEventListener('click', (e) => {
+    const u2Btn = e.target.closest('[data-u2-auto-toggle]');
+    if (u2Btn && isU2()) {
+      const k = u2Btn.dataset.u2AutoToggle;
+      state.u2.autoEnabled[k] = state.u2.autoEnabled[k] === false ? true : false;
+      const on = state.u2.autoEnabled[k];
+      flashElement(u2Btn);
+      showToast(`Automation (${k}) ${on ? 'ENABLED' : 'PAUSED'}.`, on ? 'success' : 'info');
+      renderAll();
+      return;
+    }
     const btn = e.target.closest('[data-auto-toggle]');
     if (!btn) return;
     const k = btn.dataset.autoToggle;
@@ -993,20 +1489,27 @@ function bindEvents() {
 
     const key = e.key.toLowerCase();
     if (key === 'm') {
-      const n = buyMaxTiers(state);
+      const n = isU2() ? buyMaxU2Tiers(state) : buyMaxTiers(state);
       if (n > 0) showToast(`Purchased ${n} Conduit${n === 1 ? '' : 's'} (Buy All).`, 'success');
       renderAll();
-    } else if (key === 'b' && state.milestones.focusUnlocked) {
-      balanceAllFocus(state);
+    } else if (key === 'b' && (isU2() || state.milestones.focusUnlocked)) {
+      if (isU2()) {
+        balanceAllU2Focus(state);
+        renderU2Focus(state);
+      } else {
+        balanceAllFocus(state);
+        renderFocus(state);
+      }
       showToast('Balanced Focus Pool evenly across channels.');
-      renderFocus(state);
     } else if (key === 'o') {
-      const on = toggleOverdrive(state);
+      const on = isU2() ? toggleU2Overdrive(state) : toggleOverdrive(state);
       showToast(on ? 'Temporal Overdrive ENGAGED (3.5×).' : 'Temporal Overdrive paused.');
-      renderHeader(state, { lastSaveAt, lastSaveStorage, saveClash });
+      if (isU2()) renderU2Header(state, { lastSaveAt, lastSaveStorage, saveClash });
+      else renderHeader(state, { lastSaveAt, lastSaveStorage, saveClash });
     } else if (e.code === 'Space' && activeTab === 'forge') {
       e.preventDefault();
-      clickAether(state);
+      if (isU2()) clickU2Aether(state);
+      else clickAether(state);
       renderAll();
     } else if (key >= '1' && key <= '5') {
       const visibleTabs = [...document.querySelectorAll('#main-tabs .tab:not(.hidden)')];
@@ -1071,43 +1574,51 @@ function bindEvents() {
   $('tiers-list').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-tier-buy]');
     if (!btn) return;
-    buyTier(state, Number(btn.dataset.tierBuy), state.settings.buyMode);
+    if (isU2()) buyU2Tier(state, Number(btn.dataset.tierBuy), state.settings.buyMode);
+    else buyTier(state, Number(btn.dataset.tierBuy), state.settings.buyMode);
     renderAll();
   });
 
   $('focus-list').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-focus-ch]');
     if (!btn) return;
-    allocateFocus(state, btn.dataset.focusCh, Number(btn.dataset.focusDelta));
-    renderFocus(state);
+    if (isU2()) {
+      allocateU2Focus(state, btn.dataset.focusCh, Number(btn.dataset.focusDelta));
+      renderU2Focus(state);
+    } else {
+      allocateFocus(state, btn.dataset.focusCh, Number(btn.dataset.focusDelta));
+      renderFocus(state);
+    }
   });
 
   $('sector-grid').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-sector]');
     if (!btn) return;
     const secId = btn.dataset.sector;
-    const res = setSector(state, secId);
+    const res = isU2() ? setU2Sector(state, secId) : setSector(state, secId);
+    const curZ = isU2() ? state.u2.rift.zone : state.rift.zone;
     const secName = RIFT_SECTORS.find((s) => s.id === secId)?.name || secId;
     if (res === 'queued') {
       flashElement(btn);
-      showToast(
-        secId === 'nebula'
-          ? `Queued ${secName} — will stay on Zone ${state.rift.zone} after Boss clear or respawn.`
-          : `Queued ${secName} — activates on next Zone clear or squad respawn.`,
-        'info'
-      );
+      showToast(`Queued ${secName} — activates on next Zone clear or squad respawn.`, 'info');
     } else if (res === 'applied') {
       flashElement(btn);
-      showToast(`Switched Rift Sector to ${secName}.`, 'success');
+      showToast(
+        secId === 'nebula'
+          ? `Switched to ${secName} immediately (Zone ${curZ} enemy refreshed).`
+          : `Switched Rift Sector to ${secName}.`,
+        'success'
+      );
     }
-    renderRift(state);
+    if (isU2()) renderU2Rift(state);
+    else renderRift(state);
   });
 
   const applyAutoNebulaInput = () => {
     const input = $('input-auto-nebula');
     const raw = input.value.trim();
     const val = raw === '' ? 0 : Number(raw);
-    const stored = setAutoNebulaZone(state, val);
+    const stored = isU2() ? setU2AutoNebulaZone(state, val) : setAutoNebulaZone(state, val);
     input.value = stored > 0 ? String(stored) : '';
     input.blur();
     flashElement($('btn-auto-nebula-set'));
@@ -1127,7 +1638,8 @@ function bindEvents() {
     }
   });
   $('btn-auto-nebula-clear').addEventListener('click', () => {
-    setAutoNebulaZone(state, 0);
+    if (isU2()) setU2AutoNebulaZone(state, 0);
+    else setAutoNebulaZone(state, 0);
     $('input-auto-nebula').value = '';
     flashElement($('btn-auto-nebula-clear'));
     showToast('Auto-Nebula turned OFF.', 'info');
@@ -1138,14 +1650,20 @@ function bindEvents() {
   $('stance-grid').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-stance]');
     if (!btn) return;
-    setStance(state, btn.dataset.stance);
-    renderRift(state);
+    if (isU2()) {
+      setU2Stance(state, btn.dataset.stance);
+      renderU2Rift(state);
+    } else {
+      setStance(state, btn.dataset.stance);
+      renderRift(state);
+    }
   });
 
   $('relic-list').addEventListener('click', (e) => {
+    const buyFn = isU2() ? buyU2RelicUpgrade : buyRelicUpgrade;
     const maxBtn = e.target.closest('[data-relic-max]');
     if (maxBtn) {
-      const n = buyMaxLoop(() => buyRelicUpgrade(state, maxBtn.dataset.relicMax));
+      const n = buyMaxLoop(() => buyFn(state, maxBtn.dataset.relicMax));
       if (n > 0) {
         flashElement(maxBtn);
         showToast(`Upgraded Relic (${maxBtn.dataset.relicMax}) +${n}.`, 'success');
@@ -1155,7 +1673,7 @@ function bindEvents() {
     }
     const btn = e.target.closest('[data-relic]');
     if (!btn) return;
-    if (buyRelicUpgrade(state, btn.dataset.relic)) flashElement(btn);
+    if (buyFn(state, btn.dataset.relic)) flashElement(btn);
     renderAll();
   });
 
@@ -1164,7 +1682,8 @@ function bindEvents() {
     if (!item || item.classList.contains('locked')) return;
     const id = item.dataset.nodeId;
     selectedNodeId = selectedNodeId === id ? null : id;
-    renderGrid(state, selectedNodeId, hoveredGridCell);
+    if (isU2()) renderU2Grid(state, selectedNodeId, hoveredGridCell);
+    else renderGrid(state, selectedNodeId, hoveredGridCell);
   });
 
   $('resonance-grid').addEventListener('pointerover', (e) => {
@@ -1172,14 +1691,16 @@ function bindEvents() {
     const next = cell ? Number(cell.dataset.cell) : null;
     if (next !== hoveredGridCell) {
       hoveredGridCell = next;
-      renderGrid(state, selectedNodeId, hoveredGridCell);
+      if (isU2()) renderU2Grid(state, selectedNodeId, hoveredGridCell);
+      else renderGrid(state, selectedNodeId, hoveredGridCell);
     }
   });
 
   $('resonance-grid').addEventListener('pointerleave', () => {
     if (hoveredGridCell !== null) {
       hoveredGridCell = null;
-      renderGrid(state, selectedNodeId, hoveredGridCell);
+      if (isU2()) renderU2Grid(state, selectedNodeId, hoveredGridCell);
+      else renderGrid(state, selectedNodeId, hoveredGridCell);
     }
   });
 
@@ -1198,7 +1719,8 @@ function bindEvents() {
     const cell = e.target.closest('[data-cell]');
     if (!cell) return;
     const idx = Number(cell.dataset.cell);
-    if (!state.grid.cells[idx]) {
+    const cellsArr = isU2() ? state.u2.grid.cells : state.grid.cells;
+    if (!cellsArr[idx]) {
       e.preventDefault();
       return;
     }
@@ -1266,14 +1788,15 @@ function bindEvents() {
 
     let changed = false;
     if (payload.type === 'cell' && Number.isInteger(payload.idx)) {
-      changed = swapGridCells(state, payload.idx, toIdx);
+      changed = isU2() ? swapU2GridCells(state, payload.idx, toIdx) : swapGridCells(state, payload.idx, toIdx);
       if (changed) {
         flashElement(cell);
         const srcCell = $('resonance-grid').querySelector(`[data-cell="${payload.idx}"]`);
-        if (srcCell && state.grid.cells[payload.idx]) flashElement(srcCell);
+        const cellsArr = isU2() ? state.u2.grid.cells : state.grid.cells;
+        if (srcCell && cellsArr[payload.idx]) flashElement(srcCell);
       }
     } else if (payload.type === 'palette' && payload.nodeId) {
-      changed = placeGridNode(state, toIdx, payload.nodeId);
+      changed = isU2() ? placeU2GridNode(state, toIdx, payload.nodeId) : placeGridNode(state, toIdx, payload.nodeId);
       if (changed) flashElement(cell);
     }
 
@@ -1291,8 +1814,10 @@ function bindEvents() {
     const cell = e.target.closest('[data-cell]');
     if (!cell) return;
     const idx = Number(cell.dataset.cell);
-    if (selectedNodeId) placeGridNode(state, idx, selectedNodeId);
-    else if (state.grid.cells[idx]) placeGridNode(state, idx, null);
+    const cellsArr = isU2() ? state.u2.grid.cells : state.grid.cells;
+    const placeFn = isU2() ? placeU2GridNode : placeGridNode;
+    if (selectedNodeId) placeFn(state, idx, selectedNodeId);
+    else if (cellsArr[idx]) placeFn(state, idx, null);
     renderAll();
   });
 
@@ -1300,7 +1825,8 @@ function bindEvents() {
     const cell = e.target.closest('[data-cell]');
     if (!cell) return;
     e.preventDefault();
-    placeGridNode(state, Number(cell.dataset.cell), null);
+    if (isU2()) placeU2GridNode(state, Number(cell.dataset.cell), null);
+    else placeGridNode(state, Number(cell.dataset.cell), null);
     renderAll();
   });
 

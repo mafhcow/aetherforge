@@ -10,6 +10,7 @@ import {
   ETERNITY_UPGRADES,
   TRANSCENDENCE_UPGRADES,
 } from './config.mjs';
+import { mergeU2WithDefaults } from './u2Engine.mjs';
 
 export function createInitialState(now = Date.now()) {
   const focusAllocated = {};
@@ -50,6 +51,9 @@ export function createInitialState(now = Date.now()) {
 
   return {
     version: SAVE_VERSION,
+    universe: 1,
+    u1Legacy: null,
+    u2: null,
     createdAt: now,
     lastTickAt: now,
     totalPlayTime: 0,
@@ -213,6 +217,9 @@ export function mergeWithDefaults(raw) {
     ...base,
     ...raw,
     version: SAVE_VERSION,
+    universe: raw.universe === 2 ? 2 : 1,
+    u1Legacy: raw.u1Legacy && typeof raw.u1Legacy === 'object' ? { ...raw.u1Legacy } : null,
+    u2: raw.u2 && typeof raw.u2 === 'object' ? mergeU2WithDefaults(raw.u2) : null,
     tiers: FORGE_TIERS.map((_, i) => ({
       amount: Number(raw.tiers?.[i]?.amount) || 0,
       bought: Number(raw.tiers?.[i]?.bought) || 0,

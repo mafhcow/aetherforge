@@ -3,8 +3,8 @@
  * Tuned and verified via sim/simulate.mjs across a 100-day human-schedule simulation.
  */
 
-export const GAME_VERSION = '1.11.1';
-export const SAVE_VERSION = 5;
+export const GAME_VERSION = '2.0.0';
+export const SAVE_VERSION = 6;
 
 export const FORGE_TIERS = [
   {
@@ -753,7 +753,7 @@ export const ETERNITY_UPGRADES = [
   {
     id: 'eternal_ascendance',
     name: 'Eternal Ascendance',
-    desc: '3.2× Forge Output & 2.8× Construct Power per level.',
+    desc: '3.2× Forge Output & 4.25× Construct Power per level.',
     baseCost: 1,
     costScale: 3.2,
     maxLevel: 20,
@@ -777,7 +777,7 @@ export const ETERNITY_UPGRADES = [
   {
     id: 'spire_breaker',
     name: 'Spire Breaker',
-    desc: 'Reduces Rift enemy wall exponent beyond Zone 25 and grants 2.6× Construct Power/lv.',
+    desc: 'Reduces Rift enemy wall exponent beyond Zone 25 and grants 6.8× Construct Power per level.',
     baseCost: 2,
     costScale: 3.4,
     maxLevel: 12,
@@ -816,7 +816,7 @@ export const ETERNITY_MILESTONES = [
     count: 8,
     id: 'spire_surge',
     title: '8 Eternities: Spire Surge',
-    desc: 'Constructs skip up to 5 cells on overkill & start runs at 1e6 Aether.',
+    desc: 'Constructs skip +4 extra cells on 5× overkill (stacking up to 9 skipped) & start runs at 1e6 Aether.',
   },
 ];
 
@@ -864,7 +864,7 @@ export const TRANSCENDENCE_UPGRADES = [
   {
     id: 'omega_resonance',
     name: 'Omega Resonance',
-    desc: 'All Resonance Grid nodes are +75% stronger & +45% Cosmic Cores per level.',
+    desc: 'All Resonance Grid nodes are +75% stronger & 1.45× Cosmic Cores per level.',
     baseCost: 3,
     costScale: 3.1,
     maxLevel: 20,
@@ -891,7 +891,7 @@ export const TRANSCENDENCE_MILESTONES = [
     count: 2,
     id: 'keep_eternity',
     title: '2 Transcendences: Eternal Memory',
-    desc: 'Start every Transcendence with 50 Eternity Essence, 500 Chronons, and keep Eternity Milestones active.',
+    desc: 'Start every Transcendence with 50 Eternity Essence, 500 Chronons, 1,000 Singularity Shards, and keep Eternity Milestones active.',
   },
   {
     count: 4,
@@ -903,7 +903,7 @@ export const TRANSCENDENCE_MILESTONES = [
     count: 8,
     id: 'omega_surge',
     title: '8 Transcendences: Omega Surge',
-    desc: 'Constructs skip up to 9 cells on overkill & start runs at 1e18 Aether.',
+    desc: 'Constructs skip +4 more cells on 5× overkill (stacking up to 9 skipped) & start runs at 1e18 Aether.',
   },
 ];
 

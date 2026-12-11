@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AETHERFORGE — Incremental Stellar Engine</title>
-  <link rel="stylesheet" href="styles.css?v=1.11.1" />
+  <link rel="stylesheet" href="styles.css?v=2.0.0" />
 </head>
 <body>
   <div id="app">
@@ -14,7 +14,8 @@
         <div>
           <div class="brand-title-row">
             <h1>AETHERFORGE</h1>
-            <span class="version-badge" id="game-version">v1.11.1</span>
+            <button type="button" id="btn-open-changelog" class="version-badge version-pill" data-tip-title="View Changelog" data-tip-body="Click to inspect Aetherforge's release history and recent changes."><span id="game-version">v2.0.0</span></button>
+            <span class="badge u2-badge hidden" id="hdr-u2-badge">✦ Shattered Continuum</span>
           </div>
           <div class="subtitle" id="phase-label">Phase I · The Ignition</div>
         </div>
@@ -55,6 +56,30 @@
           <span class="res-label">Cosmic Cores</span>
           <span class="res-val" id="hdr-cores">0</span>
           <span class="res-rate" id="hdr-cores-next">+0 on Transcend</span>
+        </div>
+
+        <div class="res-pill rose hidden" id="hdr-u2-dust-pill">
+          <span class="res-label">Void Dust</span>
+          <span class="res-val" id="hdr-u2-dust">0</span>
+          <span class="res-rate" id="hdr-u2-dust-sub">Armaments</span>
+        </div>
+
+        <div class="res-pill purple hidden" id="hdr-u2-void-pill">
+          <span class="res-label">Void Shards</span>
+          <span class="res-val" id="hdr-u2-void">0</span>
+          <span class="res-rate" id="hdr-u2-void-next">+0 on Void</span>
+        </div>
+
+        <div class="res-pill cosmic hidden" id="hdr-u2-prism-pill">
+          <span class="res-label">Astral Prisms</span>
+          <span class="res-val" id="hdr-u2-prism">0</span>
+          <span class="res-rate" id="hdr-u2-prism-next">+0 on Fracture</span>
+        </div>
+
+        <div class="res-pill gold hidden" id="hdr-u2-pearl-pill">
+          <span class="res-label">Entropy Pearls</span>
+          <span class="res-val" id="hdr-u2-pearl">0</span>
+          <span class="res-rate" id="hdr-u2-pearl-next">+0 on Reckon</span>
         </div>
       </div>
 
@@ -150,6 +175,7 @@
         <div class="subtabs hidden" id="rift-subtabs">
           <button class="subtab active" data-rift-sub="expeditions" id="subtab-rift-expeditions">⚔ Expeditions</button>
           <button class="subtab" data-rift-sub="incubators" id="subtab-rift-incubators">◷ Incubators</button>
+          <button class="subtab hidden" data-rift-sub="sentinel" id="subtab-rift-sentinel">★ Astral Sentinel</button>
         </div>
 
         <div class="sub-panel active" id="rift-sub-expeditions">
@@ -190,6 +216,9 @@
                   <div class="hp-fill enemy" id="rift-enemy-hp-bar"></div>
                 </div>
                 <div class="hp-text" id="rift-enemy-hp-text">0 / 0 HP</div>
+                <div class="u2-boss-arch-row hidden" id="u2-boss-archetype-row">
+                  <span class="badge u2-arch-badge" id="u2-boss-archetype-badge"></span>
+                </div>
               </div>
             </div>
 
@@ -208,6 +237,11 @@
             <div class="stance-section">
               <div class="section-label">Squad Stance</div>
               <div class="stance-grid" id="stance-grid"></div>
+            </div>
+
+            <div class="stance-section hidden" id="u2-expedition-aura-section">
+              <div class="section-label">Astral Sentinel Aura (Counter Bosses)</div>
+              <div class="u2-aura-grid" id="u2-expedition-aura-grid"></div>
             </div>
 
             <div class="construct-actions">
@@ -233,6 +267,51 @@
             <div class="relic-list" id="relic-list"></div>
           </div>
         </div>
+
+        <!-- U2-ONLY MID-RUN SYSTEMS: VOID ARMAMENTS + CHASSIS EVOLUTION -->
+        <div class="split-2 hidden" id="u2-rift-extras" style="margin-top:16px;">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Void Armaments</h2>
+                <p class="muted">Forge mid-run gear with Astral Aether &amp; Void Dust. Resets on Prestige.</p>
+              </div>
+              <span class="badge rose" id="u2-arm-dust-badge">0 Dust</span>
+            </div>
+            <div class="u2-auto-arm-bar hidden" id="u2-auto-arm-bar">
+              <span class="muted small">Auto-Forge Priority:</span>
+              <div class="u2-auto-arm-btns" id="u2-auto-arm-btns"></div>
+            </div>
+            <div id="u2-armaments-list" class="perks-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Chassis Evolution &amp; Mastery</h2>
+                <p class="muted">Unlock Mk.I–Mk.V Construct chassis mid-run by pushing Rift Zones &amp; forging Armaments.</p>
+              </div>
+              <span class="badge amber" id="u2-mastery-badge">Mastery: ×1.00</span>
+            </div>
+            <div class="chassis-banner" id="u2-chassis-active"></div>
+            <div id="u2-chassis-list" class="perks-list" style="margin-top:10px;"></div>
+          </div>
+        </div>
+
+        <!-- PHASE XIV+: ASTRAL MODULATORS (Z80+, Void Dust + Astral Prisms) -->
+        <div class="card hidden" id="u2-modulators-card" style="margin-top:16px;">
+          <div class="card-header">
+            <div>
+              <h2>✦ Astral Modulators</h2>
+              <p class="muted">Forge high-tier Resonance Modulators with Void Dust &amp; Astral Prisms to shatter the Phase XIV Wall (Z80–109). Resets on Singularity Reckoning.</p>
+            </div>
+            <div class="header-actions-inline">
+              <span class="badge rose" id="u2-mod-dust-badge">0 Dust</span>
+              <span class="badge cosmic" id="u2-mod-prism-badge">0 Prisms</span>
+            </div>
+          </div>
+          <div id="u2-modulators-list" class="perks-list"></div>
+        </div>
         </div>
 
         <div class="sub-panel" id="rift-sub-incubators">
@@ -248,6 +327,49 @@
               </div>
             </div>
             <div id="incubators-list" class="incubators-list"></div>
+          </div>
+        </div>
+
+        <!-- U2 ASTRAL SENTINEL SUB-TAB (Replaces Incubators in Universe II) -->
+        <div class="sub-panel" id="rift-sub-sentinel">
+          <div class="prestige-hero cosmic-glow">
+            <div>
+              <h2>★ The Astral Sentinel <span class="badge cosmic" id="u2-sentinel-lvl-badge">Lv.0</span></h2>
+              <p class="muted" id="u2-sentinel-desc">Permanent companion that gains Astral XP from every Astral Rift Boss cleared — scaling steeply with Zone depth and persisting through ALL Prestiges!</p>
+            </div>
+            <div class="prestige-cta">
+              <div class="badge" id="u2-sentinel-power-badge">1.00× Forge &amp; Combat</div>
+              <div class="muted small" id="u2-sentinel-boss-xp">Next Boss XP: +0</div>
+            </div>
+          </div>
+          <div class="card" style="margin-bottom:16px;">
+            <div class="focus-row-head" style="margin-bottom:6px;">
+              <strong>Astral XP Progress</strong>
+              <span class="muted small" id="u2-sentinel-xp-text">0 / 1.00K XP</span>
+            </div>
+            <div class="focus-bar-track">
+              <div class="focus-bar-fill" id="u2-sentinel-xp-bar" style="background:linear-gradient(90deg, #8b5cf6, #f43f5e, #fbbf24); width:0%;"></div>
+            </div>
+          </div>
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-header" style="margin-bottom:8px;">
+              <div>
+                <h2>Tactical Aura Stance</h2>
+                <p class="muted">Swap anytime to counter rotating Astral Zone Boss archetypes (Juggernaut, Void Reaper, Entropy Leech, Astral Warden).</p>
+              </div>
+              <span class="badge cosmic" id="u2-sentinel-stance-badge">Balanced Aura</span>
+            </div>
+            <div class="u2-aura-grid" id="u2-sentinel-stance-grid"></div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Astral Sentinel Perks</h2>
+                <p class="muted">Permanent milestones unlocked as your Sentinel levels up.</p>
+              </div>
+              <span class="badge cosmic" id="u2-sentinel-total-xp">Total XP: 0</span>
+            </div>
+            <div id="u2-sentinel-milestones" class="perks-list"></div>
           </div>
         </div>
       </section>
@@ -327,6 +449,9 @@
           <button class="subtab hidden" data-prestige-sub="convergence" id="subtab-prestige-convergence">✺ Convergence</button>
           <button class="subtab hidden" data-prestige-sub="eternity" id="subtab-prestige-eternity">☀ Eternity</button>
           <button class="subtab hidden" data-prestige-sub="transcendence" id="subtab-prestige-transcendence">🌌 Transcendence</button>
+          <button class="subtab hidden" data-prestige-sub="u2_void" id="subtab-prestige-u2_void">✦ Void Collapse &amp; Trials</button>
+          <button class="subtab hidden" data-prestige-sub="u2_fracture" id="subtab-prestige-u2_fracture">◇ Astral Fracture</button>
+          <button class="subtab hidden" data-prestige-sub="u2_reckoning" id="subtab-prestige-u2_reckoning">✺ Singularity Reckoning</button>
         </div>
 
         <div class="sub-panel active" id="prestige-sub-collapse">
@@ -461,6 +586,17 @@
           </div>
         </div>
 
+        <div id="u2-portal-card" class="prestige-hero u2-portal-glow hidden">
+          <div>
+            <h2>🌌 SHATTER REALITY · THE SHATTERED CONTINUUM</h2>
+            <p class="muted">Cross the Astral Rift for a permanent one-way soft reset beyond the First Continuum into an all-new 90-day endgame featuring geometric Thermal Circuits, Void Armaments, Chassis Evolutions (Mk.I–Mk.V), and the Astral Sentinel! Keeps Core Automations + a permanent <strong>1.25× Veteran's Echo</strong>.</p>
+          </div>
+          <div class="prestige-cta">
+            <button id="btn-open-u2-portal" class="btn-u2-portal">Enter the Shattered Continuum →</button>
+            <div class="muted small">Permanent One-Way Soft Reset</div>
+          </div>
+        </div>
+
         <div class="prestige-hero cosmic-glow">
           <div>
             <h2 class="title-with-help">Cosmic Transcendence <button class="btn-help-q" data-tutorial="transcendence" title="Cosmic Transcendence Guide">?</button></h2>
@@ -497,6 +633,155 @@
             <div id="transcend-milestones-list" class="perks-list"></div>
           </div>
         </div>
+        </div>
+
+        <!-- U2 PRESTIGE LAYER 1: VOID COLLAPSE & U2 CHALLENGES -->
+        <div class="sub-panel" id="prestige-sub-u2_void">
+          <div class="prestige-hero purple-glow">
+            <div>
+              <h2>✦ Void Collapse</h2>
+              <p class="muted">Reset Astral Aether, Conduits, Void Dust, Armaments, Focus levels, and Rift Zone to harvest <strong>Void Shards</strong>. Deeper Zones &amp; Run Aether scale Shards organically!</p>
+            </div>
+            <div class="prestige-cta">
+              <button id="btn-u2-void" class="btn-prestige">
+                Trigger Void Collapse (<span id="u2-void-reward">0</span> Shards)
+              </button>
+              <div class="muted small" id="u2-void-req">Requires Astral Rift Zone 15 cleared</div>
+            </div>
+          </div>
+
+          <div class="split-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Void Upgrades &amp; Milestones</h2>
+                  <p class="muted">Permanent Void upgrades across collapses. Automation &amp; Grid expansions persist!</p>
+                </div>
+                <span class="badge purple" id="u2-void-shards-avail">0 Shards</span>
+              </div>
+              <div class="auto-nebula-row hidden" id="u2-auto-void-pct-row">
+                <label for="input-u2-auto-void-pct" class="muted small">Auto-Void max spend:</label>
+                <input type="number" id="input-u2-auto-void-pct" class="input-compact" style="width:58px;" min="1" max="100" step="1" placeholder="50" />
+                <span class="muted small">%</span>
+                <button class="chip accent" id="btn-u2-auto-void-pct-set">Set</button>
+                <span class="badge purple" id="u2-auto-void-pct-status">&lt;= 50%</span>
+              </div>
+              <div id="u2-void-upgrades-list" class="perks-list"></div>
+              <h3 style="margin:14px 0 8px; font-size:14px;">Void Milestones <span class="badge" id="u2-void-count-badge">0 Collapses</span></h3>
+              <div id="u2-void-milestones-list" class="perks-list"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Shattered Trials</h2>
+                  <p class="muted">8 constrained Astral runs granting permanent global multipliers.</p>
+                </div>
+              </div>
+              <div id="u2-challenges-list" class="challenges-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- U2 PRESTIGE LAYER 2: ASTRAL FRACTURE -->
+        <div class="sub-panel" id="prestige-sub-u2_fracture">
+          <div class="prestige-hero cosmic-glow">
+            <div>
+              <h2>◇ Astral Fracture</h2>
+              <p class="muted">Fracture reality at Astral Zone 45 &amp; 1e19 Aether. Resets Void Collapse upgrades (keeps Automation, Grid Expansions, Trials &amp; Astral Sentinel) for permanent <strong>Astral Prisms</strong>.</p>
+            </div>
+            <div class="prestige-cta">
+              <button id="btn-u2-fracture" class="btn-transcend">
+                Trigger Astral Fracture (<span id="u2-fracture-reward">0</span> Prisms)
+              </button>
+              <div class="muted small" id="u2-fracture-req">Requires Astral Zone 45 &amp; 1e19 Aether</div>
+            </div>
+          </div>
+
+          <div class="split-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Astral Prism Upgrades</h2>
+                  <p class="muted">Shatter the Zone 45 wall and expand to the 5×5 Astral Matrix.</p>
+                </div>
+                <span class="badge cosmic" id="u2-prisms-avail">0 Prisms</span>
+              </div>
+              <div class="auto-nebula-row hidden" id="u2-auto-prism-pct-row">
+                <label for="input-u2-auto-prism-pct" class="muted small">Auto-Prisms max spend:</label>
+                <input type="number" id="input-u2-auto-prism-pct" class="input-compact" style="width:58px;" min="1" max="100" step="1" placeholder="100" />
+                <span class="muted small">%</span>
+                <button class="chip accent" id="btn-u2-auto-prism-pct-set">Set</button>
+                <span class="badge cosmic" id="u2-auto-prism-pct-status">&lt;= 100%</span>
+              </div>
+              <div id="u2-prism-upgrades-list" class="perks-list"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Fracture Milestones</h2>
+                  <p class="muted">Permanent milestones unlocked by total Astral Fractures.</p>
+                </div>
+                <span class="badge cosmic" id="u2-fracture-count-badge">0 Fractures</span>
+              </div>
+              <div id="u2-prism-milestones-list" class="perks-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- U2 PRESTIGE LAYER 3: SINGULARITY RECKONING -->
+        <div class="sub-panel" id="prestige-sub-u2_reckoning">
+          <div id="u2-omega-victory-banner" class="prestige-hero gold-glow hidden">
+            <div>
+              <h2>★ THE TRUE OMEGA CONQUERED (ASTRAL ZONE 200+) ★</h2>
+              <p class="muted">You have mastered the Shattered Continuum and conquered the True Omega! Endless Astral scaling is now unlocked.</p>
+            </div>
+          </div>
+
+          <div class="prestige-hero gold-glow">
+            <div>
+              <h2>✺ Singularity Reckoning</h2>
+              <p class="muted">Reckon the Shattered Continuum at Astral Zone 110 &amp; 1e46 Aether. Resets Void &amp; Fracture (keeps Automation, Grid Expansions, Trials &amp; Astral Sentinel) for permanent <strong>Entropy Pearls</strong>.</p>
+            </div>
+            <div class="prestige-cta">
+              <button id="btn-u2-reckoning" class="btn-eternity">
+                Trigger Reckoning (<span id="u2-reckoning-reward">0</span> Pearls)
+              </button>
+              <div class="muted small" id="u2-reckoning-req">Requires Astral Zone 110 &amp; 1e46 Aether</div>
+            </div>
+          </div>
+
+          <div class="split-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Entropy Pearl Upgrades</h2>
+                  <p class="muted">Unlock the 6×6 &amp; 7×7 Astral Matrices, Parallel Circuits, Auto-Pearls, and shatter the Zone 200 True Omega!</p>
+                </div>
+                <span class="badge amber" id="u2-pearls-avail">0 Pearls</span>
+              </div>
+              <div class="auto-nebula-row hidden" id="u2-auto-pearl-pct-row">
+                <label for="input-u2-auto-pearl-pct" class="muted small">Auto-Pearls max spend:</label>
+                <input type="number" id="input-u2-auto-pearl-pct" class="input-compact" style="width:58px;" min="1" max="100" step="1" placeholder="100" />
+                <span class="muted small">%</span>
+                <button class="chip accent" id="btn-u2-auto-pearl-pct-set">Set</button>
+                <span class="badge amber" id="u2-auto-pearl-pct-status">&lt;= 100%</span>
+              </div>
+              <div id="u2-pearl-upgrades-list" class="perks-list"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Reckoning Milestones</h2>
+                  <p class="muted">Ultimate milestones unlocked by total Singularity Reckonings.</p>
+                </div>
+                <span class="badge amber" id="u2-reckoning-count-badge">0 Reckonings</span>
+              </div>
+              <div id="u2-pearl-milestones-list" class="perks-list"></div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -537,6 +822,13 @@
           <div class="card">
             <div class="card-header">
               <h2>Architect's Chronicle</h2>
+            </div>
+            <div id="u1-legacy-card" class="chal-confirm-box hidden" style="margin-bottom:12px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <strong style="color:var(--amber);">★ First Continuum Legacy Chronicle</strong>
+                <span class="badge amber">Veteran's Echo 1.25×</span>
+              </div>
+              <div class="muted small" id="u1-legacy-summary"></div>
             </div>
             <ul class="chronicle-list" id="chronicle-list"></ul>
           </div>
@@ -668,6 +960,31 @@
     </div>
   </div>
 
+  <!-- UNIVERSE II ONE-WAY ENTRY MODAL -->
+  <div id="u2-enter-modal" class="modal-backdrop hidden">
+    <div class="modal prestige-confirm-modal theme-cosmic">
+      <div class="modal-head">
+        <h3 style="color:#e879f9;">🌌 Shatter Reality — Enter the Shattered Continuum</h3>
+        <button id="btn-close-u2-enter" class="chip">✕</button>
+      </div>
+      <p class="muted" style="line-height:1.5; margin-bottom:10px;">
+        Crossing into <strong>the Shattered Continuum</strong> is a <strong>permanent one-way soft reset</strong> beyond the First Continuum into an all-new 90-day endgame with fresh rules, 12 geometric Thermal Circuit nodes, Void Armaments, Chassis Evolutions (Mk.I–Mk.V), and the Astral Sentinel.
+      </p>
+      <div class="chal-confirm-box" style="margin-bottom:12px;">
+        <div class="pr-confirm-line"><strong>Resets:</strong> <span class="muted">All First Continuum currencies, Conduits, Focus levels, Rift Zones, Grid, Incubators, and Prestige layers.</span></div>
+        <div class="pr-confirm-line" style="margin-top:6px;"><strong>Keeps Forever:</strong> <span class="muted">Core QoL Automations (Auto-Forge, Auto-Deploy, Smart Focus, Auto-Relics), your <strong>First Continuum Legacy Chronicle</strong>, and a permanent <strong>1.25× Veteran's Echo</strong>!</span></div>
+      </div>
+      <label class="wipe-confirm-check">
+        <input type="checkbox" id="u2-enter-checkbox" />
+        <span>I understand this permanently transitions my save into the Shattered Continuum (Tip: Export a First Continuum backup first if you'd like to keep one!).</span>
+      </label>
+      <div class="modal-footer">
+        <button id="btn-cancel-u2-enter" class="btn-ghost">Cancel</button>
+        <button id="btn-confirm-u2-enter" class="btn-u2-portal" disabled>Shatter Reality — Enter the Shattered Continuum</button>
+      </div>
+    </div>
+  </div>
+
   <!-- PRESTIGE CONFIRMATION MODAL -->
   <div id="prestige-confirm-modal" class="modal-backdrop hidden">
     <div class="modal prestige-confirm-modal" id="pr-confirm-dialog">
@@ -735,6 +1052,26 @@
     </div>
   </div>
 
+  <!-- CHANGELOG MODAL -->
+  <div id="changelog-modal" class="modal-backdrop hidden">
+    <div class="modal modal-wide changelog-modal">
+      <div class="modal-head">
+        <div class="changelog-head-title">
+          <h3>✦ Aetherforge Changelog</h3>
+          <span class="badge" id="changelog-current-ver">v2.0.0</span>
+        </div>
+        <button id="btn-close-changelog" class="chip">✕</button>
+      </div>
+      <div id="changelog-body" class="changelog-body">
+        <p class="muted">Loading release notes...</p>
+      </div>
+      <div class="modal-footer">
+        <a href="https://github.com/mafhcow/aetherforge/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer" class="btn-ghost changelog-gh-link">View on GitHub ↗</a>
+        <button id="btn-ok-changelog" class="btn-primary">Close</button>
+      </div>
+    </div>
+  </div>
+
   <!-- OFFLINE WELCOME BACK MODAL -->
   <div id="offline-modal" class="modal-backdrop hidden">
     <div class="modal">
@@ -749,6 +1086,33 @@
     </div>
   </div>
 
-  <script type="module" src="src/ui/app.mjs?v=1.11.1"></script>
+  <script type="importmap">
+  {
+    "imports": {
+      "./src/engine/config.mjs": "./src/engine/config.mjs?v=2.0.0",
+      "./src/engine/engine.mjs": "./src/engine/engine.mjs?v=2.0.0",
+      "./src/engine/format.mjs": "./src/engine/format.mjs?v=2.0.0",
+      "./src/engine/grid.mjs": "./src/engine/grid.mjs?v=2.0.0",
+      "./src/engine/incubators.mjs": "./src/engine/incubators.mjs?v=2.0.0",
+      "./src/engine/migrations.mjs": "./src/engine/migrations.mjs?v=2.0.0",
+      "./src/engine/multipliers.mjs": "./src/engine/multipliers.mjs?v=2.0.0",
+      "./src/engine/prestige.mjs": "./src/engine/prestige.mjs?v=2.0.0",
+      "./src/engine/rift.mjs": "./src/engine/rift.mjs?v=2.0.0",
+      "./src/engine/save.mjs": "./src/engine/save.mjs?v=2.0.0",
+      "./src/engine/state.mjs": "./src/engine/state.mjs?v=2.0.0",
+      "./src/engine/u2Config.mjs": "./src/engine/u2Config.mjs?v=2.0.0",
+      "./src/engine/u2Engine.mjs": "./src/engine/u2Engine.mjs?v=2.0.0",
+      "./src/engine/u2Grid.mjs": "./src/engine/u2Grid.mjs?v=2.0.0",
+      "./src/ui/app.mjs": "./src/ui/app.mjs?v=2.0.0",
+      "./src/ui/renderers.mjs": "./src/ui/renderers.mjs?v=2.0.0",
+      "./src/ui/tooltip.mjs": "./src/ui/tooltip.mjs?v=2.0.0",
+      "./src/ui/tutorials.mjs": "./src/ui/tutorials.mjs?v=2.0.0",
+      "./src/ui/u2Renderers.mjs": "./src/ui/u2Renderers.mjs?v=2.0.0",
+      "./src/wiki/wikiApp.mjs": "./src/wiki/wikiApp.mjs?v=2.0.0",
+      "./src/wiki/wikiData.mjs": "./src/wiki/wikiData.mjs?v=2.0.0"
+    }
+  }
+  </script>
+  <script type="module" src="src/ui/app.mjs?v=2.0.0"></script>
 </body>
 </html>

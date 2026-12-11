@@ -121,6 +121,17 @@ const MIGRATIONS = {
     next.seenTutorials = seen;
     return next;
   },
+
+  // v5 -> v6: Add Universe II schema fields (universe, u1Legacy, u2); existing U1 saves default to universe: 1 untouched.
+  5: (raw) => {
+    return {
+      ...raw,
+      version: 6,
+      universe: raw.universe === 2 ? 2 : 1,
+      u1Legacy: raw.u1Legacy || null,
+      u2: raw.u2 || null,
+    };
+  },
 };
 
 /**

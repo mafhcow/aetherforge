@@ -10,6 +10,7 @@
  */
 
 import { BALANCE, SAVE_VERSION } from '../engine/config.mjs';
+import { U2_BALANCE } from '../engine/u2Config.mjs';
 import { formatNumber } from '../engine/format.mjs';
 
 export const PHASES = [
@@ -22,7 +23,15 @@ export const PHASES = [
   { id: 7, roman: 'VII', name: 'The Singularity Spire', summary: 'Conquering Zone 100 & Unlocking Cosmic Transcendence.' },
   { id: 8, roman: 'VIII', name: 'Cosmic Transcendence', summary: 'Cosmic Cores, 6×6 Grid Matrix VI, Auto-Relics, T11–T12 & Cosmic Trials.' },
   { id: 9, roman: 'IX', name: 'Parallel Continuum', summary: 'Parallel Timeline III (Idle + Harvest active), Timeline Anchors & T13.' },
-  { id: 10, roman: 'X', name: 'Omega Horizon', summary: 'T14 Omega Singularity, Omega Cores, Zone 200 Victory & Endless Omega.' },
+  { id: 10, roman: 'X', name: 'Omega Horizon', summary: 'T14 Omega Singularity, Omega Cores, Zone 200 Victory & Shattered Continuum Portal.' },
+  { id: 11, roman: 'XI', universe: 2, name: 'Shattered Awakening', summary: 'Enter the Shattered Continuum: Astral Forge (A1–A8), Void Armaments, Chassis Evolutions & Astral Sentinel (Z1–14).' },
+  { id: 12, roman: 'XII', universe: 2, name: 'Void Collapse', summary: 'Void Shards (Z15–44), Astral Matrix IV (4×4), Auto-Armaments & Tier-1 Shattered Trials.' },
+  { id: 13, roman: 'XIII', universe: 2, name: 'Astral Fracture', summary: 'Astral Prisms (Z45–79), Void Wall Breaker, Sentinel Beacons, 5×5 Matrix V & Tier-2 Trials.' },
+  { id: 14, roman: 'XIV', universe: 2, name: 'The Resonance Forge', summary: 'Astral Modulators (Z80–109), Phase Inverters, Void Bridges & Mk.IV Astral Titan.' },
+  { id: 15, roman: 'XV', universe: 2, name: 'Singularity Reckoning', summary: 'Entropy Pearls (Z110–139), Astral Wall Breaker, 6×6 Matrix VI, Entropy Heart & Mk.V Sovereign.' },
+  { id: 16, roman: 'XVI', universe: 2, name: 'Parallel Astral Circuits', summary: 'Passive Idle (50%) & Harvest (40%) Astral Circuits & Auto-Modulators (Z140–164).' },
+  { id: 17, roman: 'XVII', universe: 2, name: 'The Entropy Crucible', summary: '7×7 Astral Matrix VII (49 cells), Thermal Dynamo, Singularity Lens, Auto-Pearls & Tier-3 Gauntlets (Z165–184).' },
+  { id: 18, roman: 'XVIII', universe: 2, name: 'The True Omega', summary: 'A8 Omega Loom & Final Push through the Omega Wall to Astral Zone 200 Victory (Z185–200+).' },
 ];
 
 export const WIKI_TOPICS = [
@@ -128,7 +137,7 @@ export const WIKI_TOPICS = [
         tips: [
           'Use <strong>Anomaly Breach</strong> when you heavily out-stat enemies to leap +2 Zones per Boss clear — note that Breach <strong>cannot skip over every-5th-Zone Big Bosses</strong> (Z5, Z10, Z15…) and will stop directly on them so you must defeat them.',
           'Switch to <strong>Relic Nebula</strong> before sleeping or working to safely farm 2.8× Relic Shards and +50% Overdrive charge without getting stuck.',
-          'Switching Sectors mid-zone queues the new route until your next Zone clear or squad respawn (preventing mid-fight HP or free-skip exploits). Queuing <strong>Relic Nebula</strong> mid-zone keeps you on the current Zone at Cell 1 after the Boss dies instead of advancing past it.',
+          'Switching to <strong>Relic Nebula</strong> applies <strong>immediately</strong> (spawning a fresh Relic Nebula enemy on the current cell so there is no HP-carryover exploit). Switching mid-zone to Core Corridor or Anomaly Breach queues the new route until your next Zone clear or squad respawn.',
           'Set <strong>Auto-Nebula at Zone X</strong> below the Rift Sectors bar to automatically enter Relic Nebula upon reaching your target farming Zone (persists across prestiges!).',
         ],
       },
@@ -468,7 +477,282 @@ export const WIKI_TOPICS = [
       {
         minPhase: 10,
         heading: 'Omega Horizon (Zone 200 Victory & Endless Omega)',
-        body: 'Zones 166–200 form the grand finale of Aetherforge. Unlock <strong>Omega Singularity (T14)</strong> and <strong>Omega Singularity Core</strong> nodes at Zone 172, stack <strong>Horizon Breaker</strong> and <strong>Omega Resonance</strong>, and run all three Grid Loadouts simultaneously via Parallel Timeline III to shatter <strong>Zone 200 Omega Victory</strong> and enter <strong>Endless Omega</strong> mode!',
+        body: 'Zones 166–200 form the grand finale of the First Continuum. Unlock <strong>Omega Singularity (T14)</strong> and <strong>Omega Singularity Core</strong> nodes at Zone 172, stack <strong>Horizon Breaker</strong> and <strong>Omega Resonance</strong>, and run all three Grid Loadouts simultaneously via Parallel Timeline III to shatter <strong>Zone 200 Omega Victory</strong> — unlocking both <strong>Endless Omega</strong> and the one-way portal into <strong>The Shattered Continuum</strong>!',
+      },
+    ],
+  },
+  {
+    id: 'u2_overview',
+    title: 'The Shattered Continuum',
+    icon: '🌌',
+    minPhase: 11,
+    sections: [
+      {
+        minPhase: 11,
+        heading: 'Entering the Shattered Continuum & Astral Forge (A1–A8)',
+        body: `Clearing First Continuum Zone 200 opens a <strong>one-way soft reset</strong> into <strong>The Shattered Continuum</strong> — a fresh ~90-day progression arc built around 25-cell Astral Rift Zones, <strong>Void Armaments</strong>, <strong>Chassis Evolutions</strong>, the permanent <strong>Astral Sentinel</strong> companion, a redesigned <strong>Two-Sided Thermal Circuit</strong>, and 3 new Prestige Layers. Your First Continuum conquest grants a permanent <strong>${U2_BALANCE.veteranEchoMult}× Veteran's Echo</strong> bonus.`,
+        tips: [
+          '<strong>Deep Runs Win Organically:</strong> The Shattered Continuum has zero artificial run-clock multipliers. Prestige currencies scale steeply with Rift Zone depth and super-linearly with <code>log10(Run Aether)</code>, so pushing deeper Zones with Armaments and Chassis Evolutions yields far more currency/hour than 15-minute reset spam.',
+          'Shattered Continuum saves rank strictly above First Continuum saves in Multi-Tab Save Clash Protection so an old First Continuum tab can never accidentally overwrite your Shattered Continuum progress.',
+        ],
+        tableType: 'u2_tiers',
+      },
+    ],
+  },
+  {
+    id: 'u2_progression',
+    title: 'Armaments, Chassis & Sentinel',
+    icon: '⚔',
+    minPhase: 11,
+    sections: [
+      {
+        minPhase: 11,
+        heading: 'Void Armaments (4 Mid-Run Gear Slots)',
+        body: 'Shattered Continuum Constructs forge 4 mid-run <strong>Void Armaments</strong> using both <strong>Run Aether</strong> and <strong>Void Dust</strong> dropped by Astral Rift enemies. Armament levels reset on prestige, giving every deep run an organic mid-run power curve. Once you unlock <strong>Automation: Auto-Armaments</strong> in Void Collapse, you can switch its priority mode between <strong>Balanced</strong> (cheapest), <strong>Offense</strong> (Astral Edge / Chrono Thrusters / Entropy Siphon), and <strong>Defense</strong> (Obsidian Aegis / Entropy Siphon) to counter tough Bosses!',
+        tableType: 'u2_armaments',
+      },
+      {
+        minPhase: 11,
+        heading: 'Chassis Evolutions (Mk.I – Mk.V)',
+        body: 'As your squad reaches higher Rift Zones and accumulates <strong>Total Armament Levels</strong> within a run, your Constructs automatically evolve through 5 Chassis Marks with transformative combat mechanics:',
+        tableType: 'u2_chassis',
+      },
+      {
+        minPhase: 11,
+        heading: 'The Astral Sentinel & Tactical Auras',
+        body: `The Shattered Continuum replaces the First Continuum's Temporal Incubators with <strong>The Astral Sentinel</strong> — a permanent XP-leveling companion that persists across <em>all</em> Shattered prestiges! Clearing Astral Rift Bosses grants <strong>Astral XP</strong> (<code>${U2_BALANCE.sentinelXpBase} × ${U2_BALANCE.sentinelXpZoneGrowth}^(Zone − ${U2_BALANCE.sentinelXpZoneBase}) × sentinelXpMult</code>), and each level grants a multiplicative <strong>${U2_BALANCE.sentinelPowerPerLevel}× Forge &amp; Construct Power</strong> plus permanent milestone perks. Switch the Sentinel's <strong>Tactical Aura</strong> anytime to trade Attack for HP (or vice versa):`,
+        tableTypes: ['u2_sentinel_stances', 'u2_sentinel_milestones'],
+      },
+      {
+        minPhase: 11,
+        heading: '4 Rotating Astral Boss Archetypes',
+        body: 'Every Shattered Continuum Zone Boss (Cell 25) rotates through 4 distinct tactical archetypes by <code>Zone % 4</code>, making both Construct HP and Damage essential throughout Zones 1–200:',
+        tableType: 'u2_boss_archetypes',
+        tips: [
+          'Counter <strong>Juggernauts</strong> with <strong>Vanguard</strong> Sentinel Aura + Offense Armaments; counter high-ATK <strong>Void Reapers</strong> and regenerating <strong>Entropy Leeches</strong> with <strong>Bastion</strong> Sentinel Aura, Obsidian Aegis, and a Supercooled Astral Circuit.',
+          '<strong>Astral Wardens</strong> (every 4th Zone) drop <strong>2× Void Dust</strong> and <strong>2× Astral Sentinel XP</strong> — pushing past a Warden before prestiging pays huge permanent dividends!',
+        ],
+      },
+      {
+        minPhase: 14,
+        heading: 'Astral Modulators (Phase XIV · Zone 80+)',
+        body: 'Reaching Astral Zone 80 unlocks 4 mid-run <strong>Astral Modulators</strong> forged with <strong>Void Dust</strong> and <strong>Astral Prisms</strong>. Modulators shatter the Phase XIV Resonance Wall (Z80–109), persist across Void Collapse and Astral Fracture, and reset on Singularity Reckoning (automated via <strong>Auto-Modulators</strong> in Phase XVI!):',
+        tableType: 'u2_modulators',
+      },
+    ],
+  },
+  {
+    id: 'u2_grid',
+    title: 'Astral Thermal Circuit',
+    icon: '❖',
+    minPhase: 11,
+    sections: [
+      {
+        minPhase: 11,
+        heading: 'Two-Sided Thermal Load & 16 Geometric Nodes',
+        body: 'Unlike the First Continuum, the Shattered Continuum features a <strong>meaningful two-sided Thermal system</strong>: running <strong>Overheated (Net Heat &gt; 0)</strong> cuts BOTH Construct HP and Forge Output by <code>-12%</code> per Heat (floor <code>0.15×</code>), and reaching <strong>Net Heat ≥ +6</strong> triggers <strong>Thermal Throttling</strong> (halving all Phase Amplifiers, Diagonal Prisms, and Line Resonators!). Conversely, cooling to <strong>Net Heat ≤ −3</strong> activates <strong>Cryo-Superconductivity</strong> (<code>+15%</code> Circuit &amp; <code>+20%</code> HP at −3, scaling linearly to <strong>+30% Circuit &amp; +40% HP at −6</strong>).',
+        tips: [
+          '<strong>Cryo Sinks</strong> (<code>-2 Heat</code>) also chill each orthogonally adjacent node by <code>-1 Heat</code> (down to 0) — making Supercooled (<code>-6</code>) layouts dramatically stronger than blindly stacking Heat!',
+          '<strong>Void Hermit</strong> gives <code>+140%</code> Construct Power &amp; <code>+80%</code> Forge ONLY with <strong>0 orthogonal neighbors</strong> — buff it diagonally with <strong>Diagonal Prisms</strong> or from afar with <strong>Line Resonators</strong> without breaking isolation!',
+          'Copy any <code>AFG2:...</code> blueprint below and paste it directly into the Astral Circuit.',
+        ],
+        circuits: [
+          {
+            id: 'u2_p11_push',
+            universe: 2,
+            name: '3×3 SA Supercooled Push',
+            role: 'Astral Push Loadout · 3×3',
+            dim: 3,
+            note: 'Simulated-Annealing optimized 3×3 starter Push (Forge 1.78× · ATK 2.30× · HP 4.40× · NetHeat -6 Supercooled). Three Cryo Sinks chill adjacent nodes to full Cryo-Superconductivity.',
+            cells: [
+              'cryo_sink', 'void_blade_node', 'cryo_sink',
+              'aegis_lattice', 'aegis_lattice', 'void_blade_node',
+              'aegis_lattice', 'cryo_sink', 'astral_conduit',
+            ],
+          },
+        ],
+        tableType: 'u2_nodes',
+      },
+      {
+        minPhase: 12,
+        heading: '4×4 Astral Matrix IV & Diagonal Hermit Synergies',
+        body: 'Expanding to <strong>4×4 (16 cells)</strong> via Void Collapse unlocks room for <strong>Diagonal Prisms</strong> (Z18), <strong>Echo Prisms</strong> (Z24), and isolated <strong>Void Hermits</strong> (Z32) while maintaining full <code>-6</code> Cryo-Superconductivity.',
+        circuits: [
+          {
+            id: 'u2_p12_push',
+            universe: 2,
+            name: '4×4 SA Supercooled Hermit Push',
+            role: 'Astral Push Loadout · 4×4',
+            dim: 4,
+            note: 'SA-optimized 4×4 Push (Forge 4.38× · ATK 4.61× · HP 5.95× · NetHeat -7 Supercooled). Isolates Void Hermit with 0 orthogonal neighbors while Cryo Sinks & Echo Prism supercharge Forge and Combat.',
+            cells: [
+              'aegis_lattice', 'cryo_sink', 'aegis_lattice', null,
+              'echo_prism', 'cryo_sink', null, 'void_hermit',
+              'void_blade_node', 'astral_conduit', 'astral_conduit', null,
+              'cryo_sink', 'astral_conduit', 'cryo_sink', 'void_blade_node',
+            ],
+          },
+        ],
+      },
+      {
+        minPhase: 13,
+        heading: '5×5 Astral Matrix V, Line Resonators & Sentinel Beacons',
+        body: 'Astral Fracture unlocks <strong>5×5 (25 cells)</strong> and <strong>Sentinel Beacons</strong> (Z55, <code>-1 Heat</code>, <code>+35%</code> Astral Sentinel XP, <code>÷1.15</code> Armament costs). Pair <strong>Line Resonators</strong> (Z45, +18% to entire Row &amp; Column) with Cryo Sinks and Sentinel Beacons.',
+        circuits: [
+          {
+            id: 'u2_p13_push',
+            universe: 2,
+            name: '5×5 SA Triple-Hermit & Sentinel Push',
+            role: 'Astral Push Loadout · 5×5 (Sentinel Lv.5+)',
+            dim: 5,
+            note: 'SA-optimized 5×5 Push (Forge 4.12× · ATK 7.11× · HP 10.04× · NetHeat -6 Supercooled). Runs 3 isolated Void Hermits along the top row plus 4 Sentinel Beacons to skyrocket Boss XP & Armament discounts.',
+            cells: [
+              'void_hermit', null, 'void_hermit', null, 'void_hermit',
+              null, 'cryo_sink', null, 'cryo_sink', null,
+              'cryo_sink', 'cryo_sink', 'sentinel_beacon', 'sentinel_beacon', 'dust_harvester',
+              'dust_harvester', 'sentinel_beacon', 'sentinel_beacon', 'aegis_lattice', 'void_blade_node',
+              null, null, null, null, null,
+            ],
+          },
+        ],
+      },
+      {
+        minPhase: 14,
+        heading: 'Phase Inverters & Void Bridges (Phase XIV · Zone 80+)',
+        body: 'Clearing Astral Zone 80 unlocks two advanced geometric Circuit Nodes: <strong>Phase Inverters</strong> (convert each orthogonally adjacent Cryo Sink into <code>+55%</code> Forge &amp; Combat, or absorb <code>-1</code> Heat from hot neighbors) and <strong>Void Bridges</strong> (relay <code>50%</code> of orthogonal amplifier buffs across opposite sides <code>L↔R</code> and <code>T↔B</code> — even across empty cells into an isolated Void Hermit!).',
+        circuits: [
+          {
+            id: 'u2_p14_phase_inv_push',
+            universe: 2,
+            name: '5×5 SA Phase Inverter & Beam Push',
+            role: 'Astral Push Loadout · 5×5 (Sentinel Lv.5+)',
+            dim: 5,
+            note: 'SA-optimized Phase XIV 5×5 Push (Forge 5.30× · ATK 6.29× · HP 7.42× · NetHeat -10 Supercooled · RawHeat 25). Three Phase Inverters flanked by Cryo Sinks, Diagonal Prisms, and Line Resonators.',
+            cells: [
+              'sentinel_beacon', 'sentinel_beacon', 'line_resonator', 'void_blade_node', 'dust_harvester',
+              'prism_splitter', 'cryo_sink', 'prism_splitter', 'cryo_sink', 'void_hermit',
+              'cryo_sink', 'phase_inverter', 'cryo_sink', 'phase_inverter', 'cryo_sink',
+              'prism_splitter', 'cryo_sink', 'phase_inverter', 'phase_amplifier', 'sentinel_beacon',
+              'sentinel_beacon', 'line_resonator', 'cryo_sink', 'dust_harvester', 'dust_harvester',
+            ],
+          },
+        ],
+      },
+      {
+        minPhase: 15,
+        heading: '6×6 Astral Matrix VI & Entropy Heart',
+        body: 'Singularity Reckoning (Z110+) unlocks <strong>6×6 (36 cells)</strong> and the apex <strong>Entropy Heart</strong> (+4 Heat, +60% orthogonal amp, +35% all Shattered prestige currencies, +10% Construct ATK per adjacent Heat). Keep a Supercooled Push circuit for climbing, and swap into an <strong>Entropy Heart Prestige Circuit</strong> right before prestiging!',
+        circuits: [
+          {
+            id: 'u2_p15_push',
+            universe: 2,
+            name: '6×6 SA Supercooled Push Matrix',
+            role: 'Astral Push Loadout · 6×6 (Sentinel Lv.5+)',
+            dim: 6,
+            note: 'SA-optimized 6×6 Push (Forge 6.87× · ATK 8.68× · HP 12.15× · NetHeat -6 Supercooled · RawHeat 27). Combines 3 isolated Void Hermits, 3 Phase Inverters, 4 Sentinel Beacons, and Echo Prisms.',
+            cells: [
+              'void_hermit', null, 'void_hermit', null, 'prism_splitter', 'cryo_sink',
+              null, 'sentinel_beacon', null, 'cryo_sink', 'cryo_sink', 'phase_inverter',
+              'sentinel_beacon', 'sentinel_beacon', 'dust_harvester', 'phase_inverter', 'cryo_sink', 'echo_prism',
+              'sentinel_beacon', 'phase_amplifier', 'void_hermit', 'cryo_sink', 'phase_inverter', 'cryo_sink',
+              'line_resonator', 'dust_harvester', 'dust_harvester', 'prism_splitter', 'cryo_sink', 'prism_splitter',
+              'echo_prism', 'dust_harvester', null, null, 'dust_harvester', null,
+            ],
+          },
+          {
+            id: 'u2_p15_prestige',
+            universe: 2,
+            name: '6×6 SA Entropy Heart Prestige Swap',
+            role: 'Harvest / Prestige Swap · 6×6 (Sentinel Lv.5+)',
+            dim: 6,
+            note: 'Swap into this right before triggering Void Collapse, Astral Fracture, or Singularity Reckoning (3.72× all Shattered Prestige Currencies!). Note: intentionally hot/throttled because Prestige Gain ignores Thermal Throttling.',
+            cells: [
+              'sentinel_beacon', null, 'phase_inverter', 'cryo_sink', 'cryo_sink', 'aegis_lattice',
+              'dust_harvester', 'cryo_sink', 'aegis_lattice', 'prism_splitter', 'echo_prism', 'phase_amplifier',
+              'aegis_lattice', 'line_resonator', 'prism_splitter', 'prism_splitter', 'entropy_heart', 'echo_prism',
+              'dust_harvester', 'astral_conduit', 'aegis_lattice', null, 'echo_prism', 'phase_amplifier',
+              'void_hermit', 'line_resonator', 'prism_splitter', 'void_blade_node', 'line_resonator', 'void_hermit',
+              'phase_amplifier', 'entropy_heart', 'phase_amplifier', 'aegis_lattice', 'astral_conduit', 'void_hermit',
+            ],
+          },
+        ],
+      },
+      {
+        minPhase: 16,
+        heading: 'Parallel Astral Circuits (Phase XVI · Zone 140+)',
+        body: 'Purchasing <strong>Parallel Astral Circuits II</strong> (<code>2e3</code> Entropy Pearls) passively runs your saved <strong>Idle Loadout</strong> at <strong>50%</strong> alongside your active Push circuit (and unlocks <strong>Auto-Modulators</strong>!). Upgrading to <strong>Parallel Astral Circuits III</strong> (<code>2e5</code> Pearls) adds your saved <strong>Harvest Loadout</strong> at <strong>40%</strong> simultaneously.',
+      },
+      {
+        minPhase: 17,
+        heading: '7×7 Astral Matrix VII, Thermal Dynamo & Singularity Lens',
+        body: 'Phase XVII (Z165+) unlocks the colossal <strong>7×7 Astral Matrix (49 cells)</strong> alongside two masterwork nodes: <strong>Thermal Dynamo</strong> (<code>+25%</code> Forge &amp; Combat per point of <strong>total raw Heat</strong> generated before cooling, <em>ONLY IF Net Heat ≤ 0</em>!) and <strong>Singularity Lens</strong> (copies ALL 4 diagonal non-mirror neighbors at <code>35%</code> each). Balancing maximum raw Heat with Cryo Sinks while keeping Net Heat Supercooled is the ultimate Circuit puzzle!',
+        circuits: [
+          {
+            id: 'u2_p17_push',
+            universe: 2,
+            name: '7×7 SA Thermal Dynamo Push Matrix',
+            role: 'Astral Push Loadout · 7×7 (Sentinel Lv.5+)',
+            dim: 7,
+            note: 'SA-optimized 7×7 endgame Push (Forge 73.22× · ATK 75.43× · HP 106.51× · NetHeat -6 Supercooled · RawHeat 37!). Pairs dual Thermal Dynamos + Echo Prisms + Singularity Lens at massive Raw Heat while staying Supercooled.',
+            cells: [
+              'void_blade_node', 'dust_harvester', null, null, 'aegis_lattice', 'cryo_sink', 'astral_conduit',
+              'phase_amplifier', 'cryo_sink', 'prism_splitter', null, 'sentinel_beacon', 'void_blade_node', null,
+              'dust_harvester', 'echo_prism', 'thermal_reactor', 'echo_prism', null, 'sentinel_beacon', null,
+              'cryo_sink', 'prism_splitter', 'cryo_sink', 'aegis_lattice', 'prism_splitter', null, 'void_hermit',
+              'void_hermit', 'echo_prism', 'thermal_reactor', null, 'cryo_sink', 'phase_inverter', null,
+              'aegis_lattice', 'cryo_sink', 'dust_harvester', null, 'singularity_mirror', 'cryo_sink', 'void_blade_node',
+              null, 'dust_harvester', 'aegis_lattice', null, 'sentinel_beacon', 'dust_harvester', 'sentinel_beacon',
+            ],
+          },
+          {
+            id: 'u2_p17_prestige',
+            universe: 2,
+            name: '7×7 SA Singularity Lens Prestige Swap',
+            role: 'Harvest / Prestige Swap · 7×7 (Sentinel Lv.5+)',
+            dim: 7,
+            note: 'Endgame Harvest / pre-prestige swap (4.23× all Shattered Prestige Currencies!). Flanks dual Entropy Hearts with Echo Prisms, Singularity Lenses, and Line Resonators.',
+            cells: [
+              'entropy_heart', 'echo_prism', 'entropy_heart', 'echo_prism', 'line_resonator', 'line_resonator', 'line_resonator',
+              'echo_prism', 'singularity_mirror', 'phase_amplifier', 'singularity_mirror', 'aegis_lattice', 'aegis_lattice', 'aegis_lattice',
+              'aegis_lattice', 'phase_amplifier', 'prism_splitter', 'phase_amplifier', 'aegis_lattice', 'void_hermit', 'void_hermit',
+              'void_hermit', 'void_blade_node', 'void_blade_node', 'void_blade_node', 'void_blade_node', 'void_blade_node', 'phase_amplifier',
+              'prism_splitter', 'prism_splitter', 'prism_splitter', null, null, null, null,
+              null, null, null, null, null, null, null,
+              null, null, null, null, null, null, null,
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'u2_prestige',
+    title: 'Void, Fracture & Reckoning',
+    icon: '✺',
+    minPhase: 12,
+    sections: [
+      {
+        minPhase: 12,
+        heading: 'Void Collapse (Zone 15+) & Shattered Trials',
+        body: `Clearing Astral Zone ${U2_BALANCE.voidCollapseZone} unlocks <strong>Void Collapse</strong>, awarding <strong>Void Shards</strong> (<code>floor(${U2_BALANCE.voidCollapseZoneGrowth}^(Z − ${U2_BALANCE.voidCollapseBaseZone}) × (log10(RunAether) − 4)^1.8 × 0.12 × mult)</code>). Prioritize <strong>Automation: Auto-Armaments</strong> (12 Shards, permanent!) and <strong>Astral Matrix IV (4×4)</strong> (20 Shards).`,
+        tableTypes: ['u2_void_upgrades', 'u2_void_milestones', 'u2_challenges'],
+      },
+      {
+        minPhase: 13,
+        heading: `Astral Fracture (Zone ${U2_BALANCE.astralFractureZone}+ & ${formatNumber(U2_BALANCE.astralFractureAether)} Aether)`,
+        body: `Reaching Astral Zone ${U2_BALANCE.astralFractureZone} and <strong>${formatNumber(U2_BALANCE.astralFractureAether)} Astral Aether</strong> unlocks <strong>Astral Fracture</strong>, awarding <strong>Astral Prisms</strong> (<code>floor(${U2_BALANCE.astralFractureZoneGrowth}^(Z − ${U2_BALANCE.astralFractureBaseZone}) × (log10(RunAether) − 14)^1.9 × 0.08 × mult)</code>). Invest in <strong>Void Wall Breaker</strong>, <strong>Automation: Auto-Void Upgrades</strong>, and <strong>Astral Matrix V (5×5)</strong>.`,
+        tableTypes: ['u2_prism_upgrades', 'u2_prism_milestones'],
+      },
+      {
+        minPhase: 15,
+        heading: `Singularity Reckoning (Zone ${U2_BALANCE.reckoningZone}+ & ${formatNumber(U2_BALANCE.reckoningAether)} Aether)`,
+        body: `Reaching Astral Zone ${U2_BALANCE.reckoningZone} and <strong>${formatNumber(U2_BALANCE.reckoningAether)} Astral Aether</strong> unlocks <strong>Singularity Reckoning</strong>, awarding <strong>Entropy Pearls</strong> (<code>floor(${U2_BALANCE.reckoningZoneGrowth}^(Z − ${U2_BALANCE.reckoningBaseZone}) × (log10(RunAether) − 40)^2.0 × 0.06 × mult)</code>). Unlock <strong>Astral Wall Breaker</strong>, <strong>Automation: Auto-Prisms</strong>, <strong>Singularity Mastery</strong>, <strong>Astral Matrix VI (6×6)</strong>, and in Phases XVI–XVII: <strong>Parallel Astral Circuits II &amp; III</strong> (with <strong>Auto-Modulators</strong>), <strong>Astral Matrix VII (7×7)</strong>, and <strong>Automation: Auto-Pearls</strong>.`,
+        tableTypes: ['u2_pearl_upgrades', 'u2_pearl_milestones'],
+      },
+      {
+        minPhase: 18,
+        heading: 'The True Omega (Zones 185–200)',
+        body: 'Zones 185–200 form the grand climax of the Shattered Continuum. Unlock <strong>A8 Omega Loom</strong> (Z165), conquer <strong>Cosmic Trial: Astral Gauntlet</strong> (Z175), push your <strong>Astral Sentinel</strong> past Lv.12+, and combine <strong>Mk.V Void Sovereign</strong> + <strong>Astral Wall Breaker</strong> + <strong>Parallel Astral Circuits III</strong> + a Supercooled <strong>7×7 Thermal Dynamo</strong> circuit to shatter <strong>Astral Zone 200: The True Omega</strong>!',
       },
     ],
   },

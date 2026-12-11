@@ -17,6 +17,7 @@ export function setSector(state, sectorId) {
     return 'applied';
   }
   const canSwitchNow =
+    sectorId === 'nebula' ||
     state.rift.constructs <= 0 ||
     state.rift.respawnTimer > 0 ||
     (state.rift.cell === 1 && state.rift.enemyHp >= state.rift.enemyMaxHp - 1e-6);

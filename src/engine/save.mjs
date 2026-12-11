@@ -42,7 +42,27 @@ function fromBase64Url(b64) {
 }
 
 export function encodeSave(state) {
-  const payload = JSON.stringify(state);
+  let toSerialize = state;
+  if (state && state.universe === 2 && state.u2) {
+    // Compact dead First Continuum fields when in The Shattered Continuum;
+    // mergeWithDefaults() safely re-hydrates defaults on load if anything inspects them.
+    toSerialize = {
+      version: state.version,
+      createdAt: state.createdAt,
+      lastTickAt: state.lastTickAt,
+      totalPlayTime: state.totalPlayTime,
+      universe: 2,
+      u1Legacy: state.u1Legacy || null,
+      u2: state.u2,
+      transcendence: { omegaCleared: true },
+      settings: state.settings,
+      seenTutorials: state.seenTutorials,
+      log: Array.isArray(state.log) ? state.log.slice(-20) : [],
+      ...(state._saveSeq !== undefined ? { _saveSeq: state._saveSeq } : {}),
+      ...(state._saveTabId !== undefined ? { _saveTabId: state._saveTabId } : {}),
+    };
+  }
+  const payload = JSON.stringify(toSerialize);
   const b64 = toBase64Url(payload);
   const checksum = fnv1aHash(b64);
   return `AF${SAVE_VERSION}:${checksum}:${b64}`;
@@ -86,6 +106,14 @@ function parseCookies(cookieStr) {
  * on spending or resets) plus lifetime maxZoneAll as a monotonic tie-breaker.
  */
 export function getSaveProgressSignature(state) {
+  const universe = state?.universe === 2 ? 2 : 1;
+  const u2 = state?.u2;
+  const u2Pearls = Number(u2?.reckoning?.totalPearls) || 0;
+  const u2Prisms = Number(u2?.fracture?.totalPrisms) || 0;
+  const u2Shards = Number(u2?.void?.totalShards) || 0;
+  const u2Aether = Number(u2?.totalAetherAll) || 0;
+  const u2MaxZoneAll = Number(u2?.rift?.maxZoneAll) || 0;
+
   const cores = Number(state?.transcendence?.totalCores) || 0;
   const essence = Number(state?.eternity?.totalEssence) || 0;
   const chronons = Number(state?.convergence?.totalChronons) || 0;
@@ -98,7 +126,29 @@ export function getSaveProgressSignature(state) {
   let label = 'Lifetime Aether';
   let value = aether;
 
-  if (cores > 0) {
+  if (universe === 2) {
+    if (u2Pearls > 0) {
+      tier = 8;
+      key = 'u2_pearls';
+      label = 'Entropy Pearls';
+      value = u2Pearls;
+    } else if (u2Prisms > 0) {
+      tier = 7;
+      key = 'u2_prisms';
+      label = 'Astral Prisms';
+      value = u2Prisms;
+    } else if (u2Shards > 0) {
+      tier = 6;
+      key = 'u2_shards';
+      label = 'Void Shards';
+      value = u2Shards;
+    } else {
+      tier = 5;
+      key = 'u2_aether';
+      label = 'Astral Aether';
+      value = u2Aether;
+    }
+  } else if (cores > 0) {
     tier = 4;
     key = 'transcendence';
     label = 'Cosmic Cores';
@@ -121,21 +171,30 @@ export function getSaveProgressSignature(state) {
   }
 
   return {
+    universe,
     tier,
     key,
     label,
     value,
-    maxZoneAll,
-    totals: { aether, shards, chronons, essence, cores },
+    maxZoneAll: universe === 2 ? u2MaxZoneAll : maxZoneAll,
+    u2MaxZoneAll,
+    u1MaxZoneAll: maxZoneAll,
+    totals: { aether, shards, chronons, essence, cores, u2Aether, u2Shards, u2Prisms, u2Pearls },
   };
 }
 
 const PROGRESS_METRICS = [
+  { key: 'universe', label: 'Continuum', get: (sig) => sig.universe, isInt: true },
+  { key: 'u2_pearls', label: 'Entropy Pearls', get: (sig) => sig.totals.u2Pearls, isInt: false },
+  { key: 'u2_prisms', label: 'Astral Prisms', get: (sig) => sig.totals.u2Prisms, isInt: false },
+  { key: 'u2_shards', label: 'Void Shards', get: (sig) => sig.totals.u2Shards, isInt: false },
+  { key: 'u2MaxZoneAll', label: 'Shattered Best Zone', get: (sig) => sig.u2MaxZoneAll, isInt: true },
+  { key: 'u2_aether', label: 'Astral Aether', get: (sig) => sig.totals.u2Aether, isInt: false },
   { key: 'cores', label: 'Cosmic Cores', get: (sig) => sig.totals.cores, isInt: false },
   { key: 'essence', label: 'Eternity Essence', get: (sig) => sig.totals.essence, isInt: false },
   { key: 'chronons', label: 'Chronons', get: (sig) => sig.totals.chronons, isInt: false },
   { key: 'shards', label: 'Singularity Shards', get: (sig) => sig.totals.shards, isInt: false },
-  { key: 'maxZoneAll', label: 'Best Zone', get: (sig) => sig.maxZoneAll, isInt: true },
+  { key: 'maxZoneAll', label: 'Best Zone', get: (sig) => sig.u1MaxZoneAll, isInt: true },
   { key: 'aether', label: 'Lifetime Aether', get: (sig) => sig.totals.aether, isInt: false },
 ];
 

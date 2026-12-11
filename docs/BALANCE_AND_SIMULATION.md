@@ -52,3 +52,25 @@ node sim/simulate.mjs
 ```
 
 The simulator uses fast adaptive time-stepping (`dt = 1s` for the first 25 minutes, `dt = 60s` for the rest of Day 1, and `dt = 1800s` for Days 2–100) so 100 full simulated days execute in under 5 seconds and assert all 19 pacing, early-onboarding, duration (`≤ 14d/phase`), and numeric-stability gates.
+
+---
+
+## The Shattered Continuum (Phases XI–XVIII · ~87-Day Hardcore SA Optimal-Play Arc)
+
+Unlocked via a one-way soft reset after clearing First Continuum Zone 200, **The Shattered Continuum** (Phases XI–XVIII) is calibrated against a **hardcore multi-restart Simulated Annealing + pre-prestige swap + Parallel SA** player (`node sim/u2_sim.mjs`, 2.13s, 0 `NaN`/`Infinity`, EVERY phase ≤ 14.0 days):
+
+| Phase | Name | Verified Hardcore SA Completion | Phase Duration | Signature Mechanics & Walls |
+| :--- | :--- | :--- | :--- | :--- |
+| **Phase XI** | **Shattered Awakening** | `Day 2.49` (Z14) | `2.49 d` | 25-cell Zones, `A1–A3` Astral Forge, 4 Void Armaments, Mk.I–II Chassis, Astral Sentinel + Tactical Auras, 4 Rotating Boss Archetypes. |
+| **Phase XII** | **Void Collapse** | `Day 12.39` (Z44) | `9.90 d` | Void Shards (Z15+), Auto-Armaments (`Balanced`/`Offense`/`Defense`), 4×4 Matrix IV, Diagonal Prisms, Void Hermit, Tier-1 Trials. |
+| **Phase XIII** | **Astral Fracture** | `Day 24.88` (Z79) | `12.49 d` | Astral Prisms (Z45+), Void Wall Breaker, Sentinel Beacons, Auto-Void Upgrades, 5×5 Matrix V, Tier-2 Trials. |
+| **Phase XIV** | **The Resonance Forge** | `Day 38.56` (Z109) | `13.68 d` | **Astral Modulators** (4 mid-run Dust+Prism slots), **Phase Inverters**, **Void Bridges**, Mk.IV Astral Titan. |
+| **Phase XV** | **Singularity Reckoning** | `Day 46.97` (Z139) | `8.41 d` | Entropy Pearls (Z110+), Astral Wall Breaker, 6×6 Matrix VI, Entropy Heart, Auto-Prisms, Mk.V Void Sovereign. |
+| **Phase XVI** | **Parallel Astral Circuits** | `Day 60.42` (Z164) | `13.45 d` | **Parallel Astral Circuits II & III** (passive Idle @ 50% & Harvest @ 40%), **Auto-Modulators**. |
+| **Phase XVII** | **The Entropy Crucible** | `Day 73.75` (Z184) | `13.33 d` | **7×7 Astral Matrix VII (49 cells)**, **Thermal Dynamo** (`rawHeat` × `NetHeat <= 0`), **Singularity Lens**, **Auto-Pearls**, Tier-3 Gauntlets. |
+| **Phase XVIII** | **The True Omega** | **`Day 86.81` (Z200)** | `13.06 d` | `A8` Omega Loom, Sentinel Lv.31+, final push through the Omega Wall to **Astral Zone 200: The True Omega**! |
+
+**Verified Shattered Continuum Safeguards**:
+- **Every Phase ≤ 14.0 Days (Even Under Hardcore SA)**: Max observed phase duration is `13.68 days` (total `Day 86.81` to Z200, 0 `NaN`/`Infinity`).
+- **Genuine 7×7 Circuit Optimization Depth**: Simulated Annealing (`73.22× Forge / 75.43× ATK / 106.51× HP` at `NetHeat -6, RawHeat 37`) beats Naive Greedy by **2.52×**.
+- **Organic Reset-Time Curve**: Empirical optimal reset cadence starts short (`30m` in early Phase XII → `15m` approaching Z45) and ramps organically to `1h → 8h → 16h → 24h` in late phases with zero artificial run-clock multipliers.

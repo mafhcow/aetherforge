@@ -9,6 +9,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - _No unreleased changes yet._
 
+## [2.0.0] - 2026-12-10
+
+### Added
+- **The Shattered Continuum (Phases XI–XVIII, ~80–90-Day Endgame Expansion, every phase ≤ 14 days)**:
+  - **One-Way Portal & `v5 → v6` Save Migration**: Clearing First Continuum Zone 200 (`omegaCleared`) unlocks the one-way soft reset into **The Shattered Continuum** (keeping core Automation toggles, First Continuum Legacy Chronicle, and a permanent `1.25×` Veteran's Echo), with `SAVE_VERSION = 6` (`v5 → v6` migration leaving all First Continuum saves untouched) and cross-continuum Multi-Tab Save Clash Protection (`tier 5–8`).
+  - **Astral Forge (`A1–A8`) & Progression Systems**: 4 mid-run **Void Armaments** (forged from Run Aether + Void Dust, with selectable `Balanced`/`Offense`/`Defense` Auto-Armament priority once unlocked), 4 Phase XIV **Astral Modulators** (Dust + Prisms, automated via Auto-Modulators in Phase XVI), 5 **Chassis Evolutions** (`Mk.I Vanguard` → `Mk.V Void Sovereign`), **The Astral Sentinel** (permanent Boss-XP companion with `1.35^lv` power, 6 milestones, and selectable `Balanced`/`Vanguard`/`Bastion` Tactical Auras), and **4 Rotating Astral Boss Archetypes** (`Juggernaut`, `Void Reaper`, `Entropy Leech`, `Astral Warden`).
+  - **Two-Sided Astral Thermal Circuit (`3×3 → 7×7`, `AFG2:...`)**: 16 geometric/thermal nodes (`Cryo Sink`, `Diagonal Prism`, `Line Resonator`, `Void Hermit`, `Sentinel Beacon`, `Phase Inverter`, `Void Bridge`, `Entropy Heart`, `Thermal Dynamo`, `Singularity Lens`), Overheat penalties + Thermal Throttling (`Net Heat >= +6`), Cryo-Superconductivity (`Net Heat <= -3`), **Parallel Astral Circuits II & III** (passive Idle @ 50% & Harvest @ 40%), and 9-type SVG synergy beams.
+  - **3 Shattered Prestige Layers & 8 Shattered Trials**: **Void Collapse** (`Z15`, Void Shards, Auto-Armaments, 4×4 Matrix), **Astral Fracture** (`Z45`, Astral Prisms, Void Wall Breaker, Auto-Void Upgrades, 5×5 Matrix), and **Singularity Reckoning** (`Z110`, Entropy Pearls, Astral Wall Breaker, Auto-Prisms, Auto-Modulators, Auto-Pearls, 6×6 & 7×7 Matrices) culminating in **Astral Zone 200: The True Omega** (~87 days under hardcore Simulated Annealing optimal play, every phase ≤ 14 days via `sim/u2_sim.mjs`).
+  - **Spoiler-Free Phases XI–XVIII Codex Wiki**: Extended `wiki.html` to 18 Phases with live `u2Config.mjs` reference tables and 8 Simulated-Annealing-optimized visual `AFG2:...` Astral Circuit examples (`3×3` through `7×7` Push & Prestige Swaps, strictly spoiler-gated for First Continuum players).
+  - **Save Compaction, Offline O(1) Fast-Forward & Importmap Cache-Busting**: Compacted Shattered Continuum saves (`8.7 KB` / 4 chunks maxed), added O(1) Relic Nebula offline fast-forward (24h in 3ms), and added native `<script type="importmap">` versioned ES-module cache-busting to `index.html` and `wiki.html`.
+- **In-Game Changelog Viewer**: Clicking the version badge in the top-left header now opens a game-styled Changelog modal that fetches and renders `CHANGELOG.md` live (automatically themed for both the First Continuum and Shattered Continuum).
+- **Detailed Wall-Breaker Hover Tooltips**: Expanded the 0.5s hover tooltips on **Spire Breaker** (Eternity) and **Horizon Breaker** (Transcendence) to display exact per-Zone HP wall scaling bases (`Now → Next`, floors, and current Construct Power multiplier) while keeping card descriptions concise.
+
+### Changed
+- **Instant Relic Nebula Switching**: Switching to **Relic Nebula** now applies immediately in both the First Continuum and Shattered Continuum (spawning a fresh full-HP Relic Nebula enemy on the current cell), while mid-fight swaps to Core Corridor or Anomaly Breach continue to queue until the next Zone clear or squad respawn.
+
+### Fixed
+- **Tooltip & Upgrade Description Accuracy Audit**: Corrected 11 formula/wording discrepancies across `config.mjs` and `renderers.mjs` — `omega_resonance` (`1.45×` Cosmic Cores/lv), `eternal_ascendance` (`4.25×` Construct Power/lv), `spire_breaker` (`6.8×` Construct Power/lv), `keep_eternity` (`+1,000` Singularity Shards), `spire_surge` / `omega_surge` overkill skip wording, Parallel Timeline III badge (`@ 60%`), Combat Breakdown `omega_gauntlet` (`17×`), Spatial Boss Hazard coolant node names (`Cryo Chronometer`, `Temporal Cryo-Nexus`, `Zero-Point Cryo`), Thermal Load range (`+1..+4` / `-1..-3`), Parallel Timeline II (`80%` on Transcendence), and Automation perks Transcendence persistence wording.
+
 ## [1.11.1] - 2026-12-10
 
 ### Fixed
@@ -154,7 +173,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v1.11.1...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/mafhcow/aetherforge/compare/v1.11.1...v2.0.0
 [1.11.1]: https://github.com/mafhcow/aetherforge/compare/v1.11.0...v1.11.1
 [1.11.0]: https://github.com/mafhcow/aetherforge/compare/v1.10.1...v1.11.0
 [1.10.1]: https://github.com/mafhcow/aetherforge/compare/v1.10.0...v1.10.1

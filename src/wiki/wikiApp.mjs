@@ -15,8 +15,27 @@ import {
   TRANSCENDENCE_UPGRADES,
   TRANSCENDENCE_MILESTONES,
 } from '../engine/config.mjs';
+import {
+  U2_FORGE_TIERS,
+  U2_ARMAMENTS,
+  U2_MODULATORS,
+  U2_CHASSIS_EVOLUTIONS,
+  U2_GRID_NODES,
+  U2_SENTINEL_MILESTONES,
+  U2_VOID_UPGRADES,
+  U2_VOID_MILESTONES,
+  U2_PRISM_UPGRADES,
+  U2_PRISM_MILESTONES,
+  U2_PEARL_UPGRADES,
+  U2_PEARL_MILESTONES,
+  U2_CHALLENGES,
+  U2_BOSS_ARCHETYPES,
+  U2_SENTINEL_STANCES,
+} from '../engine/u2Config.mjs';
 import { formatNumber, formatDuration } from '../engine/format.mjs';
 import { encodeGridBlueprint, getThermalCap } from '../engine/grid.mjs';
+import { encodeU2GridBlueprint } from '../engine/u2Grid.mjs';
+import { getCurrentPhase } from '../engine/engine.mjs';
 import { loadFromCookies } from '../engine/save.mjs';
 import { PHASES, WIKI_TOPICS } from './wikiData.mjs';
 
@@ -25,16 +44,7 @@ const MAX_PHASE = PHASES.length;
 
 function detectPhaseFromState(state) {
   if (!state) return 1;
-  if (state.transcendence?.omegaCleared || (state.rift?.maxZoneAll || 0) >= 166) return 10;
-  if ((state.rift?.maxZoneAll || 0) >= 135 || (state.transcendence?.upgrades?.parallel_timeline_3 || 0) > 0) return 9;
-  if ((state.transcendence?.count || 0) > 0 || state.milestones?.transcendenceUnlocked) return 8;
-  if (state.eternity?.spireCleared || (state.rift?.maxZoneAll || 0) >= 95) return 7;
-  if ((state.eternity?.count || 0) > 0 || state.milestones?.eternityUnlocked) return 6;
-  if ((state.rift?.maxZoneAll || 0) >= 60) return 5;
-  if ((state.convergence?.count || 0) > 0 || state.milestones?.convergenceUnlocked) return 4;
-  if ((state.collapse?.count || 0) > 0 || state.milestones?.collapseUnlocked) return 3;
-  if (state.milestones?.gridUnlocked) return 2;
-  return 1;
+  return getCurrentPhase(state);
 }
 
 const params = new URLSearchParams(window.location.search);
@@ -59,23 +69,76 @@ function phaseForUnlockZone(zone) {
   return 1;
 }
 
+function u2PhaseForUnlockZone(zone) {
+  if (zone >= 185) return 18;
+  if (zone >= 165) return 17;
+  if (zone >= 140) return 16;
+  if (zone >= 110) return 15;
+  if (zone >= 80) return 14;
+  if (zone >= 45) return 13;
+  if (zone >= 15) return 12;
+  return 11;
+}
+
 function buildCircuitCard(circuit) {
   const dim = circuit.dim;
-  const cap = getThermalCap(dim);
-  const blueprint = encodeGridBlueprint(circuit.cells, dim);
-  let totalHeat = 0;
-  for (const id of circuit.cells) {
-    if (id && GRID_NODES[id]) totalHeat += GRID_NODES[id].heat || 0;
+  const isU2 = circuit.universe === 2;
+  const nodeCatalog = isU2 ? U2_GRID_NODES : GRID_NODES;
+  const blueprint = isU2
+    ? encodeU2GridBlueprint(circuit.cells, dim)
+    : encodeGridBlueprint(circuit.cells, dim);
+
+  let heatBadge = '';
+  if (isU2) {
+    // Compute U2 Net Heat including Cryo Sink orthogonal neighbor chilling (-1 Heat each, min 0)
+    let netHeat = 0;
+    for (let i = 0; i < circuit.cells.length; i++) {
+      const id = circuit.cells[i];
+      const node = id ? nodeCatalog[id] : null;
+      if (!node) continue;
+      let h = node.heat || 0;
+      if (h > 0) {
+        const r = Math.floor(i / dim);
+        const c = i % dim;
+        let chill = 0;
+        const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+        for (const [dr, dc] of dirs) {
+          const nr = r + dr;
+          const nc = c + dc;
+          if (nr >= 0 && nr < dim && nc >= 0 && nc < dim) {
+            const nid = circuit.cells[nr * dim + nc];
+            if (nid && nodeCatalog[nid]?.chillNeighbors) chill += nodeCatalog[nid].chillNeighbors;
+          }
+        }
+        h = Math.max(0, h - chill);
+      }
+      netHeat += h;
+    }
+    const netStr = netHeat > 0 ? `+${netHeat}` : `${netHeat}`;
+    heatBadge =
+      netHeat <= -3
+        ? `<span class="circuit-badge cool">❄ Supercooled (Net ${netStr})</span>`
+        : netHeat >= 6
+          ? `<span class="circuit-badge hot">🔥 Throttled (Net ${netStr})</span>`
+          : netHeat > 0
+            ? `<span class="circuit-badge hot">⚠ Overheated (Net ${netStr})</span>`
+            : `<span class="circuit-badge cool">✦ Balanced (Net ${netStr})</span>`;
+  } else {
+    const cap = getThermalCap(dim);
+    let totalHeat = 0;
+    for (const id of circuit.cells) {
+      if (id && nodeCatalog[id]) totalHeat += nodeCatalog[id].heat || 0;
+    }
+    const over = Math.max(0, totalHeat - cap);
+    heatBadge =
+      over > 0
+        ? `<span class="circuit-badge hot">🔥 Overheated +${over} (${totalHeat}/${cap})</span>`
+        : `<span class="circuit-badge cool">❄ Stable (${totalHeat}/${cap})</span>`;
   }
-  const over = Math.max(0, totalHeat - cap);
-  const heatBadge =
-    over > 0
-      ? `<span class="circuit-badge hot">🔥 Overheated +${over} (${totalHeat}/${cap})</span>`
-      : `<span class="circuit-badge cool">❄ Stable (${totalHeat}/${cap})</span>`;
 
   const cellHtml = circuit.cells
     .map((id) => {
-      const node = id ? GRID_NODES[id] : null;
+      const node = id ? nodeCatalog[id] : null;
       if (!node) {
         return `<div class="circuit-cell empty" title="Empty slot">·</div>`;
       }
@@ -101,7 +164,7 @@ function buildCircuitCard(circuit) {
             ${heatBadge}
           </div>
         </div>
-        <button class="btn-ghost circuit-copy-btn" data-copy-blueprint="${blueprint}" title="Copy AFG1 blueprint to paste into the Game's Resonance Grid">📋 Copy Blueprint</button>
+        <button class="btn-ghost circuit-copy-btn" data-copy-blueprint="${blueprint}" title="Copy ${isU2 ? 'AFG2' : 'AFG1'} blueprint to paste into the ${isU2 ? 'Astral Circuit' : 'Resonance Grid'}">📋 Copy Blueprint</button>
       </div>
       <p class="circuit-note">${circuit.note}</p>
       <div class="circuit-mini-grid dim-${dim}" style="grid-template-columns:repeat(${dim},minmax(0,1fr))">
@@ -230,6 +293,217 @@ function buildDynamicTable(tableType, phaseLimit) {
     `;
   }
 
+  if (tableType === 'u2_tiers') {
+    const rows = U2_FORGE_TIERS.filter((t) => u2PhaseForUnlockZone(t.unlockZone) <= phaseLimit);
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Tier</th><th>Name</th><th>Base Cost</th><th>Unlock Zone</th><th>Milestone (×/10)</th></tr></thead>
+        <tbody>
+          ${rows
+            .map(
+              (t) =>
+                `<tr><td>${t.short}</td><td><strong>${t.name}</strong></td><td>${formatNumber(t.baseCost)}</td><td>Astral Zone ${t.unlockZone}</td><td>${t.milestoneMult}×</td></tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u2_armaments') {
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Armament</th><th>Base Cost</th><th>Max Lv</th><th>Effect</th></tr></thead>
+        <tbody>
+          ${U2_ARMAMENTS.map(
+            (a) =>
+              `<tr><td><span style="color:${a.color}">${a.symbol}</span> <strong>${a.name}</strong></td><td>${formatNumber(a.baseAether)} Aether + ${formatNumber(a.baseDust)} Dust</td><td>${Number.isFinite(a.maxLevel) ? a.maxLevel : '∞'}</td><td>${a.desc}</td></tr>`
+          ).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u2_modulators') {
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Modulator</th><th>Base Cost</th><th>Max Lv</th><th>Effect</th></tr></thead>
+        <tbody>
+          ${U2_MODULATORS.map(
+            (m) =>
+              `<tr><td><span style="color:${m.color}">${m.symbol}</span> <strong>${m.name}</strong></td><td>${formatNumber(m.baseDust)} Dust + ${formatNumber(m.basePrisms)} Prisms</td><td>${m.maxLevel}</td><td>${m.desc}</td></tr>`
+          ).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u2_chassis') {
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Chassis</th><th>Unlock</th><th>Combat Ability</th></tr></thead>
+        <tbody>
+          ${U2_CHASSIS_EVOLUTIONS.map(
+            (c) =>
+              `<tr><td><strong>${c.name}</strong></td><td>Zone ${c.reqZone} · ${c.reqArmaments} Armament Lvs</td><td>${c.desc}</td></tr>`
+          ).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u2_sentinel_milestones') {
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Sentinel Level</th><th>Permanent Perk</th></tr></thead>
+        <tbody>
+          ${U2_SENTINEL_MILESTONES.map((m) => `<tr><td><strong>${m.title}</strong></td><td>${m.desc}</td></tr>`).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u2_nodes') {
+    const rows = Object.values(U2_GRID_NODES).filter((n) => u2PhaseForUnlockZone(n.unlockZone) <= phaseLimit);
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Node</th><th>Heat</th><th>Max</th><th>Unlock</th><th>Effect</th></tr></thead>
+        <tbody>
+          ${rows
+            .map(
+              (n) =>
+                `<tr><td><span style="color:${n.color}">${n.symbol}</span> <strong>${n.name}</strong></td><td>${n.heat > 0 ? `+${n.heat}` : n.heat}</td><td>${n.maxCopies}</td><td>Astral Z${n.unlockZone}</td><td>${n.desc}</td></tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u2_void_upgrades') {
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Void Upgrade</th><th>Base Cost</th><th>Max Lv</th><th>Effect</th></tr></thead>
+        <tbody>
+          ${U2_VOID_UPGRADES.map(
+            (u) =>
+              `<tr><td><strong>${u.name}</strong></td><td>${formatNumber(u.baseCost)} Shards</td><td>${u.maxLevel}</td><td>${u.desc}</td></tr>`
+          ).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u2_void_milestones') {
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Void Collapse Milestone</th><th>Permanent Effect</th></tr></thead>
+        <tbody>
+          ${U2_VOID_MILESTONES.map((m) => `<tr><td><strong>${m.title}</strong></td><td>${m.desc}</td></tr>`).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u2_prism_upgrades') {
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Fracture Upgrade</th><th>Base Cost</th><th>Max Lv</th><th>Effect</th></tr></thead>
+        <tbody>
+          ${U2_PRISM_UPGRADES.map(
+            (u) =>
+              `<tr><td><strong>${u.name}</strong></td><td>${formatNumber(u.baseCost)} Prisms</td><td>${u.maxLevel}</td><td>${u.desc}</td></tr>`
+          ).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u2_prism_milestones') {
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Astral Fracture Milestone</th><th>Permanent Effect</th></tr></thead>
+        <tbody>
+          ${U2_PRISM_MILESTONES.map((m) => `<tr><td><strong>${m.title}</strong></td><td>${m.desc}</td></tr>`).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u2_pearl_upgrades') {
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Reckoning Upgrade</th><th>Base Cost</th><th>Max Lv</th><th>Effect</th></tr></thead>
+        <tbody>
+          ${U2_PEARL_UPGRADES.map(
+            (u) =>
+              `<tr><td><strong>${u.name}</strong></td><td>${formatNumber(u.baseCost)} Pearls</td><td>${u.maxLevel}</td><td>${u.desc}</td></tr>`
+          ).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u2_pearl_milestones') {
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Singularity Reckoning Milestone</th><th>Permanent Effect</th></tr></thead>
+        <tbody>
+          ${U2_PEARL_MILESTONES.map((m) => `<tr><td><strong>${m.title}</strong></td><td>${m.desc}</td></tr>`).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u2_challenges') {
+    const rows = U2_CHALLENGES.filter((c) => u2PhaseForUnlockZone(c.unlockZone) <= phaseLimit);
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Shattered Trial</th><th>Tier</th><th>Goal</th><th>Constraint</th><th>Permanent Reward</th></tr></thead>
+        <tbody>
+          ${rows
+            .map(
+              (c) =>
+                `<tr><td><strong>${c.name}</strong></td><td>T${c.tier}</td><td>Astral Z${c.goalZone}</td><td>${c.desc}</td><td style="color:#34d399">${c.rewardDesc}</td></tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u2_boss_archetypes') {
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Archetype</th><th>Rotation</th><th>HP / ATK</th><th>Special Mechanic</th></tr></thead>
+        <tbody>
+          ${U2_BOSS_ARCHETYPES.map((b, idx) => {
+            const mod = idx === 3 ? 'Zone % 4 = 0' : `Zone % 4 = ${idx + 1}`;
+            const extras = [];
+            if (b.regenPct) extras.push(`Regens ${(b.regenPct * 100).toFixed(1)}% HP/s`);
+            if (b.lootMult && b.lootMult > 1) extras.push(`${b.lootMult}× Void Dust`);
+            if (b.xpMult && b.xpMult > 1) extras.push(`${b.xpMult}× Sentinel XP`);
+            return `<tr><td><strong>${b.name}</strong></td><td>${mod}</td><td>${b.hpMult}× HP / ${b.atkMult}× ATK</td><td>${extras.length ? extras.join(' · ') : b.desc}</td></tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u2_sentinel_stances') {
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Tactical Aura</th><th>ATK / HP</th><th>Best Against</th></tr></thead>
+        <tbody>
+          ${U2_SENTINEL_STANCES.map(
+            (s) =>
+              `<tr><td><strong>${s.name}</strong></td><td>${s.atkMult.toFixed(2)}× ATK / ${s.hpMult.toFixed(2)}× HP</td><td>${s.desc}</td></tr>`
+          ).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
   return '';
 }
 
@@ -257,12 +531,13 @@ function render() {
       ? `Viewing Phase ${currentPhaseInfo.roman} (${currentPhaseInfo.name})${peekNote} · ${hiddenCount} later section${hiddenCount === 1 ? '' : 's'} hidden`
       : `Viewing All ${MAX_PHASE} Phases${peekNote}`;
 
-  // All Phase pills (Phase I through Phase X) are freely clickable so players can peek ahead anytime
+  // All Phase pills (Phase I–X for U1, Phase XI–XV for U2) are freely clickable so players can peek ahead anytime
   $('phase-pills').innerHTML = PHASES.map((p) => {
     const isCurrent = p.id === maxUnlockedPhase;
     const isAhead = p.id > maxUnlockedPhase;
+    const u2Cls = p.universe === 2 ? ' u2-pill' : '';
     return `
-      <button class="chip ${p.id === effectivePhase ? 'active' : ''}" data-phase="${p.id}" title="${isCurrent ? 'Your current phase' : isAhead ? `Peek ahead to Phase ${p.roman} (${p.name})` : `Phase ${p.roman} (${p.name})`}">
+      <button class="chip${u2Cls} ${p.id === effectivePhase ? 'active' : ''}" data-phase="${p.id}" title="${isCurrent ? 'Your current phase' : isAhead ? `Peek ahead to Phase ${p.roman} (${p.name})` : `Phase ${p.roman} (${p.name})`}">
         Phase ${p.roman}${isCurrent ? ' ★' : ''}
       </button>
     `;

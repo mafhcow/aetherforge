@@ -36,9 +36,55 @@ import {
   applyOfflineProgress,
   computeMultipliers,
   getGridDimension,
+  canEnterUniverse2,
+  enterUniverse2,
+  getU2Phase,
+  computeU2Multipliers,
+  getU2GridDimension,
+  getU2NodeMaxCopies,
+  placeU2GridNode,
+  swapU2GridCells,
+  saveU2GridLoadout,
+  loadU2GridLoadout,
+  encodeU2GridBlueprint,
+  importU2GridBlueprint,
+  evaluateU2Grid,
+  getU2ArmamentCost,
+  buyU2Armament,
+  isU2ModulatorsUnlocked,
+  getU2ModulatorCost,
+  buyU2Modulator,
+  getU2ChassisEvolution,
+  getU2SentinelEffects,
+  getU2SentinelBossXp,
+  hasU2SentinelMilestone,
+  buildU2Constructs,
+  setU2Sector,
+  getU2ConstructStats,
+  getU2EnemyStats,
+  getU2BossArchetype,
+  setU2SentinelStance,
+  setU2AutoArmamentMode,
+  canVoidCollapse,
+  doVoidCollapse,
+  buyU2VoidUpgrade,
+  canAstralFracture,
+  doAstralFracture,
+  buyU2PrismUpgrade,
+  canReckoning,
+  doReckoning,
+  buyU2PearlUpgrade,
+  hasU2PrismMilestone,
+  hasU2PearlMilestone,
+  setU2AutoVoidMaxPct,
+  setU2AutoPrismMaxPct,
+  setU2AutoPearlMaxPct,
+  allocateU2Focus,
+  startU2Challenge,
 } from '../src/engine/engine.mjs';
 import { evaluateGrid } from '../src/engine/grid.mjs';
 import { ETERNITY_MILESTONES } from '../src/engine/config.mjs';
+import { U2_GRID_NODES, U2_ARMAMENTS, U2_MODULATORS } from '../src/engine/u2Config.mjs';
 import { formatNumber } from '../src/engine/format.mjs';
 import { migrateSaveState } from '../src/engine/migrations.mjs';
 import {
@@ -171,7 +217,7 @@ test('cookie autosave chunks large saves and import/export validates checksum', 
 
   // Test import/export string
   const exported = encodeSave(s);
-  assert.ok(exported.startsWith('AF5:'));
+  assert.ok(exported.startsWith('AF6:'));
   const decoded = decodeSave(exported);
   assert.equal(decoded.aether, s.aether);
   assert.equal(decoded.rift.maxZoneAll, 14);
@@ -291,7 +337,7 @@ test('spatial boss hazards and thermal flux tempering interact with resonance gr
   assert.equal(g10Thawed.frozenCells[7], false, 'Adjacent Coolant should thaw Cryo-Locked cell');
 });
 
-test('legacy v1, v2, v3, and v4 save states migrate forward to v5 without data loss', () => {
+test('legacy v1, v2, v3, v4, and v5 save states migrate forward to v6 without data loss', () => {
   // Frozen v1 save structure (9-cell grid, no sector, no incubators, no eternity, no thermalFlux, no transcendence)
   const legacyV1 = {
     version: 1,
@@ -307,7 +353,8 @@ test('legacy v1, v2, v3, and v4 save states migrate forward to v5 without data l
   };
 
   const migratedV1 = migrateSaveState(legacyV1);
-  assert.equal(migratedV1.version, 5);
+  assert.equal(migratedV1.version, 6);
+  assert.equal(migratedV1.universe, 1);
   assert.equal(migratedV1.aether, 123456);
   assert.equal(migratedV1.tiers.length, 14, 'Should expand 2 legacy tiers to full 14-tier array');
   assert.equal(migratedV1.tiers[0].bought, 15);
@@ -332,7 +379,7 @@ test('legacy v1, v2, v3, and v4 save states migrate forward to v5 without data l
     grid: { cells: Array(25).fill(null), unlockedNodes: ['catalyst'], activeLoadout: 'idle' },
   };
   const migratedV2 = migrateSaveState(legacyV2);
-  assert.equal(migratedV2.version, 5);
+  assert.equal(migratedV2.version, 6);
   assert.equal(migratedV2.rift.sector, 'nebula');
   assert.equal(migratedV2.grid.thermalFlux, 0);
   assert.equal(migratedV2.grid.cells.length, 36);
@@ -362,7 +409,7 @@ test('legacy v1, v2, v3, and v4 save states migrate forward to v5 without data l
     eternity: { count: 2, essence: 15, totalEssence: 25, upgrades: { grid_expand_5: 1 }, spireCleared: false },
   };
   const migratedV3 = migrateSaveState(legacyV3);
-  assert.equal(migratedV3.version, 5);
+  assert.equal(migratedV3.version, 6);
   assert.equal(migratedV3.grid.cells.length, 36, 'v3 25-cell grid should expand to 36 cells');
   assert.equal(migratedV3.grid.cells[12], 'void_conduit');
   assert.equal(migratedV3.grid.cells[24], 'omega_relay');
@@ -407,7 +454,9 @@ test('legacy v1, v2, v3, and v4 save states migrate forward to v5 without data l
     transcendence: { count: 1, cores: 42, totalCores: 50, upgrades: { grid_expand_6: 1 }, omegaCleared: false },
   };
   const migratedV4 = migrateSaveState(legacyV4);
-  assert.equal(migratedV4.version, 5);
+  assert.equal(migratedV4.version, 6);
+  assert.equal(migratedV4.universe, 1);
+  assert.equal(migratedV4.u2, null);
   assert.equal(migratedV4.grid.cells[35], 'omega_core');
   assert.equal(migratedV4.transcendence.cores, 42);
   assert.equal(migratedV4.seenTutorials.focus, true, 'Unlocked focus milestone should be marked seen');
@@ -544,7 +593,7 @@ test('formatNumber preserves >= 2 decimals for abbreviated values (>= 1000)', ()
   assert.equal(formatNumber(250, 'standard', 0), '250');
 });
 
-test('rift sector mid-fight swap queues pendingSector until zone clear or respawn', () => {
+test('rift sector mid-fight swap queues core/breach until zone clear or respawn while nebula applies immediately', () => {
   const s = createInitialState(1000);
   s.milestones.riftUnlocked = true;
   s.rift.constructs = 12;
@@ -555,11 +604,11 @@ test('rift sector mid-fight swap queues pendingSector until zone clear or respaw
   assert.equal(s.rift.pendingSector, null);
   const breachHp = s.rift.enemyMaxHp;
 
-  // Mid-fight (damaged enemy): swapping to nebula must queue and NOT shrink enemy HP
+  // Mid-fight (damaged enemy): swapping to core must queue and NOT shrink enemy HP
   s.rift.enemyHp = breachHp * 0.5;
-  assert.equal(setSector(s, 'nebula'), 'queued');
+  assert.equal(setSector(s, 'core'), 'queued');
   assert.equal(s.rift.sector, 'breach');
-  assert.equal(s.rift.pendingSector, 'nebula');
+  assert.equal(s.rift.pendingSector, 'core');
   assert.equal(s.rift.enemyMaxHp, breachHp);
   assert.equal(s.rift.enemyHp, breachHp * 0.5);
 
@@ -581,37 +630,51 @@ test('rift sector mid-fight swap queues pendingSector until zone clear or respaw
   assert.equal(s.rift.sector, 'breach', 'Queued Breach sector should activate after zone clear');
   assert.equal(s.rift.pendingSector, null);
 
-  // Queued sector activates cleanly on squad respawn
+  // Queued core sector activates cleanly on squad respawn
   s.rift.cell = 5;
   s.rift.enemyHp = 50;
-  assert.equal(setSector(s, 'nebula'), 'queued');
+  assert.equal(setSector(s, 'core'), 'queued');
   s.rift.constructHp = 0;
   s.rift.respawnTimer = 1.0;
   tick(s, 2);
-  assert.equal(s.rift.sector, 'nebula', 'Queued Nebula sector should activate on squad respawn');
+  assert.equal(s.rift.sector, 'core', 'Queued Core sector should activate on squad respawn');
   assert.equal(s.rift.pendingSector, null);
 });
 
-test('queuing Relic Nebula stays on current Zone and Auto-Nebula switches on arrival & persists', () => {
-  // 1. Queuing nebula mid-zone stays on Zone X after killing Zone X's Boss
+test('Relic Nebula applies immediately mid-fight with fresh full enemy HP (both Continua) and Auto-Nebula persists', () => {
+  // 1. First Continuum: mid-fight swap to Relic Nebula applies immediately & resets enemy to fresh full Nebula HP
   const s = createInitialState(1000);
   s.milestones.riftUnlocked = true;
   s.rift.constructs = 25;
-  s.rift.sector = 'core';
+  s.rift.sector = 'breach';
   s.rift.zone = 2;
   s.rift.cell = 15;
-  s.rift.enemyMaxHp = 100;
-  s.rift.enemyHp = 50;
+  s.rift.enemyMaxHp = 500;
+  s.rift.enemyHp = 10; // nearly dead Breach boss!
 
-  assert.equal(setSector(s, 'nebula'), 'queued');
-  tick(s, 10);
-  assert.equal(s.rift.maxZoneRun, 2, 'Cleared Zone 2 should be credited to maxZoneRun');
-  assert.equal(s.rift.maxZoneAll, 2, 'Cleared Zone 2 should be credited to maxZoneAll');
-  assert.equal(s.rift.zone, 2, 'Queuing Relic Nebula should stay on Zone 2 instead of advancing to Zone 3');
-  assert.equal(s.rift.sector, 'nebula', 'Relic Nebula should activate after Zone 2 Boss dies');
+  assert.equal(setSector(s, 'nebula'), 'applied', 'Switching to Relic Nebula mid-fight must apply immediately');
+  assert.equal(s.rift.sector, 'nebula');
   assert.equal(s.rift.pendingSector, null);
+  assert.equal(s.rift.enemyHp, s.rift.enemyMaxHp, 'Enemy HP must reset to fresh full Nebula HP (no carryover exploit)');
+  assert.ok(s.rift.enemyMaxHp > 100 && s.rift.enemyMaxHp !== 500, 'Enemy Max HP must reflect Relic Nebula scaling');
 
-  // 2. Auto-Nebula at Zone 3 pushes Zones 1->2 in Core, auto-switches at Zone 3, loops Zone 3, and persists across Collapse
+  // 2. Shattered Continuum: mid-fight swap to Relic Nebula applies immediately with fresh enemy HP, while Breach still queues
+  const u2s = createInitialState(1000);
+  u2s.transcendence.omegaCleared = true;
+  enterUniverse2(u2s);
+  u2s.u2.rift.constructs = 10;
+  u2s.u2.rift.sector = 'core';
+  u2s.u2.rift.zone = 3;
+  u2s.u2.rift.cell = 10;
+  u2s.u2.rift.enemyMaxHp = 1000;
+  u2s.u2.rift.enemyHp = 20;
+  assert.equal(setU2Sector(u2s, 'breach'), 'queued', 'Mid-fight swap to Breach in Shattered Continuum must still queue');
+  assert.equal(setU2Sector(u2s, 'nebula'), 'applied', 'Mid-fight swap to Relic Nebula in Shattered Continuum must apply immediately');
+  assert.equal(u2s.u2.rift.sector, 'nebula');
+  assert.equal(u2s.u2.rift.pendingSector, null);
+  assert.equal(u2s.u2.rift.enemyHp, u2s.u2.rift.enemyMaxHp);
+
+  // 3. Auto-Nebula at Zone 3 pushes Zones 1->2 in Core, auto-switches at Zone 3, loops Zone 3, and persists across Collapse
   const s2 = createInitialState(1000);
   s2.milestones.riftUnlocked = true;
   s2.aether = 1e15;
@@ -1312,4 +1375,582 @@ test('saveToCookies(state, {}) writes to document.cookie and readStoredSave reco
     if (prevLS === undefined) delete globalThis.localStorage;
     else globalThis.localStorage = prevLS;
   }
+});
+
+test('v5 -> v6 migration preserves U1 saves and enterUniverse2 performs one-way transition after U1 Zone 200', () => {
+  const legacyV5 = {
+    version: 5,
+    aether: 1e180,
+    totalPlayTime: 86400 * 75,
+    rift: { zone: 200, cell: 15, maxZoneRun: 200, maxZoneAll: 200, constructs: 200 },
+    transcendence: { count: 10, cores: 500, totalCores: 5000, upgrades: { grid_expand_6: 1 }, omegaCleared: true },
+    seenTutorials: { focus: true, transcendence: true },
+  };
+  const m = migrateSaveState(legacyV5);
+  assert.equal(m.version, 6);
+  assert.equal(m.universe, 1);
+  assert.equal(m.u2, null);
+  assert.equal(m.u1Legacy, null);
+  assert.equal(canEnterUniverse2(m), true);
+
+  // Cannot enter U2 without omegaCleared
+  const notReady = createInitialState(1000);
+  assert.equal(canEnterUniverse2(notReady), false);
+  assert.equal(enterUniverse2(notReady), false);
+
+  // One-way transition into Universe II
+  assert.equal(enterUniverse2(m), true);
+  assert.equal(m.universe, 2);
+  assert.equal(canEnterUniverse2(m), false, 'One-way transition cannot be re-entered');
+  assert.equal(m.u1Legacy.maxZone, 200);
+  assert.equal(getCurrentPhase(m), 11);
+  assert.equal(getU2Phase(m), 11);
+  assert.deepEqual(m.u2.grid.unlockedNodes, ['astral_conduit', 'void_blade_node']);
+  assert.equal(m.u2.autoEnabled.forge, true);
+
+  // Ticking routes cleanly to U2 without NaN
+  tick(m, 30);
+  assert.ok(Number.isFinite(m.u2.aether) && m.u2.aether > 10);
+});
+
+test('U2 geometric grid evaluates all 12 nodes, two-sided Thermal Load, sentinel_beacon, void_hermit isolation, and SVG links', () => {
+  const s = createInitialState(1000);
+  s.transcendence.omegaCleared = true;
+  enterUniverse2(s);
+  s.u2.reckoning.upgrades.grid_expand_6 = 1; // 6x6
+  s.u2.grid.unlockedNodes = [
+    'astral_conduit', 'void_blade_node', 'aegis_lattice', 'dust_harvester',
+    'cryo_sink', 'phase_amplifier', 'prism_splitter', 'echo_prism',
+    'void_hermit', 'line_resonator', 'sentinel_beacon', 'entropy_heart',
+  ];
+
+  // 1. void_hermit isolation + diagonal prism_splitter buff (does NOT break isolation!)
+  // Place void_hermit at (1,1)=7, prism_splitter at (0,0)=0 (diagonal)
+  assert.equal(placeU2GridNode(s, 7, 'void_hermit'), true);
+  assert.equal(placeU2GridNode(s, 0, 'prism_splitter'), true);
+  const gIso = evaluateU2Grid(s, 1.0);
+  assert.equal(gIso.hermitIsolated[7], true, 'Diagonal neighbor must not break Void Hermit isolation');
+  assert.ok(gIso.links.diag.some((l) => l.from === 0 && l.to === 7), 'Diagonal Prism should emit diag link to Void Hermit');
+  assert.ok(gIso.atkMult > 1 + 1.40 * 1.30, 'Isolated Void Hermit buffed by Diagonal Prism should get +140% * 1.35');
+
+  // Adding an orthogonal neighbor breaks isolation (drops to +25%)
+  assert.equal(placeU2GridNode(s, 6, 'astral_conduit'), true); // (1,0) orthogonal to (1,1)=7
+  const gBroken = evaluateU2Grid(s, 1.0);
+  assert.equal(gBroken.hermitIsolated[7], false, 'Orthogonal neighbor must break Void Hermit isolation');
+
+  // 2. Supercooled Cryo-Superconductivity (Net Heat <= -3) & cryo_sink orthogonal chilling
+  s.u2.grid.cells = Array(36).fill(null);
+  placeU2GridNode(s, 0, 'cryo_sink'); // -2
+  placeU2GridNode(s, 1, 'void_blade_node'); // +1 chilled to 0 by cryo_sink at 0!
+  placeU2GridNode(s, 2, 'cryo_sink'); // -2
+  placeU2GridNode(s, 3, 'cryo_sink'); // -2 -> Net Heat = -6 (full Supercooled: +30% Grid, +40% HP!)
+  const gCool = evaluateU2Grid(s, 1.0);
+  assert.equal(gCool.cellHeat[1], 0, 'cryo_sink should chill orthogonal +1 Heat node down to 0');
+  assert.equal(gCool.netHeat, -6);
+  assert.equal(gCool.supercooled, true);
+  assert.ok(Math.abs(gCool.supercoolGridMult - 1.30) < 1e-9);
+  assert.ok(Math.abs(gCool.thermalHpMult - 1.40) < 1e-9);
+  assert.ok(gCool.links.chill.some((l) => l.from === 0 && l.to === 1));
+
+  // 3. Overheating & Thermal Throttling (Net Heat >= +6 halves Amp/Prism/Beam buffs & cuts HP/Forge -12%/heat)
+  s.u2.grid.cells = Array(36).fill(null);
+  placeU2GridNode(s, 0, 'entropy_heart'); // +4
+  placeU2GridNode(s, 1, 'line_resonator'); // +3 -> Net Heat = +7 (Throttled!)
+  placeU2GridNode(s, 6, 'phase_amplifier'); // +2 -> Net Heat = +9
+  const gHot = evaluateU2Grid(s, 1.0);
+  assert.equal(gHot.netHeat, 9);
+  assert.equal(gHot.isThrottled, true);
+  assert.ok(gHot.thermalForgeMult < 0.20 && gHot.thermalForgeMult >= 0.15);
+  assert.ok(gHot.links.thermal.some((l) => l.from === 1 && l.to === 0), 'Entropy Heart should record thermal link from adjacent hot node');
+  assert.ok(gHot.links.line.some((l) => l.from === 1 && l.to === 0), 'Line Resonator should emit line link along row/col');
+  const ampLink = gHot.links.amp.find((l) => l.from === 6 && l.to === 0);
+  assert.ok(ampLink && Math.abs(ampLink.boost - 0.20) < 1e-9, 'Throttled Phase Amplifier must be halved from 0.40 to 0.20');
+
+  // 4. Sentinel Beacon boosts Astral Sentinel XP & divides Armament costs, and Sentinel Lv.5 grants +1 Max Copy per node
+  s.u2.grid.cells = Array(36).fill(null);
+  assert.equal(getU2NodeMaxCopies(s, 'sentinel_beacon'), 3);
+  assert.equal(placeU2GridNode(s, 7, 'sentinel_beacon'), true);
+  assert.equal(placeU2GridNode(s, 8, 'sentinel_beacon'), true);
+  assert.equal(placeU2GridNode(s, 13, 'sentinel_beacon'), true);
+  assert.equal(placeU2GridNode(s, 14, 'sentinel_beacon'), false, 'Should enforce max 3 copies before Sentinel Lv.5');
+  const gBeacon = evaluateU2Grid(s, 1.0);
+  assert.ok(gBeacon.sentinelXpMult > 2.0, '3 Sentinel Beacons should boost Astral Sentinel XP > 2x');
+  assert.ok(gBeacon.armCostDiv > 1.4, '3 Sentinel Beacons should divide Armament costs');
+
+  s.u2.sentinel.level = 5;
+  assert.equal(getU2NodeMaxCopies(s, 'sentinel_beacon'), 4, 'Sentinel Lv.5 should grant +1 Max Copy per U2 Grid Node');
+  assert.equal(placeU2GridNode(s, 14, 'sentinel_beacon'), true);
+});
+
+test('U2 Void Armaments, Chassis Evolutions Mk.I-Mk.V, Rift combat, 3 Prestige Layers, Grid Expansion & Challenges work cleanly', () => {
+  const s = createInitialState(1000);
+  s.transcendence.omegaCleared = true;
+  enterUniverse2(s);
+
+  // 1. Armaments & Chassis Evolutions
+  s.u2.aether = 1e30;
+  s.u2.voidDust = 1e15;
+  assert.equal(getU2ChassisEvolution(s).mark, 1);
+  for (let i = 0; i < 4; i++) {
+    assert.equal(buyU2Armament(s, 'astral_edge'), true);
+    assert.equal(buyU2Armament(s, 'obsidian_aegis'), true);
+    assert.equal(buyU2Armament(s, 'chrono_thrusters'), true);
+    assert.equal(buyU2Armament(s, 'entropy_siphon'), true);
+  }
+  s.u2.rift.maxZoneRun = 15;
+  assert.equal(getU2ChassisEvolution(s).mark, 2, 'Z15 + 16 Armaments should evolve to Mk.II Reaver');
+  s.u2.rift.maxZoneRun = 130;
+  s.u2.armaments.astral_edge = 120;
+  assert.equal(getU2ChassisEvolution(s).mark, 5, 'Z130 + 120+ Armaments should evolve to Mk.V Void Sovereign');
+
+  // 2. Void Collapse + coordinate-preserving 3x3 -> 4x4 expansion
+  placeU2GridNode(s, 8, 'void_blade_node'); // (2,2) in 3x3
+  assert.equal(canVoidCollapse(s), true);
+  const vGain = doVoidCollapse(s);
+  assert.ok(vGain >= 1);
+  assert.equal(s.u2.void.count, 1);
+  assert.equal(s.u2.aether, 500, 'Void Milestone 1 should start runs at 500 Aether');
+  s.u2.void.shards = 100;
+  assert.equal(buyU2VoidUpgrade(s, 'grid_expand_4'), true);
+  assert.equal(getU2GridDimension(s), 4);
+  assert.equal(s.u2.grid.cells[2 * 4 + 2], 'void_blade_node', '(2,2) should remap cleanly to index 10 in 4x4');
+
+  // 3. Astral Fracture + Sentinel Resonance (2x XP) + Astral Sentinel Boss XP leveling & persistence + 4x4 -> 5x5 expansion
+  s.u2.rift.maxZoneRun = 60;
+  s.u2.rift.maxZoneAll = 60;
+  s.u2.totalAetherRun = 1e30;
+  assert.equal(canAstralFracture(s), true);
+  assert.ok(doAstralFracture(s) >= 1);
+  assert.equal(hasU2PrismMilestone(s, 'sentinel_resonance'), true);
+  assert.equal(s.u2.void.upgrades.grid_expand_4, 1, '4x4 grid expansion must persist across Astral Fracture');
+
+  // Defeating a high-zone Boss grants deep-run Astral XP and levels The Astral Sentinel permanently
+  s.u2.aether = 1e60;
+  buildU2Constructs(s, 30);
+  s.u2.void.upgrades.void_combat = 25;
+  s.u2.rift.zone = 40;
+  s.u2.rift.cell = 25; // Boss cell
+  const bossStats = getU2EnemyStats(s, 40, 25);
+  s.u2.rift.enemyMaxHp = bossStats.maxHp;
+  s.u2.rift.enemyHp = 1;
+  const xpBefore = s.u2.sentinel.totalXp;
+  tick(s, 2);
+  assert.ok(s.u2.sentinel.totalXp > xpBefore, 'Clearing a U2 Boss should grant Astral Sentinel XP');
+  assert.ok(s.u2.sentinel.level >= 1, 'Deep Boss clear should level up Astral Sentinel');
+  assert.equal(hasU2SentinelMilestone(s, 'sentinel_dust'), true);
+  const sentLvlBeforeReck = s.u2.sentinel.level;
+
+  s.u2.fracture.prisms = 50;
+  assert.equal(buyU2PrismUpgrade(s, 'grid_expand_5'), true);
+  assert.equal(getU2GridDimension(s), 5);
+  assert.equal(s.u2.grid.cells[2 * 5 + 2], 'void_blade_node', '(2,2) should remap cleanly to index 12 in 5x5');
+
+  // 4. Singularity Reckoning + Sentinel persists + 5x5 -> 6x6 expansion + Phase 14/15
+  s.u2.rift.maxZoneRun = 130;
+  s.u2.rift.maxZoneAll = 130;
+  s.u2.totalAetherRun = 1e60;
+  assert.equal(canReckoning(s), true);
+  assert.ok(doReckoning(s) >= 1);
+  assert.equal(s.u2.sentinel.level, sentLvlBeforeReck, 'Astral Sentinel level must persist across Singularity Reckoning');
+  assert.equal(getU2Phase(s), 15);
+  s.u2.reckoning.pearls = 50;
+  assert.equal(buyU2PearlUpgrade(s, 'grid_expand_6'), true);
+  assert.equal(getU2GridDimension(s), 6);
+  assert.equal(s.u2.grid.cells[2 * 6 + 2], 'void_blade_node', '(2,2) should remap cleanly to index 14 in 6x6');
+
+  // 5. U2 Challenges: solo_channel & astral_gauntlet (caps grid at 4x4)
+  s.u2.rift.maxZoneAll = 170;
+  assert.equal(startU2Challenge(s, 'solo_channel'), true);
+  assert.equal(allocateU2Focus(s, 'overclock', 5), true);
+  assert.equal(allocateU2Focus(s, 'refining', 5), false, 'solo_channel must block allocating to a second Focus Channel');
+  assert.equal(startU2Challenge(s, 'astral_gauntlet'), true);
+  assert.equal(getU2GridDimension(s), 4, 'astral_gauntlet must cap active U2 grid at 4x4');
+
+  // Auto max-spend % clamps
+  assert.equal(setU2AutoVoidMaxPct(s, 0), 1);
+  assert.equal(setU2AutoPrismMaxPct(s, 999), 100);
+});
+
+test('multi-tab save clash protection ranks Universe II strictly above Universe I (tiers 5..8 > tiers 0..4)', () => {
+  const doc = createMockDocument();
+
+  // U2 save (even fresh U2 with 10 Astral Aether -> tier 5)
+  const u2State = createInitialState(1000);
+  u2State.transcendence.omegaCleared = true;
+  enterUniverse2(u2State);
+  assert.equal(getSaveProgressSignature(u2State).tier, 5);
+  assert.equal(saveToCookies(u2State, doc).ok, true);
+
+  // Maxed U1 save (9999 Cosmic Cores, Zone 200 -> tier 4) must be REJECTED against U2 save!
+  const u1Maxed = createInitialState(1000);
+  u1Maxed.transcendence.totalCores = 9999;
+  u1Maxed.rift.maxZoneAll = 200;
+  assert.equal(getSaveProgressSignature(u1Maxed).tier, 4);
+  assert.equal(isSaveRegression(u1Maxed, u2State), true);
+  const clash = saveToCookies(u1Maxed, doc);
+  assert.equal(clash.ok, false);
+  assert.equal(clash.clash, true);
+
+  // Within U2: Pearls (tier 8) > Prisms (tier 7) > Void Shards (tier 6) > U2 Aether (tier 5)
+  u2State.u2.void.totalShards = 5;
+  assert.equal(getSaveProgressSignature(u2State).tier, 6);
+  u2State.u2.fracture.totalPrisms = 2;
+  assert.equal(getSaveProgressSignature(u2State).tier, 7);
+  u2State.u2.reckoning.totalPearls = 1;
+  assert.equal(getSaveProgressSignature(u2State).tier, 8);
+});
+
+test('U2 4 rotating Boss Archetypes (incl. Leech regen & Warden 2x XP), Sentinel Tactical Aura, and Auto-Armament priority work cleanly', () => {
+  const s = createInitialState(1000);
+  s.transcendence.omegaCleared = true;
+  enterUniverse2(s);
+
+  // 1. All 4 rotating Boss Archetypes on cell 25 (non-boss has archetype: null)
+  assert.equal(getU2EnemyStats(s, 1, 1).archetype, null);
+  assert.equal(getU2EnemyStats(s, 1, 25).archetype.id, 'juggernaut');
+  assert.equal(getU2EnemyStats(s, 2, 25).archetype.id, 'reaper');
+  assert.equal(getU2EnemyStats(s, 3, 25).archetype.id, 'leech');
+  assert.equal(getU2EnemyStats(s, 4, 25).archetype.id, 'warden');
+  assert.equal(getU2BossArchetype(8).id, 'warden');
+
+  // Verify Reaper has high ATK / lower HP vs Juggernaut (at same zone ratio)
+  const b1 = getU2EnemyStats(s, 5, 25); // juggernaut (1.8x HP, 0.75x ATK)
+  const b2 = getU2EnemyStats(s, 6, 25); // reaper (0.75x HP, 2.6x ATK)
+  assert.ok(b2.attack / b1.attack > 5.0, 'Void Reaper should hit dramatically harder than Juggernaut');
+
+  // Verify Entropy Leech regenerates 1.5% Max HP/s during combat
+  s.u2.aether = 1e12;
+  buildU2Constructs(s, 1);
+  s.u2.rift.zone = 3;
+  s.u2.rift.cell = 25;
+  const leech = getU2EnemyStats(s, 3, 25);
+  s.u2.rift.enemyMaxHp = leech.maxHp;
+  s.u2.rift.enemyHp = leech.maxHp * 0.5;
+  s.u2.rift.constructHp = 1e18;
+  s.u2.rift.attackAccumulator = 0;
+  // Step 0.5s (no swing yet since attackAccumulator < 1, but Leech regenerates 0.75% Max HP!)
+  tick(s, 0.5);
+  assert.ok(s.u2.rift.enemyHp > leech.maxHp * 0.5, 'Entropy Leech Boss should regenerate HP during combat');
+
+  // 2. Astral Sentinel Tactical Aura (balanced vs vanguard vs bastion)
+  const baseStats = getU2ConstructStats(s);
+  assert.equal(setU2SentinelStance(s, 'vanguard'), true);
+  const vanStats = getU2ConstructStats(s);
+  assert.ok(Math.abs(vanStats.attack / baseStats.attack - 1.60) < 1e-6, 'Vanguard Aura should grant 1.60x ATK');
+  assert.ok(Math.abs(vanStats.maxHp / baseStats.maxHp - 0.75) < 1e-6, 'Vanguard Aura should set 0.75x HP');
+
+  assert.equal(setU2SentinelStance(s, 'bastion'), true);
+  const basStats = getU2ConstructStats(s);
+  assert.ok(Math.abs(basStats.attack / baseStats.attack - 0.80) < 1e-6, 'Bastion Aura should set 0.80x ATK');
+  assert.ok(Math.abs(basStats.maxHp / baseStats.maxHp - 1.80) < 1e-6, 'Bastion Aura should grant 1.80x HP');
+  assert.equal(setU2SentinelStance(s, 'invalid'), false);
+
+  // 3. Auto-Armaments starts LOCKED, then respects offense / defense / balanced modes once unlocked
+  s.u2.aether = 1e20;
+  s.u2.voidDust = 1e8;
+  tick(s, 1);
+  assert.equal(s.u2.armaments.astral_edge, 0, 'Auto-Armaments must remain locked until purchased in Void Collapse');
+
+  s.u2.void.upgrades.auto_armaments = 1;
+  assert.equal(setU2AutoArmamentMode(s, 'offense'), true);
+  tick(s, 1);
+  assert.ok(s.u2.armaments.astral_edge > 0, 'Offense mode should buy Astral Edge');
+  assert.equal(s.u2.armaments.obsidian_aegis, 0, 'Offense mode should skip Obsidian Aegis');
+
+  assert.equal(setU2AutoArmamentMode(s, 'defense'), true);
+  const edgeBefore = s.u2.armaments.astral_edge;
+  tick(s, 1);
+  assert.ok(s.u2.armaments.obsidian_aegis > 0, 'Defense mode should buy Obsidian Aegis');
+  assert.equal(s.u2.armaments.astral_edge, edgeBefore, 'Defense mode should skip Astral Edge');
+  assert.equal(setU2AutoArmamentMode(s, 'invalid'), false);
+});
+
+test('Shattered Continuum 8 Phases (XI-XVIII) map cleanly to Zones 1..200+', () => {
+  const s = createInitialState(1000);
+  s.transcendence.omegaCleared = true;
+  enterUniverse2(s);
+
+  const cases = [
+    [0, 11],
+    [14, 11],
+    [15, 12],
+    [44, 12],
+    [45, 13],
+    [79, 13],
+    [80, 14],
+    [109, 14],
+    [110, 15],
+    [139, 15],
+    [140, 16],
+    [164, 16],
+    [165, 17],
+    [184, 17],
+    [185, 18],
+    [200, 18],
+  ];
+  for (const [z, expectedPhase] of cases) {
+    s.u2.rift.maxZoneAll = z;
+    assert.equal(getU2Phase(s), expectedPhase, `Zone ${z} should be Phase ${expectedPhase}`);
+    assert.equal(getCurrentPhase(s), expectedPhase);
+  }
+});
+
+test('4 new complex Astral Circuit nodes (phase_inverter, void_bridge, thermal_reactor, singularity_mirror) & 6x6 -> 7x7 expansion', () => {
+  const s = createInitialState(1000);
+  s.transcendence.omegaCleared = true;
+  enterUniverse2(s);
+
+  s.u2.grid.unlockedNodes.push(
+    'cryo_sink',
+    'phase_amplifier',
+    'phase_inverter',
+    'void_bridge',
+    'thermal_reactor',
+    'singularity_mirror'
+  );
+  s.u2.void.upgrades.grid_expand_4 = 1;
+  s.u2.fracture.upgrades.grid_expand_5 = 1;
+  s.u2.reckoning.upgrades.grid_expand_6 = 1;
+
+  // Place node at (5,5) in 6x6, then expand to 7x7 via grid_expand_7
+  assert.equal(placeU2GridNode(s, 5 * 6 + 5, 'void_blade_node'), true);
+  s.u2.reckoning.pearls = 1e8;
+  assert.equal(buyU2PearlUpgrade(s, 'grid_expand_7'), true);
+  assert.equal(getU2GridDimension(s), 7);
+  assert.equal(s.u2.grid.cells[5 * 7 + 5], 'void_blade_node', '(5,5) must remap cleanly to index 40 in 7x7');
+
+  // 7x7 Blueprint encode/import round-trip
+  const bp = encodeU2GridBlueprint(s.u2.grid.cells, 7);
+  assert.ok(bp.startsWith('AFG2:7:'));
+  s.u2.grid.cells = Array(49).fill(null);
+  const imp = importU2GridBlueprint(s, bp);
+  assert.equal(imp.ok, true);
+  assert.equal(s.u2.grid.cells[5 * 7 + 5], 'void_blade_node');
+
+  // 1. phase_inverter: adjacent cryo_sink -> +55% Forge/ATK/HP; without cryo_sink -> absorbs -1 heat from ortho hot & adds +2 self heat
+  s.u2.grid.cells = Array(49).fill(null);
+  assert.equal(placeU2GridNode(s, 0, 'phase_inverter'), true);
+  assert.equal(placeU2GridNode(s, 1, 'void_blade_node'), true); // base heat +1 -> absorbed to 0
+  const invHot = evaluateU2Grid(s, 1.0);
+  assert.equal(invHot.cellHeat[1], 0, 'Non-chilled phase_inverter must absorb -1 Heat from orthogonal hot neighbor');
+  assert.equal(invHot.cellHeat[0], 4, 'Non-chilled phase_inverter must add +2 self Heat (2+2=4)');
+  assert.ok(invHot.links.invert.length >= 1, 'links.invert should record heat absorption');
+
+  assert.equal(placeU2GridNode(s, 7, 'cryo_sink'), true); // ortho below (0,0) -> activates cryo boost!
+  const invCryo = evaluateU2Grid(s, 1.0);
+  assert.ok(invCryo.forgeMult > invHot.forgeMult, 'Cryo-adjacent phase_inverter must grant +55% Forge & Combat');
+  assert.ok(invCryo.links.invert.some((l) => l.mode === 'cryo_boost'));
+
+  // 2. void_bridge: relays 50% of orthogonal amp buffs across opposite sides (Left <-> Right)
+  s.u2.grid.cells = Array(49).fill(null);
+  assert.equal(placeU2GridNode(s, 0, 'phase_amplifier'), true); // (0,0) orthoBoost +40%
+  assert.equal(placeU2GridNode(s, 1, 'void_bridge'), true);     // (0,1) relays 50% -> +20% to (0,2)
+  assert.equal(placeU2GridNode(s, 2, 'void_blade_node'), true); // (0,2)
+  // Keep netHeat <= 0 with cryo sinks far away
+  assert.equal(placeU2GridNode(s, 46, 'cryo_sink'), true);
+  assert.equal(placeU2GridNode(s, 47, 'cryo_sink'), true);
+  assert.equal(placeU2GridNode(s, 48, 'cryo_sink'), true);
+  const brEval = evaluateU2Grid(s, 1.0);
+  assert.ok(brEval.links.bridge.length >= 1, 'links.bridge must record opposite-side relay');
+  assert.ok(brEval.cellPower[2] > 1.19, 'Void Bridge must relay +20% amp buff to opposite cell');
+
+  // 3. thermal_reactor (Thermal Dynamo): +25% per rawHeat ONLY IF netHeat <= 0 (0% if Overheated!)
+  s.u2.grid.cells = Array(49).fill(null);
+  assert.equal(placeU2GridNode(s, 0, 'thermal_reactor'), true); // heat +3
+  assert.equal(placeU2GridNode(s, 2, 'void_blade_node'), true); // heat +1 -> rawHeat = 4, netHeat = +4 (Overheated!)
+  const dynOver = evaluateU2Grid(s, 1.0);
+  assert.equal(dynOver.rawHeat, 4);
+  assert.ok(dynOver.netHeat > 0);
+  assert.ok(dynOver.atkMult < 2.0, 'Overheated Thermal Dynamo must grant 0% bonus');
+
+  assert.equal(placeU2GridNode(s, 47, 'cryo_sink'), true); // -2
+  assert.equal(placeU2GridNode(s, 48, 'cryo_sink'), true); // -2 -> netHeat = 0, rawHeat still 4!
+  const dynCool = evaluateU2Grid(s, 1.0);
+  assert.equal(dynCool.rawHeat, 4);
+  assert.equal(dynCool.netHeat, 0);
+  assert.ok(dynCool.atkMult >= 2.49, 'Cooled Thermal Dynamo (netHeat <= 0) must grant +25% * rawHeat (+100% ATK/HP/Forge)');
+
+  // 4. singularity_mirror (Singularity Lens): copies ALL 4 diagonal neighbors at 35% strength each
+  s.u2.grid.cells = Array(49).fill(null);
+  assert.equal(placeU2GridNode(s, 8, 'singularity_mirror'), true); // (1,1)
+  assert.equal(placeU2GridNode(s, 0, 'void_blade_node'), true);    // (0,0) diag
+  assert.equal(placeU2GridNode(s, 2, 'void_blade_node'), true);    // (0,2) diag
+  assert.equal(placeU2GridNode(s, 14, 'astral_conduit'), true);    // (2,0) diag
+  assert.equal(placeU2GridNode(s, 16, 'astral_conduit'), true);    // (2,2) diag
+  assert.equal(placeU2GridNode(s, 45, 'cryo_sink'), true);
+  assert.equal(placeU2GridNode(s, 46, 'cryo_sink'), true);
+  assert.equal(placeU2GridNode(s, 47, 'cryo_sink'), true);
+  assert.equal(placeU2GridNode(s, 48, 'cryo_sink'), true);
+  const lensEval = evaluateU2Grid(s, 1.0);
+  assert.equal(lensEval.links.diagMirror.length, 4, 'Singularity Lens must copy all 4 diagonal non-mirror neighbors');
+  assert.ok(lensEval.atkMult > 2.3, 'Singularity Lens must add 2 * 35% of Void Blade Node ATK');
+});
+
+test('Astral Modulators, Parallel Astral Circuits II/III, Auto-Modulators, Auto-Pearls % cap, and legacy v6 default merging', () => {
+  const s = createInitialState(1000);
+  s.transcendence.omegaCleared = true;
+  enterUniverse2(s);
+
+  // 1. Astral Modulators unlock at Zone 80, boost power, weaken Phase XIV wall, and reset on Reckoning
+  assert.equal(isU2ModulatorsUnlocked(s), false);
+  s.u2.rift.maxZoneAll = 80;
+  assert.equal(isU2ModulatorsUnlocked(s), true);
+  const z95Before = getU2EnemyStats(s, 95, 25).maxHp;
+  const atkBefore = computeU2Multipliers(s).atkMult;
+  s.u2.voidDust = 1e12;
+  s.u2.fracture.prisms = 1e6;
+  const modCost = getU2ModulatorCost(s, 'strike_mod');
+  assert.equal(modCost.dust, 2e7);
+  assert.equal(modCost.prisms, 100);
+  assert.equal(buyU2Modulator(s, 'strike_mod'), true);
+  assert.equal(buyU2Modulator(s, 'bulwark_mod'), true);
+  assert.ok(computeU2Multipliers(s).atkMult > atkBefore * 1.17, 'Strike Modulator must grant 1.18x ATK');
+  assert.ok(getU2EnemyStats(s, 95, 25).maxHp < z95Before, 'Strike + Bulwark Modulators must weaken Phase XIV Resonance Wall');
+
+  // Reset on Reckoning
+  s.u2.rift.maxZoneRun = 115;
+  s.u2.totalAetherRun = 1e50;
+  assert.ok(doReckoning(s) >= 1);
+  assert.equal(s.u2.modulators.strike_mod, 0, 'Astral Modulators must reset on Singularity Reckoning');
+
+  // 2. Parallel Astral Circuits II (idle @ 50%) & III (harvest @ 40%)
+  s.u2.grid.unlockedNodes.push('dust_harvester');
+  s.u2.grid.cells = Array(49).fill(null);
+  placeU2GridNode(s, 0, 'void_blade_node');
+  saveU2GridLoadout(s, 'push');
+  s.u2.grid.cells = Array(49).fill(null);
+  placeU2GridNode(s, 0, 'astral_conduit');
+  saveU2GridLoadout(s, 'idle');
+  s.u2.grid.cells = Array(49).fill(null);
+  placeU2GridNode(s, 0, 'dust_harvester');
+  saveU2GridLoadout(s, 'harvest');
+  loadU2GridLoadout(s, 'push');
+
+  const gBase = evaluateU2Grid(s, 1.0);
+  assert.equal(gBase.parallelIdleWeight, 0);
+  assert.equal(gBase.parallelHarvestWeight, 0);
+
+  s.u2.reckoning.upgrades.parallel_circuits_2 = 1;
+  const gP2 = evaluateU2Grid(s, 1.0);
+  assert.equal(gP2.parallelIdleWeight, 0.50);
+  assert.ok(gP2.forgeMult > gBase.forgeMult, 'Parallel Astral Circuits II must blend idle loadout Forge bonus at 50%');
+
+  s.u2.reckoning.upgrades.parallel_circuits_3 = 1;
+  const gP3 = evaluateU2Grid(s, 1.0);
+  assert.equal(gP3.parallelHarvestWeight, 0.40);
+  assert.ok(gP3.dustMult > gP2.dustMult, 'Parallel Astral Circuits III must blend harvest loadout Dust bonus at 40%');
+
+  // 3. Auto-Modulators (unlocked by parallel_circuits_2) & Auto-Pearls (% cap)
+  s.u2.voidDust = 1e12;
+  s.u2.fracture.prisms = 1e6;
+  s.u2.reckoning.upgrades.auto_pearls = 1;
+  s.u2.reckoning.pearls = 100;
+  assert.equal(setU2AutoPearlMaxPct(s, 0), 1);
+  assert.equal(setU2AutoPearlMaxPct(s, 500), 100);
+  assert.equal(setU2AutoPearlMaxPct(s, 10), 10);
+  tick(s, 1);
+  assert.ok(s.u2.modulators.strike_mod >= 1 || s.u2.modulators.bulwark_mod >= 1, 'Auto-Modulators should auto-buy affordable Modulators');
+  assert.ok(s.u2.reckoning.upgrades.entropy_ascendance >= 1, 'Auto-Pearls should buy cheapest Reckoning upgrade within % budget');
+  assert.ok(s.u2.reckoning.pearls >= 80, 'Auto-Pearls must respect 10% spend cap');
+
+  // 4. Legacy v6 save (36-cell grid, no modulators / autoPearlMaxPct) migrates cleanly with zero errors
+  const legacyV6 = structuredClone(s);
+  legacyV6.u2.grid.cells = Array(36).fill(null);
+  legacyV6.u2.grid.cells[0] = 'astral_conduit';
+  delete legacyV6.u2.modulators;
+  delete legacyV6.u2.reckoning.autoPearlMaxPct;
+  delete legacyV6.u2.autoEnabled.modulators;
+  delete legacyV6.u2.autoEnabled.pearlUpgrades;
+  const migrated = migrateSaveState(legacyV6);
+  assert.equal(migrated.u2.grid.cells.length, 49);
+  assert.equal(migrated.u2.grid.cells[0], 'astral_conduit');
+  assert.equal(migrated.u2.modulators.strike_mod, 0);
+  assert.equal(migrated.u2.reckoning.autoPearlMaxPct, 100);
+  assert.equal(migrated.u2.autoEnabled.modulators, true);
+  assert.equal(migrated.u2.autoEnabled.pearlUpgrades, true);
+});
+
+test('maxed Phase XVIII save compacts dead First Continuum bloat and round-trips through cookies cleanly', () => {
+  const doc = createMockDocument();
+  const s = createInitialState(1000);
+  s.transcendence.omegaCleared = true;
+  s.rift.maxZoneAll = 200;
+  s.grid.cells[0] = 'aether_conduit';
+  enterUniverse2(s);
+
+  // Dead First Continuum bloat should be compacted immediately on transition
+  assert.equal(s.tiers.length, 0);
+  assert.equal(s.grid.cells.length, 0);
+  assert.equal(s.u1Legacy.maxZone, 200);
+
+  // Fill a maxed Phase XVIII state: 7x7 Grid + 3 filled 49-cell loadouts + all 16 nodes + Armaments/Modulators/Upgrades
+  const nodeIds = Object.keys(U2_GRID_NODES);
+  for (const k of ['push', 'idle', 'harvest']) {
+    s.u2.grid.loadouts[k] = Array.from({ length: 49 }, (_, i) => nodeIds[i % nodeIds.length]);
+  }
+  s.u2.grid.cells = s.u2.grid.loadouts.push.slice();
+  s.u2.grid.unlockedNodes = nodeIds.slice();
+  for (const a of U2_ARMAMENTS) s.u2.armaments[a.id] = 40;
+  for (const m of U2_MODULATORS) s.u2.modulators[m.id] = 30;
+  for (const k of Object.keys(s.u2.void.upgrades)) s.u2.void.upgrades[k] = 15;
+  for (const k of Object.keys(s.u2.fracture.upgrades)) s.u2.fracture.upgrades[k] = 15;
+  for (const k of Object.keys(s.u2.reckoning.upgrades)) s.u2.reckoning.upgrades[k] = 15;
+  s.u2.reckoning.trueOmegaCleared = true;
+  s.u2.rift.maxZoneAll = 205;
+
+  const encoded = encodeSave(s);
+  const chunkCount = Math.ceil(encoded.length / 2800);
+  assert.ok(encoded.length < 10000, `Expected compact Phase XVIII save < 10000 bytes, got ${encoded.length}`);
+  assert.ok(chunkCount <= 4, `Expected <= 4 cookie chunks, got ${chunkCount}`);
+
+  const saved = saveToCookies(s, doc);
+  assert.equal(saved.ok, true);
+  const loadedRes = loadFromCookies(doc);
+  assert.ok(loadedRes?.state, 'Maxed Phase XVIII save must round-trip through cookies cleanly');
+  const loaded = loadedRes.state;
+  assert.equal(loaded.universe, 2);
+  assert.equal(loaded.u1Legacy.maxZone, 200);
+  assert.equal(loaded.u2.grid.cells.length, 49);
+  assert.equal(loaded.u2.grid.cells[48], s.u2.grid.cells[48]);
+  assert.equal(loaded.u2.modulators.strike_mod, 30);
+  assert.equal(loaded.u2.reckoning.trueOmegaCleared, true);
+});
+
+test('8h Core and 24h Nebula offline progress in Shattered Continuum advance Zones, Dust, Sentinel XP, and Auto-Armaments without throttling', () => {
+  // 1. 8-hour Core offline progress
+  const s = createInitialState(1000);
+  s.transcendence.omegaCleared = true;
+  enterUniverse2(s);
+  s.u2.aether = 1e10;
+  s.u2.void.upgrades.auto_armaments = 1;
+  s.lastTickAt = 1000;
+
+  const rep8h = applyOfflineProgress(s, 1000 + 8 * 3600 * 1000);
+  assert.equal(rep8h.elapsedSec, 8 * 3600);
+  assert.ok(s.u2.rift.maxZoneRun >= 5, `Expected 8h offline to advance Zones, got Z${s.u2.rift.maxZoneRun}`);
+  assert.ok(s.u2.voidDust > 0, 'Expected 8h offline to accumulate Void Dust');
+  assert.ok(s.u2.sentinel.totalXp > 0, 'Expected 8h offline to earn Astral Sentinel XP');
+  assert.ok(
+    s.u2.armaments.astral_edge + s.u2.armaments.obsidian_aegis > 0,
+    'Expected 8h offline to trigger Auto-Armaments'
+  );
+  assert.ok(Number.isFinite(s.u2.aether) && Number.isFinite(s.u2.voidDust));
+
+  // 2. 24-hour Relic Nebula offline progress (O(1) fast-forward on Zone 4 Astral Warden)
+  const neb = createInitialState(1000);
+  neb.transcendence.omegaCleared = true;
+  enterUniverse2(neb);
+  neb.u2.aether = 1e15;
+  neb.u2.void.upgrades.auto_armaments = 1;
+  neb.u2.rift.zone = 4;
+  neb.u2.rift.sector = 'nebula';
+  neb.lastTickAt = 1000;
+
+  const t0 = Date.now();
+  applyOfflineProgress(neb, 1000 + 24 * 3600 * 1000);
+  const elapsedMs = Date.now() - t0;
+  assert.ok(elapsedMs < 500, `24h Nebula offline fast-forward should finish in <500ms, took ${elapsedMs}ms`);
+  assert.ok(neb.u2.rift.kills > 50000, `Expected unthrottled 24h Nebula kills > 50k, got ${neb.u2.rift.kills}`);
+  assert.ok(neb.u2.sentinel.level >= 2, `Expected 24h Warden Nebula farming to level Sentinel, got Lv.${neb.u2.sentinel.level}`);
+  assert.ok(neb.u2.armaments.astral_edge >= 10, 'Expected Auto-Armaments to forge levels during 24h Nebula offline');
 });

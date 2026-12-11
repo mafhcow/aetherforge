@@ -61,6 +61,7 @@ import {
   canTranscend,
   getTranscendenceReward,
   hasTranscendenceMilestone,
+  canEnterUniverse2,
 } from '../engine/engine.mjs';
 import { countPlacedNode } from '../engine/grid.mjs';
 import { formatNumber, formatDuration } from '../engine/format.mjs';
@@ -215,6 +216,23 @@ const dom = {
 };
 
 export function invalidateGridSynergy() {
+  dom.lastSynergySig = '';
+}
+
+export function resetU1DomCaches() {
+  dom.autoStripBuilt = false;
+  dom.tiersBuilt = false;
+  dom.focusBuilt = false;
+  dom.riftCellsBuilt = false;
+  dom.sectorsBuilt = false;
+  dom.stancesBuilt = false;
+  dom.relicsBuilt = false;
+  dom.gridDimBuilt = 0;
+  dom.gridSummaryBuilt = false;
+  dom.paletteBuilt = false;
+  dom.statsBuilt = false;
+  dom.lastLogSig = '';
+  dom.lastAutoNebulaSynced = null;
   dom.lastSynergySig = '';
 }
 
@@ -437,6 +455,12 @@ export function renderSaveBadge(lastSaveAt, lastSaveStorage, saveClash = null, n
 }
 
 export function renderHeader(state, { lastSaveAt, lastSaveStorage, saveClash = null }) {
+  const u2Badge = $('hdr-u2-badge');
+  if (u2Badge) u2Badge.classList.add('hidden');
+  for (const id of ['hdr-u2-dust-pill', 'hdr-u2-void-pill', 'hdr-u2-prism-pill', 'hdr-u2-pearl-pill']) {
+    const el = $(id);
+    if (el) el.classList.add('hidden');
+  }
   const mults = computeMultipliers(state);
   const aetherRate = getTierProduction(state, 0, mults) * (state.overdrive.active ? BALANCE.overdriveMult : 1);
 
@@ -551,7 +575,15 @@ export function renderTabs(state, activeTab, { riftSubTab = 'expeditions', prest
   const riftSubWrap = $('rift-subtabs');
   if (riftSubWrap) {
     riftSubWrap.classList.toggle('hidden', !showInc);
+    $('subtab-rift-incubators').classList.toggle('hidden', !showInc);
     $('subtab-rift-incubators').classList.toggle('pulse', anyRipe && !(activeTab === 'rift' && riftSubTab === 'incubators'));
+    const sentTab = $('subtab-rift-sentinel');
+    if (sentTab) sentTab.classList.add('hidden');
+  }
+
+  for (const u2Sub of ['u2_void', 'u2_fracture', 'u2_reckoning']) {
+    const el = $(`subtab-prestige-${u2Sub}`);
+    if (el) el.classList.add('hidden');
   }
 
   $('tab-btn-grid').classList.toggle('hidden', !state.milestones.gridUnlocked);
@@ -858,6 +890,7 @@ function buildRiftDom() {
   if (!dom.riftCellsBuilt) {
     const host = $('rift-cells');
     host.innerHTML = '';
+    host.style.gridTemplateColumns = `repeat(${BALANCE.cellsPerZone}, 1fr)`;
     dom.riftCellNodes = [];
     for (let c = 1; c <= BALANCE.cellsPerZone; c++) {
       const el = document.createElement('div');
@@ -948,6 +981,14 @@ function buildRiftDom() {
 
 export function renderRift(state) {
   buildRiftDom();
+  const u2Extras = $('u2-rift-extras');
+  if (u2Extras) u2Extras.classList.add('hidden');
+  const u2Mods = $('u2-modulators-card');
+  if (u2Mods) u2Mods.classList.add('hidden');
+  const u2BossRow = $('u2-boss-archetype-row');
+  if (u2BossRow) u2BossRow.classList.add('hidden');
+  const u2ExpAura = $('u2-expedition-aura-section');
+  if (u2ExpAura) u2ExpAura.classList.add('hidden');
 
   const mults = computeMultipliers(state);
   const cStats = getConstructStats(state, mults);
@@ -976,7 +1017,7 @@ export function renderRift(state) {
       banner: '⚠ Spatial Boss Hazard: Solar Flare (+3 Ambient Grid Heat)',
       tipTitle: 'Spatial Boss Hazard: Solar Flare',
       tipBody:
-        'Adds +3 ambient Heat to your Resonance Circuit Grid for this entire Zone! Counter it with Cryo Chronometers or Void Coolants to stay Stable, or lean into the Overheat bonus (+20% Forge & Combat per excess Heat) and Thermal Tempering.',
+        'Adds +3 ambient Heat to your Resonance Circuit Grid for this entire Zone! Counter it with Cryo Chronometers, Temporal Cryo-Nexuses, or Zero-Point Cryo to stay Stable, or lean into the Overheat bonus (+20% Forge & Combat per excess Heat) and Thermal Tempering.',
       tipFormula: 'Active every 15n+5 Zones (Z5, Z20, Z35, ...) · Ambient Heat: +3',
     },
     cryo_lock: {
@@ -985,7 +1026,7 @@ export function renderRift(state) {
       banner: '❄ Spatial Boss Hazard: Cryo Lock (-3 Heat · Bottom Grid Row Frozen unless Coolant-adjacent)',
       tipTitle: 'Spatial Boss Hazard: Cryo Lock',
       tipBody:
-        'Reduces ambient Grid Heat by -3, but freezes every node on the bottom row of your Resonance Circuit unless it is orthogonally adjacent to a Coolant node (Cryo Chronometer, Void Coolant, or Cosmic Cryo). Place Coolants above the bottom row to thaw!',
+        'Reduces ambient Grid Heat by -3, but freezes every node on the bottom row of your Resonance Circuit unless it is orthogonally adjacent to a Coolant node (Cryo Chronometer, Temporal Cryo-Nexus, or Zero-Point Cryo). Place Coolants above the bottom row to thaw!',
       tipFormula: 'Active every 15n+10 Zones (Z10, Z25, Z40, ...) · Ambient Heat: -3 · Bottom Row Frozen',
     },
     phase_storm: {
@@ -1052,10 +1093,10 @@ export function renderRift(state) {
       btn,
       `Rift Sector: ${sec.name}${isQueued ? ' (Queued)' : ''}`,
       isQueued
-        ? sec.id === 'nebula'
-          ? `Queued: activates on next Zone clear (staying on Zone ${state.rift.zone}!) or squad respawn. ${sec.desc}`
-          : `Queued: activates on next Zone clear or squad respawn. ${sec.desc}`
-        : sec.desc,
+        ? `Queued: activates on next Zone clear or squad respawn. ${sec.desc}`
+        : sec.id === 'nebula'
+          ? `${sec.desc} Switches immediately (refreshes current enemy).`
+          : sec.desc,
       `Enemies: ${sec.hpMult}× HP / ${sec.atkMult}× ATK · Loot: ${sec.lootMult}× · Zone Skip: +${sec.zoneSkip} · Overdrive: ${sec.odMult}×`
     );
   }
@@ -1435,7 +1476,7 @@ export function renderGrid(state, selectedNodeId, hoveredCell = null) {
   setTip(
     thBadge,
     'Circuit Thermal Load & Tempering',
-    'Nodes add Heat (+1..+3) or Coolant (-1..-2). Staying <= Safe Heat grants +25% Focus & Incubator stability (best for sleep/work). Running Overheated grants +20% Forge & Combat per excess Heat AND generates Thermal Flux, permanently tempering your Grid for this run (at the cost of Construct HP & Focus speed while hot).',
+    'Nodes add Heat (+1..+4) or Coolant (-1..-3). Staying <= Safe Heat grants +25% Focus & Incubator stability (best for sleep/work). Running Overheated grants +20% Forge & Combat per excess Heat AND generates Thermal Flux, permanently tempering your Grid for this run (at the cost of Construct HP & Focus speed while hot).',
     `Heat: ${g.heat} / ${g.thermalCap} · Thermal Flux: ${fmt(state, g.thermalFlux || 0, 0)} (×${g.thermalTemperMult.toFixed(2)} Grid)`
   );
 
@@ -1449,7 +1490,7 @@ export function renderGrid(state, selectedNodeId, hoveredCell = null) {
     setTip(
       pBadge,
       'Parallel Timeline II',
-      'Unlocked by Convergence (35%) and upgraded by Eternity (65%). Runs your saved Idle Loadout in the background simultaneously while you push with another circuit!'
+      'Unlocked by Convergence (35%), upgraded by Eternity (65%) and Transcendence (80%). Runs your saved Idle Loadout in the background simultaneously while you push with another circuit!'
     );
   }
 
@@ -1458,9 +1499,10 @@ export function renderGrid(state, selectedNodeId, hoveredCell = null) {
   if (p3Badge) {
     p3Badge.classList.toggle('hidden', !hasTimeline3);
     if (hasTimeline3) {
+      const harvestPct = Math.round((g.parallelHarvestWeight ?? 0.6) * 100);
       p3Badge.textContent = g.parallelHarvestActive
-        ? `Timeline III Active: Harvest Loadout @ ${Math.round(g.parallelWeight * 100)}%`
-        : `Timeline III Ready — Save a Harvest Loadout!`;
+        ? `Timeline III Active: Harvest Loadout @ ${harvestPct}%`
+        : `Timeline III Ready (${harvestPct}%) — Save a Harvest Loadout!`;
       setTip(
         p3Badge,
         'Parallel Timeline III',
@@ -1853,7 +1895,7 @@ export function renderCollapse(state) {
     setTip(
       refs.row,
       `${p.name} (Lv.${lvl}/${p.maxLevel})`,
-      `${p.desc}${p.isAutomation ? ' Persists permanently across Convergence & Eternity!' : ''}`,
+      `${p.desc}${p.isAutomation ? ' Persists permanently across Convergence, Eternity & Transcendence!' : ''}`,
       maxed ? 'Max Level Reached' : `Next Cost: ${fmt(state, cost, 0)} Singularity Shards`
     );
   }
@@ -2139,7 +2181,29 @@ export function renderEternity(state) {
       refs.btnMax.disabled = maxInfo.count <= 0;
       refs.btnMax.textContent = maxInfo.count > 0 ? `Max (+${maxInfo.count})` : 'Max';
     }
-    setTip(refs.row, `${up.name} (Lv.${lvl}/${up.maxLevel})`, up.desc, maxed ? 'Maxed' : `Cost: ${fmt(state, cost, 0)} Essence`);
+    let tipBody = up.desc;
+    let tipFormula = maxed ? 'Maxed' : `Cost: ${fmt(state, cost, 0)} Essence`;
+    if (up.id === 'spire_breaker') {
+      const midNow = Math.max(1.04, BALANCE.enemyHpMidWallExtra - lvl * 0.013);
+      const midNext = Math.max(1.04, BALANCE.enemyHpMidWallExtra - (lvl + 1) * 0.013);
+      const lateNow = Math.max(1.108, BALANCE.enemyHpLateWallExtra - lvl * 0.012);
+      const lateNext = Math.max(1.108, BALANCE.enemyHpLateWallExtra - (lvl + 1) * 0.012);
+      const midStr =
+        midNow <= 1.04 + 1e-9
+          ? `${midNow.toFixed(3)}×/Z (Floored)`
+          : maxed
+          ? `${midNow.toFixed(3)}×/Z`
+          : `${midNow.toFixed(3)}× → ${midNext.toFixed(3)}×/Z`;
+      const lateStr =
+        lateNow <= 1.108 + 1e-9
+          ? `${lateNow.toFixed(3)}×/Z (Floored)`
+          : maxed
+          ? `${lateNow.toFixed(3)}×/Z`
+          : `${lateNow.toFixed(3)}× → ${lateNext.toFixed(3)}×/Z`;
+      tipBody = `${up.desc} Lowers exponential per-Zone enemy HP wall bases: Z${BALANCE.enemyHpMidWallStart}+ Mid Wall (-0.013/lv, floor 1.040×/Z: ${midStr}); Z${BALANCE.enemyHpLateWallStart}+ Late Wall (-0.012/lv, floor 1.108×/Z: ${lateStr}).`;
+      tipFormula = `Construct Power: ${fmt(state, Math.pow(6.8, lvl), 2)}× · ${tipFormula}`;
+    }
+    setTip(refs.row, `${up.name} (Lv.${lvl}/${up.maxLevel})`, tipBody, tipFormula);
   }
 
   for (const m of ETERNITY_MILESTONES) {
@@ -2231,6 +2295,8 @@ export function renderTranscendence(state) {
   const reward = getTranscendenceReward(state, mults);
 
   $('omega-victory-banner').classList.toggle('hidden', !tr.omegaCleared);
+  const u2Portal = $('u2-portal-card');
+  if (u2Portal) u2Portal.classList.toggle('hidden', !canEnterUniverse2(state));
   $('transcend-reward').textContent = fmt(state, reward, 0);
   $('btn-transcend').disabled = !ready;
   $('transcend-req').textContent = ready
@@ -2274,12 +2340,29 @@ export function renderTranscendence(state) {
       refs.btnMax.disabled = maxInfo.count <= 0;
       refs.btnMax.textContent = maxInfo.count > 0 ? `Max (+${maxInfo.count})` : 'Max';
     }
-    setTip(
-      refs.row,
-      `${up.name} (Lv.${lvl}/${up.maxLevel})`,
-      up.desc,
-      maxed ? 'Max Level Reached' : `Next Cost: ${fmt(state, cost, 0)} Cosmic Cores`
-    );
+    let tipBody = up.desc;
+    let tipFormula = maxed ? 'Max Level Reached' : `Next Cost: ${fmt(state, cost, 0)} Cosmic Cores`;
+    if (up.id === 'horizon_breaker') {
+      const cosNow = Math.max(1.036, BALANCE.enemyHpCosmicWallExtra - lvl * 0.0094);
+      const cosNext = Math.max(1.036, BALANCE.enemyHpCosmicWallExtra - (lvl + 1) * 0.0094);
+      const omNow = Math.max(1.005, BALANCE.enemyHpOmegaWallExtra - lvl * 0.0085);
+      const omNext = Math.max(1.005, BALANCE.enemyHpOmegaWallExtra - (lvl + 1) * 0.0085);
+      const cosStr =
+        cosNow <= 1.036 + 1e-9
+          ? `${cosNow.toFixed(4)}×/Z (Floored)`
+          : maxed
+          ? `${cosNow.toFixed(4)}×/Z`
+          : `${cosNow.toFixed(4)}× → ${cosNext.toFixed(4)}×/Z`;
+      const omStr =
+        omNow <= 1.005 + 1e-9
+          ? `${omNow.toFixed(4)}×/Z (Floored)`
+          : maxed
+          ? `${omNow.toFixed(4)}×/Z`
+          : `${omNow.toFixed(4)}× → ${omNext.toFixed(4)}×/Z`;
+      tipBody = `${up.desc} Lowers exponential per-Zone enemy HP wall bases: Z${BALANCE.enemyHpCosmicWallStart}+ Cosmic Wall (-0.0094/lv, floor 1.0360×/Z: ${cosStr}); Z${BALANCE.enemyHpOmegaWallStart}+ Omega Wall (-0.0085/lv, floor 1.0050×/Z: ${omStr}).`;
+      tipFormula = `Construct Power: ${fmt(state, Math.pow(3.6, lvl), 2)}× · ${tipFormula}`;
+    }
+    setTip(refs.row, `${up.name} (Lv.${lvl}/${up.maxLevel})`, tipBody, tipFormula);
   }
 
   for (const m of TRANSCENDENCE_MILESTONES) {
@@ -2293,6 +2376,8 @@ export function renderTranscendence(state) {
 }
 
 export function renderStats(state) {
+  const legCard = $('u1-legacy-card');
+  if (legCard) legCard.classList.add('hidden');
   const mults = computeMultipliers(state);
   const stats = [
     ['Total Play Time', formatDuration(state.totalPlayTime)],
@@ -2400,7 +2485,7 @@ export function renderCombatBreakdown(state) {
     (completed.iron_rift ? 2.8 : 1.0) *
     (completed.shattered_time ? 4.0 : 1.0) *
     (completed.void_eclipse ? 5.0 : 1.0) *
-    (completed.omega_gauntlet ? 10.0 : 1.0);
+    (completed.omega_gauntlet ? 17.0 : 1.0);
   const metaCombatMult = Math.pow(1.75, meta.chrono_mastery || 0);
   const eterCombatMult = Math.pow(4.25, eter.eternal_ascendance || 0) * Math.pow(6.8, eter.spire_breaker || 0);
   const transCombatMult = Math.pow(3.5, trans.cosmic_ascendance || 0) * Math.pow(3.6, trans.horizon_breaker || 0);

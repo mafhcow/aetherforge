@@ -17,6 +17,17 @@
   gap: 4px;
 }
 
+#phase-pills .chip.u2-pill {
+  border-color: rgba(168, 85, 247, 0.4);
+  color: #d8b4fe;
+}
+
+#phase-pills .chip.u2-pill.active {
+  background: rgba(168, 85, 247, 0.25);
+  border-color: rgba(192, 132, 252, 0.8);
+  color: #f3e8ff;
+}
+
 .wiki-layout {
   display: grid;
   grid-template-columns: 260px 1fr;
@@ -307,15 +318,25 @@
 }
 
 .circuit-mini-grid.dim-5 .circuit-cell,
-.circuit-mini-grid.dim-6 .circuit-cell {
+.circuit-mini-grid.dim-6 .circuit-cell,
+.circuit-mini-grid.dim-7 .circuit-cell {
   min-height: 44px;
   padding: 4px 2px;
 }
 
-.circuit-mini-grid.dim-6 .circuit-sym {
+.circuit-mini-grid.dim-6 .circuit-sym,
+.circuit-mini-grid.dim-7 .circuit-sym {
   font-size: 13px;
 }
 
 .circuit-mini-grid.dim-6 .circuit-lbl {
   font-size: 8.5px;
+}
+
+.circuit-mini-grid.dim-7 .circuit-cell {
+  min-height: 38px;
+}
+
+.circuit-mini-grid.dim-7 .circuit-lbl {
+  font-size: 7.5px;
 }
