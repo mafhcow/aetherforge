@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - _No unreleased changes yet._
 
+## [2.0.2] - 2026-12-10
+
+### Added
+- **Detailed Formula Hover Tooltips (`Now → Next`)**: Enriched 0.5s hover tooltips across both the First Continuum and Shattered Continuum (Void Armaments including Obsidian Aegis mitigation & Chrono Thrusters asymptotic speed, Chassis Evolutions Mk.II–Mk.V, Tactical Zone Mastery, Astral Modulators + Wall 3 reduction, Astral Sentinel XP/power curves, Two-Sided Thermal Load & complex Grid Nodes, and compound First Continuum Perks/Prestige upgrades) with exact formulas and live `Now → Next` values while keeping inline card descriptions concise.
+
 ## [2.0.1] - 2026-12-10
 
 ### Changed
@@ -181,7 +186,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v2.0.1...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v2.0.2...HEAD
+[2.0.2]: https://github.com/mafhcow/aetherforge/compare/v2.0.1...v2.0.2
 [2.0.1]: https://github.com/mafhcow/aetherforge/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/mafhcow/aetherforge/compare/v1.11.1...v2.0.0
 [1.11.1]: https://github.com/mafhcow/aetherforge/compare/v1.11.0...v1.11.1

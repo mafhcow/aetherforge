@@ -1892,12 +1892,36 @@ export function renderCollapse(state) {
       refs.btnMax.disabled = maxInfo.count <= 0;
       refs.btnMax.textContent = maxInfo.count > 0 ? `Max (+${maxInfo.count})` : 'Max';
     }
-    setTip(
-      refs.row,
-      `${p.name} (Lv.${lvl}/${p.maxLevel})`,
-      `${p.desc}${p.isAutomation ? ' Persists permanently across Convergence, Eternity & Transcendence!' : ''}`,
-      maxed ? 'Max Level Reached' : `Next Cost: ${fmt(state, cost, 0)} Singularity Shards`
-    );
+    let tipBody = `${p.desc}${p.isAutomation ? ' Persists permanently across Convergence, Eternity & Transcendence!' : ''}`;
+    let tipFormula = maxed ? 'Max Level Reached' : `Next Cost: ${fmt(state, cost, 0)} Singularity Shards`;
+    const nxt = Math.min(p.maxLevel, lvl + 1);
+    if (p.id === 'spark_memory') {
+      const nowM = (1 + 0.75 * lvl) * Math.pow(1.15, lvl);
+      const nxtM = (1 + 0.75 * nxt) * Math.pow(1.15, nxt);
+      tipBody = 'Formula: (1 + 0.75·lv) × 1.15^lv multiplicative Forge Output.';
+      tipFormula = `Forge: ${fmt(state, nowM, 2)}× → ${fmt(state, nxtM, 2)}× · ${tipFormula}`;
+    } else if (p.id === 'iron_constructs') {
+      const nowM = (1 + 0.85 * lvl) * Math.pow(1.18, lvl);
+      const nxtM = (1 + 0.85 * nxt) * Math.pow(1.18, nxt);
+      tipBody = 'Formula: (1 + 0.85·lv) × 1.18^lv multiplicative Construct ATK & Max HP.';
+      tipFormula = `Combat: ${fmt(state, nowM, 2)}× → ${fmt(state, nxtM, 2)}× · ${tipFormula}`;
+    } else if (p.id === 'cost_attunement') {
+      const nowM = Math.pow(1.35, lvl);
+      const nxtM = Math.pow(1.35, nxt);
+      tipBody = 'Formula: 1.35^lv Conduit cost divisor (stacks with Harmonizing Focus & Grid).';
+      tipFormula = `Cost Div: ÷${fmt(state, nowM, 2)} → ÷${fmt(state, nxtM, 2)} · ${tipFormula}`;
+    } else if (p.id === 'shard_harvest') {
+      const nowM = 1 + 0.45 * lvl;
+      const nxtM = 1 + 0.45 * nxt;
+      tipBody = 'Formula: (1 + 0.45·lv) Singularity Shards earned on Collapse.';
+      tipFormula = `Shards: ${nowM.toFixed(2)}× → ${nxtM.toFixed(2)}× · ${tipFormula}`;
+    } else if (p.id === 'echo_imprint') {
+      const nowM = 4 + 2 * lvl;
+      const nxtM = 4 + 2 * nxt;
+      tipBody = 'Formula: (4 + 2·lv)× Focus catch-up speed for levels previously reached in past runs.';
+      tipFormula = `Echo Catch-up: ${nowM}× → ${nxtM}× · ${tipFormula}`;
+    }
+    setTip(refs.row, `${p.name} (Lv.${lvl}/${p.maxLevel})`, tipBody, tipFormula);
   }
 
   let lockedChalShown = 0;
@@ -2043,7 +2067,14 @@ export function renderConvergence(state) {
       refs.btnMax.disabled = maxInfo.count <= 0;
       refs.btnMax.textContent = maxInfo.count > 0 ? `Max (+${maxInfo.count})` : 'Max';
     }
-    setTip(refs.row, `${up.name} (Lv.${lvl}/${up.maxLevel})`, up.desc, maxed ? 'Maxed' : `Cost: ${fmt(state, cost, 0)} Chronons`);
+    let tipBody = up.desc;
+    let tipFormula = maxed ? 'Maxed' : `Cost: ${fmt(state, cost, 0)} Chronons`;
+    if (up.id === 'chrono_mastery') {
+      const nxt = Math.min(up.maxLevel, lvl + 1);
+      tipBody = 'Compound Formula: 2.0^lv Forge Output · 1.6^lv Focus Speed · 1.75^lv Construct Power.';
+      tipFormula = `Forge ${fmt(state, Math.pow(2.0, lvl), 2)}×→${fmt(state, Math.pow(2.0, nxt), 2)}× · Focus ${fmt(state, Math.pow(1.6, lvl), 2)}×→${fmt(state, Math.pow(1.6, nxt), 2)}× · Combat ${fmt(state, Math.pow(1.75, lvl), 2)}×→${fmt(state, Math.pow(1.75, nxt), 2)}× · ${tipFormula}`;
+    }
+    setTip(refs.row, `${up.name} (Lv.${lvl}/${up.maxLevel})`, tipBody, tipFormula);
   }
 }
 
@@ -2183,7 +2214,11 @@ export function renderEternity(state) {
     }
     let tipBody = up.desc;
     let tipFormula = maxed ? 'Maxed' : `Cost: ${fmt(state, cost, 0)} Essence`;
-    if (up.id === 'spire_breaker') {
+    if (up.id === 'eternal_ascendance') {
+      const nxt = Math.min(up.maxLevel, lvl + 1);
+      tipBody = 'Compound Formula: 3.2^lv Forge Output & 4.25^lv Construct Power.';
+      tipFormula = `Forge: ${fmt(state, Math.pow(3.2, lvl), 2)}× → ${fmt(state, Math.pow(3.2, nxt), 2)}× · Combat: ${fmt(state, Math.pow(4.25, lvl), 2)}× → ${fmt(state, Math.pow(4.25, nxt), 2)}× · ${tipFormula}`;
+    } else if (up.id === 'spire_breaker') {
       const midNow = Math.max(1.04, BALANCE.enemyHpMidWallExtra - lvl * 0.013);
       const midNext = Math.max(1.04, BALANCE.enemyHpMidWallExtra - (lvl + 1) * 0.013);
       const lateNow = Math.max(1.108, BALANCE.enemyHpLateWallExtra - lvl * 0.012);
@@ -2342,7 +2377,17 @@ export function renderTranscendence(state) {
     }
     let tipBody = up.desc;
     let tipFormula = maxed ? 'Max Level Reached' : `Next Cost: ${fmt(state, cost, 0)} Cosmic Cores`;
-    if (up.id === 'horizon_breaker') {
+    if (up.id === 'cosmic_ascendance') {
+      const nxt = Math.min(up.maxLevel, lvl + 1);
+      tipBody = 'Compound Formula: 4.5^lv Forge Output & 3.5^lv Construct Power.';
+      tipFormula = `Forge: ${fmt(state, Math.pow(4.5, lvl), 2)}× → ${fmt(state, Math.pow(4.5, nxt), 2)}× · Combat: ${fmt(state, Math.pow(3.5, lvl), 2)}× → ${fmt(state, Math.pow(3.5, nxt), 2)}× · ${tipFormula}`;
+    } else if (up.id === 'omega_resonance') {
+      const nxt = Math.min(up.maxLevel, lvl + 1);
+      const gNow = 1 + 0.75 * lvl;
+      const gNxt = 1 + 0.75 * nxt;
+      tipBody = 'Compound Formula: (1 + 0.75·lv) Global Resonance Grid Strength & 1.45^lv Cosmic Cores.';
+      tipFormula = `Grid: ${gNow.toFixed(2)}× → ${gNxt.toFixed(2)}× · Cores: ${fmt(state, Math.pow(1.45, lvl), 2)}× → ${fmt(state, Math.pow(1.45, nxt), 2)}× · ${tipFormula}`;
+    } else if (up.id === 'horizon_breaker') {
       const cosNow = Math.max(1.036, BALANCE.enemyHpCosmicWallExtra - lvl * 0.0094);
       const cosNext = Math.max(1.036, BALANCE.enemyHpCosmicWallExtra - (lvl + 1) * 0.0094);
       const omNow = Math.max(1.005, BALANCE.enemyHpOmegaWallExtra - lvl * 0.0085);

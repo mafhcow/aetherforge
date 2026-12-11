@@ -972,6 +972,8 @@ export function renderU2Rift(state) {
     }
   }
   const unarmed = u2.challenges.active === 'unarmed';
+  const armExp = u2.challenges.completed?.unarmed ? 1.35 : 1.0;
+  const sentArmMult = mults.sentinel?.armamentMult || 1;
   for (const arm of U2_ARMAMENTS) {
     const refs = u2Dom.armamentNodes[arm.id];
     const lvl = u2.armaments[arm.id] || 0;
@@ -985,24 +987,53 @@ export function renderU2Rift(state) {
     refs.btnMax.classList.toggle('hidden', maxed);
     refs.btnMax.disabled = maxCnt <= 0;
     refs.btnMax.textContent = maxCnt > 0 ? `Max (+${maxCnt})` : 'Max';
-    setTip(
-      refs.row,
-      `${arm.symbol} ${arm.name} (Lv.${lvl})`,
-      arm.desc,
-      maxed ? 'Max Level Reached' : `Cost: ${fmt(state, cost.aether)} Astral Aether + ${fmt(state, cost.dust, 0)} Void Dust`
-    );
+
+    let tipBody = arm.desc;
+    let tipFormula = maxed ? 'Max Level Reached' : `Cost: ${fmt(state, cost.aether)} Aether + ${fmt(state, cost.dust, 0)} Dust`;
+    const effLv = unarmed ? 0 : lvl;
+    const nxtLv = unarmed ? 0 : lvl + 1;
+    if (arm.id === 'astral_edge') {
+      const nowAtk = Math.pow((1 + 0.18 * effLv) * Math.pow(1.065, effLv), armExp) * sentArmMult;
+      const nxtAtk = Math.pow((1 + 0.18 * nxtLv) * Math.pow(1.065, nxtLv), armExp) * sentArmMult;
+      tipBody = `Formula: ((1 + 0.18·lv) × 1.065^lv)^${armExp.toFixed(2)}${sentArmMult > 1 ? ` × ${sentArmMult}× Sentinel` : ''} Construct ATK.`;
+      tipFormula = `ATK: ${fmt(state, nowAtk, 2)}× → ${fmt(state, nxtAtk, 2)}× · ${tipFormula}`;
+    } else if (arm.id === 'obsidian_aegis') {
+      const nowHp = Math.pow((1 + 0.20 * effLv) * Math.pow(1.072, effLv), armExp) * sentArmMult;
+      const nxtHp = Math.pow((1 + 0.20 * nxtLv) * Math.pow(1.072, nxtLv), armExp) * sentArmMult;
+      const nowMit = Math.min(0.40, (0.04 * effLv) / (1 + 0.04 * effLv)) * 100;
+      const nxtMit = Math.min(0.40, (0.04 * nxtLv) / (1 + 0.04 * nxtLv)) * 100;
+      tipBody = `HP Formula: ((1 + 0.20·lv) × 1.072^lv)^${armExp.toFixed(2)}${sentArmMult > 1 ? ` × ${sentArmMult}× Sentinel` : ''}. Damage Mitigation: min(40%, (4% × lv) / (1 + 4% × lv)) asymptotic cap.`;
+      tipFormula = `HP: ${fmt(state, nowHp, 2)}× → ${fmt(state, nxtHp, 2)}× · Mit: ${nowMit.toFixed(1)}% → ${nxtMit.toFixed(1)}% · ${tipFormula}`;
+    } else if (arm.id === 'chrono_thrusters') {
+      const nowSpd = 1 + 1.5 * (1 - Math.exp(-0.08 * effLv));
+      const nxtSpd = 1 + 1.5 * (1 - Math.exp(-0.08 * nxtLv));
+      const nowCrit = Math.min(0.50, effLv * 0.025);
+      const nxtCrit = Math.min(0.50, nxtLv * 0.025);
+      const nowAvg = 1 + nowCrit * 1.5;
+      const nxtAvg = 1 + nxtCrit * 1.5;
+      tipBody = 'Attack Speed: 1 + 1.5 × (1 - e^(-0.08·lv)) (asymptotic cap 2.50×). Crit Chance: min(50%, 2.5% × lv) dealing 2.5× damage (avg DPS mult = 1 + 1.5 × crit%).';
+      tipFormula = `Spd: ${nowSpd.toFixed(2)}× → ${nxtSpd.toFixed(2)}× · Crit: ${(nowCrit * 100).toFixed(1)}% → ${(nxtCrit * 100).toFixed(1)}% (Avg ${nowAvg.toFixed(2)}× → ${nxtAvg.toFixed(2)}×) · ${tipFormula}`;
+    } else if (arm.id === 'entropy_siphon') {
+      const nowDust = Math.pow(1.09, effLv);
+      const nxtDust = Math.pow(1.09, nxtLv);
+      tipBody = 'Void Dust Mult: 1.09^lv. Boss Armor Shred (when Lv >= 1): +4% damage per consecutive hit on a Zone Boss, up to 10 stacks (+40% total Boss damage).';
+      tipFormula = `Dust: ${fmt(state, nowDust, 2)}× → ${fmt(state, nxtDust, 2)}× · Shred: ${effLv > 0 ? '+4%/hit (max +40%)' : 'Unlocks at Lv.1'} · ${tipFormula}`;
+    }
+    setTip(refs.row, `${arm.symbol} ${arm.name} (Lv.${lvl})`, tipBody, tipFormula);
   }
 
   // Chassis Evolution & Tactical Zone Mastery
   const curChassis = getU2ChassisEvolution(state);
   const totArm = getU2TotalArmamentLevels(state);
-  const masteryBonus = Math.pow(1 + (u2.reckoning.upgrades.singularity_mastery ? 0.10 : 0.06), Math.floor(u2.rift.maxZoneRun / 5));
+  const masteryBase = u2.reckoning.upgrades.singularity_mastery ? 1.10 : 1.06;
+  const masteryBonus = Math.pow(masteryBase, (u2.rift.maxZoneRun || 0) / 5);
+  const chassisBoost = u2.challenges.completed?.static_chassis ? 1.5 : 1.0;
   $('u2-mastery-badge').textContent = `Mastery: ${fmt(state, masteryBonus, 2)}×`;
   setTip(
     $('u2-mastery-badge'),
     'Tactical Zone Mastery',
-    `Grants +${u2.reckoning.upgrades.singularity_mastery ? 10 : 6}% multiplicative Construct Power for every 5 Astral Zones cleared this run!`,
-    `Cleared this run: Z${u2.rift.maxZoneRun} → ${fmt(state, masteryBonus, 2)}× Construct Power`
+    `Formula: ${masteryBase.toFixed(2)}^(maxZoneRun / 5) multiplicative Construct ATK & HP${u2.reckoning.upgrades.singularity_mastery ? ' (upgraded by Singularity Mastery!)' : ' (upgraded to 1.10 by Singularity Mastery)'}.`,
+    `Z${u2.rift.maxZoneRun} → ${masteryBase.toFixed(2)}^(${(u2.rift.maxZoneRun / 5).toFixed(2)}) = ${fmt(state, masteryBonus, 2)}× Construct Power`
   );
   $('u2-chassis-active').innerHTML = `<strong>Active Chassis: ${curChassis.name}</strong> · Total Armaments: <strong>${totArm}</strong><br/><span class="muted">${curChassis.desc}</span>`;
   for (const ch of U2_CHASSIS_EVOLUTIONS) {
@@ -1011,6 +1042,23 @@ export function renderU2Rift(state) {
     refs.row.classList.toggle('unlocked', active);
     refs.badge.className = `badge ${active ? '' : 'amber'}`;
     refs.badge.textContent = active ? 'ACTIVE' : `Z${ch.reqZone} · ${ch.reqArmaments} Arm`;
+    let chFormula = active ? 'Status: ACTIVE' : `Requires Zone ${ch.reqZone} & ${ch.reqArmaments} Total Armaments`;
+    if (ch.mark === 2) {
+      const val = 1 + Math.min(3.0, (u2.rift.maxZoneRun || 0) * 0.15) * chassisBoost;
+      chFormula = `Formula: 1 + min(3.0, 0.15 × Z) × ${chassisBoost.toFixed(1)} → ${active ? `${val.toFixed(2)}× ATK` : `Would be ${val.toFixed(2)}× ATK`}`;
+    } else if (ch.mark === 3) {
+      const val = 1 + 1.2 * chassisBoost;
+      chFormula = `Formula: (1 + 1.2 × ${chassisBoost.toFixed(1)}) = ${val.toFixed(2)}× HP + 4% Max HP/s combat regen (disabled in Brittle Chassis).`;
+    } else if (ch.mark === 4) {
+      const salvo = 1 + 3.0 * chassisBoost;
+      const avg = (4 + salvo) / 5;
+      chFormula = `Formula: Every 5th swing deals ${salvo.toFixed(1)}× damage (${avg.toFixed(2)}× avg DPS) + overkill splash into next cell.`;
+    } else if (ch.mark === 5) {
+      const base = 1 + 0.02 * chassisBoost;
+      const val = Math.pow(base, totArm);
+      chFormula = `Formula: ${base.toFixed(2)}^(Total Armaments ${totArm}) → ${fmt(state, val, 2)}× Construct ATK & HP`;
+    }
+    setTip(refs.row, `${ch.name} (${active ? 'ACTIVE' : `Mk.${ch.mark}`})`, ch.desc, chFormula);
   }
 
   // Astral Modulators (Phase XIV, Z80+)
@@ -1023,6 +1071,10 @@ export function renderU2Rift(state) {
       const mPrism = $('u2-mod-prism-badge');
       if (mDust) mDust.textContent = `${fmt(state, u2.voidDust, 0)} Dust`;
       if (mPrism) mPrism.textContent = `${fmt(state, u2.fracture.prisms, 0)} Prisms`;
+      const sLv = u2.modulators?.strike_mod || 0;
+      const bLv = u2.modulators?.bulwark_mod || 0;
+      const w3Cur = Math.max(U2_BALANCE.wall3Floor, U2_BALANCE.wall3Extra - Math.floor((sLv + bLv) / 2) * U2_BALANCE.wall3BreakStep);
+      const w3Nxt = Math.max(U2_BALANCE.wall3Floor, U2_BALANCE.wall3Extra - Math.floor((sLv + bLv + 1) / 2) * U2_BALANCE.wall3BreakStep);
       for (const mod of U2_MODULATORS) {
         const refs = u2Dom.modulatorNodes[mod.id];
         if (!refs) continue;
@@ -1037,12 +1089,28 @@ export function renderU2Rift(state) {
         refs.btnMax.classList.toggle('hidden', maxed);
         refs.btnMax.disabled = maxCnt <= 0;
         refs.btnMax.textContent = maxCnt > 0 ? `Max (+${maxCnt})` : 'Max';
-        setTip(
-          refs.row,
-          `${mod.symbol} ${mod.name} (Lv.${lvl}/${mod.maxLevel})`,
-          mod.desc,
-          maxed ? 'Max Level Reached' : `Cost: ${fmt(state, cost.dust, 0)} Void Dust + ${fmt(state, cost.prisms, 0)} Astral Prisms`
-        );
+
+        let mBody = mod.desc;
+        let mFormula = maxed ? 'Max Level Reached' : `Cost: ${fmt(state, cost.dust, 0)} Dust + ${fmt(state, cost.prisms, 0)} Prisms`;
+        if (mod.id === 'strike_mod' || mod.id === 'bulwark_mod') {
+          const statLbl = mod.id === 'strike_mod' ? 'ATK' : 'HP';
+          const nowM = Math.pow(1.18, lvl);
+          const nxtM = Math.pow(1.18, Math.min(mod.maxLevel, lvl + 1));
+          const w3Str = w3Cur <= U2_BALANCE.wall3Floor + 1e-9 ? `${w3Cur.toFixed(3)}×/Z (Floored)` : `${w3Cur.toFixed(3)}× → ${w3Nxt.toFixed(3)}×/Z`;
+          mBody = `Formula: 1.18^lv Construct ${statLbl}. Combined Strike + Bulwark also reduces the Phase XIV Z80–109 Wall base by floor((Strike+Bulwark)/2) × -${U2_BALANCE.wall3BreakStep}/Z (floor ${U2_BALANCE.wall3Floor.toFixed(2)}×/Z). Resets on Reckoning.`;
+          mFormula = `${statLbl}: ${fmt(state, nowM, 2)}× → ${fmt(state, nxtM, 2)}× · Z80 Wall: ${w3Str} · ${mFormula}`;
+        } else if (mod.id === 'flux_mod') {
+          const nowM = Math.pow(1.16, lvl);
+          const nxtM = Math.pow(1.16, Math.min(mod.maxLevel, lvl + 1));
+          mBody = 'Formula: 1.16^lv Astral Forge Output and Void Dust drops. Resets on Reckoning.';
+          mFormula = `Forge & Dust: ${fmt(state, nowM, 2)}× → ${fmt(state, nxtM, 2)}× · ${mFormula}`;
+        } else if (mod.id === 'resonant_mod') {
+          const nowM = 1 + lvl * 0.15;
+          const nxtM = 1 + Math.min(mod.maxLevel, lvl + 1) * 0.15;
+          mBody = 'Formula: (1 + 0.15·lv) global Astral Circuit multiplier and Astral Sentinel XP multiplier. Resets on Reckoning.';
+          mFormula = `Grid & Sentinel XP: ${nowM.toFixed(2)}× → ${nxtM.toFixed(2)}× · ${mFormula}`;
+        }
+        setTip(refs.row, `${mod.symbol} ${mod.name} (Lv.${lvl}/${mod.maxLevel})`, mBody, mFormula);
       }
     }
   }
@@ -1063,6 +1131,26 @@ export function renderU2Sentinel(state) {
   $('u2-sentinel-xp-text').textContent = `${fmt(state, s.xp, 0)} / ${fmt(state, reqXp, 0)} XP (${pct.toFixed(1)}%)`;
   $('u2-sentinel-xp-bar').style.width = `${pct.toFixed(1)}%`;
   $('u2-sentinel-total-xp').textContent = `Total XP: ${fmt(state, s.totalXp, 0)}`;
+
+  const nextPwr = Math.pow(U2_BALANCE.sentinelPowerPerLevel, s.level + 1);
+  setTip(
+    $('u2-sentinel-power-badge'),
+    `Astral Sentinel Power (Lv.${s.level})`,
+    `Permanent multiplier to Astral Forge Output, Construct ATK, and Construct HP: ${U2_BALANCE.sentinelPowerPerLevel}^level. Persists through ALL Prestiges!`,
+    `Now: ${fmt(state, sEff.powerMult, 2)}× → Lv.${s.level + 1}: ${fmt(state, nextPwr, 2)}×`
+  );
+  setTip(
+    $('u2-sentinel-boss-xp'),
+    'Astral Sentinel Boss XP Formula',
+    `Earned on every Astral Zone Boss kill: ${U2_BALANCE.sentinelXpBase} × ${U2_BALANCE.sentinelXpZoneGrowth}^max(0, Z - ${U2_BALANCE.sentinelXpZoneBase}) × sentinelXpMult (Astral Warden bosses grant 2× XP!).`,
+    `Zone ${u2.rift.zone} · XP Mult ${fmt(state, mults.sentinelXpMult, 2)}× → +${fmt(state, bossXp, 0)} XP`
+  );
+  setTip(
+    $('u2-sentinel-xp-text'),
+    'Sentinel Level XP Curve',
+    `XP required per level: ${U2_BALANCE.sentinelLevelBaseXp} × ${U2_BALANCE.sentinelLevelXpScale}^level.`,
+    `Lv.${s.level} → Lv.${s.level + 1}: ${fmt(state, reqXp, 0)} XP (${pct.toFixed(1)}% complete)`
+  );
 
   // Tactical Aura Stance selector (persistent-DOM)
   if (!u2Dom.sentinelStanceBuilt) {
@@ -1363,11 +1451,12 @@ export function renderU2Grid(state, selectedNodeId, hoveredCell = null) {
   const stInfo = statusMap[thKey] || statusMap.OPTIMAL;
   thBadge.className = `badge ${stInfo.cls}`;
   thBadge.textContent = stInfo.text;
+  const heatPenPer = u2.challenges.active === 'thermal_inversion' ? 0.15 : 0.12;
   setTip(
     thBadge,
     `Two-Sided Thermal Load (${thKey})`,
-    'Net Heat > 0 cuts BOTH Construct HP and Forge Output by -12% per Heat (floor 15%). At Net Heat >= +6, Thermal Throttling halves all Amps, Diagonal Prisms & Line Resonators! Staying <= -3 activates Cryo-Superconductivity (+15%..+30% Grid & +20%..+40% HP). Thermal Dynamo scales with Raw Heat only when Net Heat <= 0.',
-    `Net Heat: ${g.netHeat > 0 ? `+${g.netHeat}` : g.netHeat} · Raw Heat: +${g.rawHeat ?? 0} · Forge/HP Mod: ${g.thermalForgeMult.toFixed(2)}× / ${g.thermalHpMult.toFixed(2)}×`
+    `Overheat (Net Heat > 0): max(0.15, 1 - ${heatPenPer.toFixed(2)} × Net Heat) cuts BOTH Forge Output & Construct HP. At Net Heat >= +6, Thermal Throttling halves all Amps, Diagonal Prisms & Line Resonators (-50%). Supercooled (Net Heat <= -3 to -6): grants +15%..+30% Grid & +20%..+40% HP. Thermal Dynamo scales with Raw Heat only when Net Heat <= 0.`,
+    `Net Heat: ${g.netHeat > 0 ? `+${g.netHeat}` : g.netHeat} · Raw Heat: +${g.rawHeat ?? 0} · Forge/HP: ${g.thermalForgeMult.toFixed(2)}× / ${g.thermalHpMult.toFixed(2)}×`
   );
 
   const p2 = $('grid-parallel-badge');
@@ -1404,7 +1493,23 @@ export function renderU2Grid(state, selectedNodeId, hoveredCell = null) {
       refs.symbol.textContent = node.symbol;
       refs.symbol.style.color = node.color;
       refs.name.textContent = `${node.name.split(' ')[0]} ${hermNote}`.trim();
-      setTip(refs.btn, `${node.name} (Slot #${i + 1})`, `${node.desc} Right-click to clear.`, `Effective Heat: ${effHeat > 0 ? `+${effHeat}` : effHeat} · Power: ×${pwr.toFixed(2)}`);
+      let cellExtra = `Effective Heat: ${effHeat > 0 ? `+${effHeat}` : effHeat} · Power: ×${pwr.toFixed(2)}`;
+      if (id === 'thermal_reactor') {
+        const activeDyn = g.netHeat <= 0;
+        const dynPct = activeDyn ? Math.round((g.rawHeat ?? 0) * 25 * pwr) : 0;
+        cellExtra = `${activeDyn ? `ACTIVE: +${dynPct}% Forge/ATK/HP (+25% × RawHeat ${g.rawHeat ?? 0})` : 'OFFLINE (Net Heat > 0!)'} · ${cellExtra}`;
+      } else if (id === 'void_hermit') {
+        cellExtra = `${g.hermitIsolated[i] ? 'ISOLATED ★ (Full 2.2× Bonus)' : 'BLOCKED ✗ (Orthogonal neighbor present)'} · ${cellExtra}`;
+      } else if (id === 'phase_inverter') {
+        cellExtra = `Ortho Cryo Sink → +55% Forge/Combat; else absorbs -1 Heat/ortho hot neighbor (+2 self Heat). · ${cellExtra}`;
+      } else if (id === 'void_bridge') {
+        cellExtra = `Relays 50% of orthogonal amp buffs across opposite sides (L↔R, T↔B). · ${cellExtra}`;
+      } else if (id === 'singularity_mirror') {
+        cellExtra = `Copies all 4 diagonal non-mirror neighbors at 35% strength each. · ${cellExtra}`;
+      } else if (id === 'entropy_heart') {
+        cellExtra = `Boosts Void Shards, Astral Prisms & Entropy Pearls (ideal for Pre-Prestige Swap!). · ${cellExtra}`;
+      }
+      setTip(refs.btn, `${node.name} (Slot #${i + 1})`, `${node.desc} Right-click to clear.`, cellExtra);
     } else {
       refs.power.textContent = '';
       refs.symbol.textContent = '';
