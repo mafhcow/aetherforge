@@ -21,6 +21,7 @@ import {
 import { computeMultipliers } from './multipliers.mjs';
 import { getEnemyStats } from './rift.mjs';
 import { getGridDimension, remapStateGrid } from './grid.mjs';
+import { recordPrestigeRun } from './telemetry.mjs';
 
 export function addLog(state, text) {
   state.log.unshift({ t: Math.floor(state.totalPlayTime), text });
@@ -186,6 +187,13 @@ export function resetRunState(state) {
 export function doCollapse(state) {
   if (!canCollapse(state)) return 0;
   const reward = getCollapseReward(state);
+  recordPrestigeRun(state, {
+    universe: 1,
+    layer: 'shards',
+    runSec: state.runTime || 0,
+    maxZone: state.rift?.maxZoneRun || 0,
+    reward,
+  });
   state.collapse.count += 1;
   state.collapse.shards += reward;
   state.collapse.totalShards += reward;
@@ -250,6 +258,13 @@ export function abandonChallenge(state) {
 export function doConverge(state) {
   if (!canConverge(state)) return 0;
   const reward = getConvergenceReward(state);
+  recordPrestigeRun(state, {
+    universe: 1,
+    layer: 'chronons',
+    runSec: state.runTime || 0,
+    maxZone: state.rift?.maxZoneRun || 0,
+    reward,
+  });
   state.convergence.count += 1;
   state.convergence.chronons += reward;
   state.convergence.totalChronons += reward;
@@ -289,6 +304,13 @@ export function buyMetaUpgrade(state, upgradeId) {
 export function doEternity(state) {
   if (!canEternity(state)) return 0;
   const reward = getEternityReward(state);
+  recordPrestigeRun(state, {
+    universe: 1,
+    layer: 'essence',
+    runSec: state.runTime || 0,
+    maxZone: state.rift?.maxZoneRun || 0,
+    reward,
+  });
   state.eternity.count += 1;
   state.eternity.essence += reward;
   state.eternity.totalEssence += reward;
@@ -335,6 +357,13 @@ export function buyEternityUpgrade(state, upgradeId) {
 export function doTranscend(state) {
   if (!canTranscend(state)) return 0;
   const reward = getTranscendenceReward(state);
+  recordPrestigeRun(state, {
+    universe: 1,
+    layer: 'cores',
+    runSec: state.runTime || 0,
+    maxZone: state.rift?.maxZoneRun || 0,
+    reward,
+  });
   state.transcendence.count += 1;
   state.transcendence.cores += reward;
   state.transcendence.totalCores += reward;

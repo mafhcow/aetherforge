@@ -11,6 +11,7 @@ import {
   TRANSCENDENCE_UPGRADES,
 } from './config.mjs';
 import { mergeU2WithDefaults } from './u2Engine.mjs';
+import { createInitialTelemetry, mergeTelemetryWithDefaults } from './telemetry.mjs';
 
 export function createInitialState(now = Date.now()) {
   const focusAllocated = {};
@@ -179,7 +180,13 @@ export function createInitialState(now = Date.now()) {
       notation: 'standard',
       buyMode: '1',
       autosaveSec: 10,
+      graphMetric: 'prestige_hr',
+      graphScale: 'auto',
+      graphCompare: 'prev_best',
+      graphLayer: 'auto',
     },
+
+    telemetry: createInitialTelemetry(),
 
     log: [
       { t: 0, text: 'The Stellar Engine lies dormant. Gather Aether to ignite your first Spark Emitter.' },
@@ -292,6 +299,7 @@ export function mergeWithDefaults(raw) {
     milestones: { ...base.milestones, ...(raw.milestones || {}) },
     seenTutorials: { ...base.seenTutorials, ...(raw.seenTutorials || {}) },
     settings: { ...base.settings, ...(raw.settings || {}) },
+    telemetry: mergeTelemetryWithDefaults(raw.telemetry),
     log: Array.isArray(raw.log) ? raw.log.slice(0, 25) : base.log,
   };
 }

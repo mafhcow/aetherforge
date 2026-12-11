@@ -1127,7 +1127,10 @@ export function renderU2Sentinel(state) {
 
   $('u2-sentinel-lvl-badge').textContent = `Lv.${s.level}`;
   $('u2-sentinel-power-badge').textContent = `${fmt(state, sEff.powerMult, 2)}× Forge & Combat`;
-  $('u2-sentinel-boss-xp').textContent = `Zone ${u2.rift.zone} Boss XP: +${fmt(state, bossXp, 0)}`;
+  $('u2-sentinel-boss-xp').textContent =
+    u2.rift.zone <= u2.rift.maxZoneRun
+      ? `Zone ${u2.rift.zone} Boss XP: Claimed this run`
+      : `Zone ${u2.rift.zone} Boss XP: +${fmt(state, bossXp, 0)}`;
   $('u2-sentinel-xp-text').textContent = `${fmt(state, s.xp, 0)} / ${fmt(state, reqXp, 0)} XP (${pct.toFixed(1)}%)`;
   $('u2-sentinel-xp-bar').style.width = `${pct.toFixed(1)}%`;
   $('u2-sentinel-total-xp').textContent = `Total XP: ${fmt(state, s.totalXp, 0)}`;
@@ -1142,8 +1145,8 @@ export function renderU2Sentinel(state) {
   setTip(
     $('u2-sentinel-boss-xp'),
     'Astral Sentinel Boss XP Formula',
-    `Earned on every Astral Zone Boss kill: ${U2_BALANCE.sentinelXpBase} × ${U2_BALANCE.sentinelXpZoneGrowth}^max(0, Z - ${U2_BALANCE.sentinelXpZoneBase}) × sentinelXpMult (Astral Warden bosses grant 2× XP!).`,
-    `Zone ${u2.rift.zone} · XP Mult ${fmt(state, mults.sentinelXpMult, 2)}× → +${fmt(state, bossXp, 0)} XP`
+    `Earned on the first Boss clear of each Zone per run (not repeated Relic Nebula loops): ${U2_BALANCE.sentinelXpBase} × ${U2_BALANCE.sentinelXpZoneGrowth}^max(0, Z - ${U2_BALANCE.sentinelXpZoneBase}) × sentinelXpMult (Astral Warden bosses grant 2× XP on first clear!).`,
+    `Zone ${u2.rift.zone} · XP Mult ${fmt(state, mults.sentinelXpMult, 2)}× → ${u2.rift.zone <= u2.rift.maxZoneRun ? 'Already claimed this run (push to Z' + (u2.rift.maxZoneRun + 1) + ')' : '+' + fmt(state, bossXp, 0) + ' XP'}`
   );
   setTip(
     $('u2-sentinel-xp-text'),

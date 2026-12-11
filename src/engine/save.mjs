@@ -1,9 +1,11 @@
 import { SAVE_VERSION } from './config.mjs';
 import { migrateSaveState } from './migrations.mjs';
+import { mergeTelemetryWithDefaults } from './telemetry.mjs';
 
 const COOKIE_PREFIX = 'af_save_';
 const COOKIE_META = 'af_save_meta';
 const LOCAL_KEY = 'aetherforge_save_v1';
+const TELEMETRY_LOCAL_KEY = 'aetherforge_telemetry_v1';
 const CHUNK_SIZE = 2800; // safe margin under 4096-byte per-cookie browser limit
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 365; // 1 year
 
@@ -61,6 +63,10 @@ export function encodeSave(state) {
       ...(state._saveSeq !== undefined ? { _saveSeq: state._saveSeq } : {}),
       ...(state._saveTabId !== undefined ? { _saveTabId: state._saveTabId } : {}),
     };
+  } else if (state && 'telemetry' in state) {
+    // Strip graph telemetry from encoded cookies & manual export strings (persisted in localStorage only)
+    const { telemetry: _omitTelemetry, ...withoutTelemetry } = state;
+    toSerialize = withoutTelemetry;
   }
   const payload = JSON.stringify(toSerialize);
   const b64 = toBase64Url(payload);
@@ -452,9 +458,13 @@ export function saveToCookies(state, docOrOptions, maybeOptions) {
   }
 
   // Mirror to localStorage as fallback (e.g., file:// or strict cookie settings)
+  // and persist full-resolution graph telemetry in localStorage only (zero cookie/export bloat)
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(LOCAL_KEY, encoded);
+      if (state.telemetry) {
+        localStorage.setItem(TELEMETRY_LOCAL_KEY, JSON.stringify(state.telemetry));
+      }
     }
   } catch {
     // ignore storage quota / privacy errors
@@ -479,6 +489,18 @@ export function loadFromCookies(docOrOptions, maybeOptions) {
   const session = resolveSession(doc, options);
 
   const loaded = readStoredSave(doc);
+  if (loaded.state) {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const rawTel = localStorage.getItem(TELEMETRY_LOCAL_KEY);
+        if (rawTel) {
+          loaded.state.telemetry = mergeTelemetryWithDefaults(JSON.parse(rawTel));
+        }
+      }
+    } catch {
+      // ignore corrupted/unavailable localStorage telemetry
+    }
+  }
   session.lastKnownSeq = Number(loaded.state?._saveSeq) || 0;
   session.hasSaved = false;
   return loaded;
@@ -499,6 +521,7 @@ export function clearSavedData(docOrOptions, maybeOptions) {
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.removeItem(LOCAL_KEY);
+      localStorage.removeItem(TELEMETRY_LOCAL_KEY);
     }
   } catch {
     // ignore

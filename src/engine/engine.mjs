@@ -170,6 +170,145 @@ import {
   tickU2,
   applyU2OfflineProgress,
 } from './u2Engine.mjs';
+import {
+  TELEMETRY_MAX_PAST_RUNS,
+  TELEMETRY_MAX_ZONES_PER_RUN,
+  TELEMETRY_LAYERS,
+  getLayerIndex,
+  createInitialTelemetry,
+  mergeTelemetryWithDefaults,
+  resetRunTelemetry,
+  recordZoneClear,
+  recordPrestigeRun,
+  extractRunSeries,
+  chooseAxisScale,
+} from './telemetry.mjs';
+
+export function getUnlockedTelemetryLayers(state) {
+  if (!state) return [TELEMETRY_LAYERS[1][0]];
+  if (state.universe === 2 && state.u2) {
+    const u2 = state.u2;
+    const z = u2.rift?.maxZoneAll || 0;
+    const out = [TELEMETRY_LAYERS[2][0]];
+    if ((u2.fracture?.count || 0) > 0 || (u2.reckoning?.count || 0) > 0 || z >= 45) {
+      out.push(TELEMETRY_LAYERS[2][1]);
+    }
+    if ((u2.reckoning?.count || 0) > 0 || z >= 110) {
+      out.push(TELEMETRY_LAYERS[2][2]);
+    }
+    return out;
+  }
+  const z = state.rift?.maxZoneAll || 0;
+  const out = [TELEMETRY_LAYERS[1][0]];
+  if (
+    (state.convergence?.count || 0) > 0 ||
+    (state.eternity?.count || 0) > 0 ||
+    (state.transcendence?.count || 0) > 0 ||
+    z >= 25
+  ) {
+    out.push(TELEMETRY_LAYERS[1][1]);
+  }
+  if ((state.eternity?.count || 0) > 0 || (state.transcendence?.count || 0) > 0 || z >= 68) {
+    out.push(TELEMETRY_LAYERS[1][2]);
+  }
+  if ((state.transcendence?.count || 0) > 0 || z >= 100) {
+    out.push(TELEMETRY_LAYERS[1][3]);
+  }
+  return out;
+}
+
+export function getPrestigeMetricForLayer(state, layerKey = 'auto') {
+  if (!state) return { layer: 'shards', label: 'Singularity Shards', pending: 0, perHr: 0 };
+  if (!layerKey || layerKey === 'auto') {
+    const unlocked = getUnlockedTelemetryLayers(state);
+    layerKey = unlocked[unlocked.length - 1].key;
+  }
+  if (state.universe === 2 && state.u2) {
+    const runHrs = Math.max(10 / 3600, (state.u2.runTime || 0) / 3600);
+    if (layerKey === 'pearls') {
+      const p = getReckoningReward(state);
+      return { layer: 'pearls', label: 'Entropy Pearls', pending: p, perHr: p / runHrs };
+    }
+    if (layerKey === 'prisms') {
+      const p = getAstralFractureReward(state);
+      return { layer: 'prisms', label: 'Astral Prisms', pending: p, perHr: p / runHrs };
+    }
+    const p = getVoidCollapseReward(state);
+    return { layer: 'void_shards', label: 'Void Shards', pending: p, perHr: p / runHrs };
+  }
+  const runHrs = Math.max(10 / 3600, (state.runTime || 0) / 3600);
+  if (layerKey === 'cores') {
+    const p = getTranscendenceReward(state);
+    return { layer: 'cores', label: 'Cosmic Cores', pending: p, perHr: p / runHrs };
+  }
+  if (layerKey === 'essence') {
+    const p = getEternityReward(state);
+    return { layer: 'essence', label: 'Eternity Essence', pending: p, perHr: p / runHrs };
+  }
+  if (layerKey === 'chronons') {
+    const p = getConvergenceReward(state);
+    return { layer: 'chronons', label: 'Chronons', pending: p, perHr: p / runHrs };
+  }
+  const p = getCollapseReward(state);
+  return { layer: 'shards', label: 'Singularity Shards', pending: p, perHr: p / runHrs };
+}
+
+export function getActivePrestigeMetric(state) {
+  if (!state) return { layer: 'shards', label: 'Singularity Shards', pending: 0, perHr: 0 };
+  if (state.universe === 2 && state.u2) {
+    const u2 = state.u2;
+    const runHrs = Math.max(10 / 3600, (u2.runTime || 0) / 3600);
+    const pearls = getReckoningReward(state);
+    if (pearls > 0) {
+      return { layer: 'pearls', label: 'Entropy Pearls', pending: pearls, perHr: pearls / runHrs };
+    }
+    const prisms = getAstralFractureReward(state);
+    if (prisms > 0) {
+      return { layer: 'prisms', label: 'Astral Prisms', pending: prisms, perHr: prisms / runHrs };
+    }
+    const vShards = getVoidCollapseReward(state);
+    if (vShards > 0) {
+      return { layer: 'void_shards', label: 'Void Shards', pending: vShards, perHr: vShards / runHrs };
+    }
+    const z = u2.rift?.maxZoneAll || 0;
+    if ((u2.reckoning?.count || 0) > 0 || z >= 110) {
+      return { layer: 'pearls', label: 'Entropy Pearls', pending: 0, perHr: 0 };
+    }
+    if ((u2.fracture?.count || 0) > 0 || z >= 45) {
+      return { layer: 'prisms', label: 'Astral Prisms', pending: 0, perHr: 0 };
+    }
+    return { layer: 'void_shards', label: 'Void Shards', pending: 0, perHr: 0 };
+  }
+
+  const runHrs = Math.max(10 / 3600, (state.runTime || 0) / 3600);
+  const cores = getTranscendenceReward(state);
+  if (cores > 0) {
+    return { layer: 'cores', label: 'Cosmic Cores', pending: cores, perHr: cores / runHrs };
+  }
+  const essence = getEternityReward(state);
+  if (essence > 0) {
+    return { layer: 'essence', label: 'Eternity Essence', pending: essence, perHr: essence / runHrs };
+  }
+  const chronons = getConvergenceReward(state);
+  if (chronons > 0) {
+    return { layer: 'chronons', label: 'Chronons', pending: chronons, perHr: chronons / runHrs };
+  }
+  const shards = getCollapseReward(state);
+  if (shards > 0) {
+    return { layer: 'shards', label: 'Singularity Shards', pending: shards, perHr: shards / runHrs };
+  }
+  const z = state.rift?.maxZoneAll || 0;
+  if ((state.transcendence?.count || 0) > 0 || z >= 100) {
+    return { layer: 'cores', label: 'Cosmic Cores', pending: 0, perHr: 0 };
+  }
+  if ((state.eternity?.count || 0) > 0 || z >= 68) {
+    return { layer: 'essence', label: 'Eternity Essence', pending: 0, perHr: 0 };
+  }
+  if ((state.convergence?.count || 0) > 0 || z >= 25) {
+    return { layer: 'chronons', label: 'Chronons', pending: 0, perHr: 0 };
+  }
+  return { layer: 'shards', label: 'Singularity Shards', pending: 0, perHr: 0 };
+}
 
 export function getCurrentPhase(state) {
   if (state?.universe === 2) return getU2Phase(state);
@@ -318,6 +457,18 @@ export {
   toggleU2Overdrive,
   tickU2,
   applyU2OfflineProgress,
+  // Telemetry & Dynamic-Scale Graph re-exports
+  TELEMETRY_MAX_PAST_RUNS,
+  TELEMETRY_MAX_ZONES_PER_RUN,
+  TELEMETRY_LAYERS,
+  getLayerIndex,
+  createInitialTelemetry,
+  mergeTelemetryWithDefaults,
+  resetRunTelemetry,
+  recordZoneClear,
+  recordPrestigeRun,
+  extractRunSeries,
+  chooseAxisScale,
 };
 
 function checkUnlocks(state) {
@@ -645,7 +796,23 @@ function tickSingleStep(state, rawDt) {
 
   // 5. Rift Expeditions combat
   stepRiftCombat(state, effectiveDt, mults, {
-    onZoneCleared: () => checkUnlocks(state),
+    onZoneCleared: (clearedZone) => {
+      checkUnlocks(state);
+      const metric = getActivePrestigeMetric(state);
+      recordZoneClear(state, clearedZone, {
+        universe: 1,
+        layer: metric.layer,
+        runSec: state.runTime || 0,
+        pendingByLayer: [
+          getCollapseReward(state, mults),
+          getConvergenceReward(state, mults),
+          getEternityReward(state, mults),
+          getTranscendenceReward(state, mults),
+        ],
+        aether: state.aether || 0,
+        dustOrRelics: state.rift.relicShards || 0,
+      });
+    },
     onChallengeCompleted: (ch) =>
       addLog(state, `Challenge completed: ${ch.name}! Permanent reward unlocked.`),
     onSpireCleared: (z) =>

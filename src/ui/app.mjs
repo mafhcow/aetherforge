@@ -130,6 +130,7 @@ import {
   renderEternity,
   renderTranscendence,
   renderStats,
+  renderStatsAnalytics,
   renderSaveBadge,
 } from './renderers.mjs';
 import { initTooltipSystem, refreshTooltip, hideTooltip, showToast } from './tooltip.mjs';
@@ -469,6 +470,7 @@ function renderAll() {
       }
     } else if (activeTab === 'stats') {
       renderU2Stats(state);
+      renderStatsAnalytics(state);
     }
     refreshTooltip();
     return;
@@ -500,6 +502,7 @@ function renderAll() {
     }
   } else if (activeTab === 'stats') {
     renderStats(state);
+    renderStatsAnalytics(state);
   }
   renderCombatBreakdown(state);
   refreshTooltip();
@@ -1179,6 +1182,34 @@ function bindEvents() {
       el.classList.toggle('active', el.dataset.notation === state.settings.notation);
     }
     renderAll();
+  });
+
+  $('stats-metric-group')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-graph-metric]');
+    if (!btn) return;
+    state.settings.graphMetric = btn.dataset.graphMetric;
+    renderStatsAnalytics(state);
+  });
+
+  $('stats-scale-group')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-graph-scale]');
+    if (!btn) return;
+    state.settings.graphScale = btn.dataset.graphScale;
+    renderStatsAnalytics(state);
+  });
+
+  $('stats-compare-group')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-graph-compare]');
+    if (!btn) return;
+    state.settings.graphCompare = btn.dataset.graphCompare;
+    renderStatsAnalytics(state);
+  });
+
+  $('stats-layer-group')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-graph-layer]');
+    if (!btn) return;
+    state.settings.graphLayer = btn.dataset.graphLayer;
+    renderStatsAnalytics(state);
   });
 
   // Open Spoiler-Free Wiki at current Phase

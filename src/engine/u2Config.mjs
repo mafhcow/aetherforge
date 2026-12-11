@@ -48,13 +48,13 @@ export const U2_BALANCE = {
   enemyHpZoneGrowth: 1.86,
   earlyArmorCapZone: 14,
   earlyArmorBase: 1.325,
-  wall1Start: 15,  wall1Width: 30, wall1Extra: 1.295,                                                         // Phase XII  (Z15-44)
-  wall2Start: 45,  wall2Width: 35, wall2Extra: 3.410, wall2Floor: 2.10, wall2BreakStep: 0.030,                // Phase XIII (Z45-79, broken by wb1)
-  wall3Start: 80,  wall3Width: 30, wall3Extra: 2.990, wall3Floor: 1.70, wall3BreakStep: 0.025,                // Phase XIV  (Z80-109, broken by Modulators)
-  wall4Start: 110, wall4Width: 30, wall4Extra: 3.050, wall4Floor: 1.78, wall4BreakStep: 0.050,                // Phase XV   (Z110-139, broken by wb2)
-  wall5Start: 140, wall5Width: 25, wall5Extra: 3.450, wall5Floor: 1.98, wall5BreakStep: 0.045, wall5WbMin: 6, // Phase XVI  (Z140-164, broken by wb2 > 6)
-  wall6Start: 165, wall6Width: 20, wall6Extra: 6.180, wall6Floor: 3.42, wall6BreakStep: 0.050, wall6WbMin: 12,// Phase XVII (Z165-184, broken by wb2 > 12)
-  wall7Start: 185, wall7Width: 99, wall7Extra: 4.350, wall7Floor: 2.30, wall7BreakStep: 0.055, wall7WbMin: 22,// Phase XVIII(Z185-200, broken by wb2 > 22)
+  wall1Start: 15,  wall1Width: 30, wall1Extra: 1.970,                                                         // Phase XII  (Z15-44)
+  wall2Start: 45,  wall2Width: 35, wall2Extra: 2.830, wall2Floor: 1.71, wall2BreakStep: 0.030,                // Phase XIII (Z45-79, broken by wb1)
+  wall3Start: 80,  wall3Width: 30, wall3Extra: 4.460, wall3Floor: 2.61, wall3BreakStep: 0.025,                // Phase XIV  (Z80-109, broken by Modulators)
+  wall4Start: 110, wall4Width: 30, wall4Extra: 6.300, wall4Floor: 3.68, wall4BreakStep: 0.050,                // Phase XV   (Z110-139, broken by wb2)
+  wall5Start: 140, wall5Width: 25, wall5Extra: 18.000, wall5Floor: 10.40, wall5BreakStep: 0.045, wall5WbMin: 16,// Phase XVI  (Z140-164, broken by wb2 > 16)
+  wall6Start: 165, wall6Width: 20, wall6Extra: 8.650, wall6Floor: 4.78, wall6BreakStep: 0.050, wall6WbMin: 18,// Phase XVII (Z165-184, broken by wb2 > 18)
+  wall7Start: 185, wall7Width: 99, wall7Extra: 3.800, wall7Floor: 2.00, wall7BreakStep: 0.055, wall7WbMin: 22,// Phase XVIII(Z185-200, broken by wb2 > 22)
 
   enemyAtkBase: 11.5,
   enemyAtkZoneGrowth: 1.70,
@@ -638,7 +638,7 @@ export const U2_VOID_UPGRADES = [
     name: 'Void Conduit Resonance',
     desc: '2.25× Astral Forge Output per level.',
     baseCost: 2,
-    costScale: 3.12,
+    costScale: 3.82,
     maxLevel: 40,
   },
   {
@@ -646,7 +646,7 @@ export const U2_VOID_UPGRADES = [
     name: 'Astral Alloy',
     desc: '2.35× Construct Attack & HP per level.',
     baseCost: 2,
-    costScale: 3.18,
+    costScale: 3.92,
     maxLevel: 40,
   },
   {
@@ -713,7 +713,7 @@ export const U2_PRISM_UPGRADES = [
     name: 'Prism Ascendance',
     desc: '2.50× Astral Forge Output & 2.45× Construct Power per level.',
     baseCost: 2,
-    costScale: 5.75,
+    costScale: 5.55,
     maxLevel: 45,
   },
   {
@@ -721,7 +721,7 @@ export const U2_PRISM_UPGRADES = [
     name: 'Void Wall Breaker',
     desc: 'Reduces Astral Rift enemy HP wall bases beyond Zone 45, and grants 2.35× Construct Power per level.',
     baseCost: 3,
-    costScale: 5.75,
+    costScale: 5.55,
     maxLevel: 35,
   },
   {
@@ -772,7 +772,7 @@ export const U2_PEARL_UPGRADES = [
     name: 'Entropy Ascendance',
     desc: '2.90× Astral Forge Output & 2.85× Construct Power per level.',
     baseCost: 2,
-    costScale: 5.05,
+    costScale: 5.65,
     maxLevel: 55,
   },
   {
@@ -780,7 +780,7 @@ export const U2_PEARL_UPGRADES = [
     name: 'Astral Wall Breaker',
     desc: 'Reduces Astral Rift enemy HP wall bases across Phases XV–XVIII (Z110–Z200), and grants 2.75× Construct Power per level.',
     baseCost: 3,
-    costScale: 5.15,
+    costScale: 5.75,
     maxLevel: 50,
   },
   {

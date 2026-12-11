@@ -81,6 +81,13 @@ import {
   setU2AutoPearlMaxPct,
   allocateU2Focus,
   startU2Challenge,
+  chooseAxisScale,
+  recordZoneClear,
+  recordPrestigeRun,
+  extractRunSeries,
+  getActivePrestigeMetric,
+  getUnlockedTelemetryLayers,
+  getPrestigeMetricForLayer,
 } from '../src/engine/engine.mjs';
 import { evaluateGrid } from '../src/engine/grid.mjs';
 import { ETERNITY_MILESTONES } from '../src/engine/config.mjs';
@@ -1936,13 +1943,14 @@ test('8h Core and 24h Nebula offline progress in Shattered Continuum advance Zon
   );
   assert.ok(Number.isFinite(s.u2.aether) && Number.isFinite(s.u2.voidDust));
 
-  // 2. 24-hour Relic Nebula offline progress (O(1) fast-forward on Zone 4 Astral Warden)
+  // 2. 24-hour Relic Nebula offline progress (O(1) fast-forward on Zone 4 Astral Warden: Dust/Relics only, 0 Sentinel XP)
   const neb = createInitialState(1000);
   neb.transcendence.omegaCleared = true;
   enterUniverse2(neb);
   neb.u2.aether = 1e15;
   neb.u2.void.upgrades.auto_armaments = 1;
   neb.u2.rift.zone = 4;
+  neb.u2.rift.maxZoneRun = 4;
   neb.u2.rift.sector = 'nebula';
   neb.lastTickAt = 1000;
 
@@ -1951,6 +1959,338 @@ test('8h Core and 24h Nebula offline progress in Shattered Continuum advance Zon
   const elapsedMs = Date.now() - t0;
   assert.ok(elapsedMs < 500, `24h Nebula offline fast-forward should finish in <500ms, took ${elapsedMs}ms`);
   assert.ok(neb.u2.rift.kills > 50000, `Expected unthrottled 24h Nebula kills > 50k, got ${neb.u2.rift.kills}`);
-  assert.ok(neb.u2.sentinel.level >= 2, `Expected 24h Warden Nebula farming to level Sentinel, got Lv.${neb.u2.sentinel.level}`);
+  assert.equal(neb.u2.sentinel.totalXp, 0, 'Repeated Relic Nebula boss clears must NOT award Astral Sentinel XP');
   assert.ok(neb.u2.armaments.astral_edge >= 10, 'Expected Auto-Armaments to forge levels during 24h Nebula offline');
+});
+
+test('Astral Sentinel XP awards on first Boss clear per Zone per run (including Warden 2x) and 0 on repeated Relic Nebula loops', () => {
+  const s = createInitialState(1000);
+  s.transcendence.omegaCleared = true;
+  enterUniverse2(s);
+  s.u2.aether = 1e15;
+  buildU2Constructs(s, 20);
+
+  // First-time Boss clear on Zone 4 (Astral Warden, 2x XP)
+  s.u2.void.upgrades.void_combat = 10;
+  s.u2.rift.zone = 4;
+  s.u2.rift.cell = 25;
+  s.u2.rift.maxZoneRun = 3;
+  s.u2.rift.sector = 'nebula';
+  const expectedWardenXp = getU2SentinelBossXp(s, 4) * 2.0;
+  tick(s, 1);
+  assert.ok(
+    Math.abs(s.u2.sentinel.totalXp - expectedWardenXp) < 1e-6,
+    `First clear of Zone 4 Warden should grant exact 2x XP (${expectedWardenXp}), got ${s.u2.sentinel.totalXp}`
+  );
+  assert.equal(s.u2.rift.maxZoneRun, 4);
+
+  // Repeated live-combat Boss clears on Zone 4 in Relic Nebula must grant 0 additional Sentinel XP
+  const xpAfterFirst = s.u2.sentinel.totalXp;
+  const killsBefore = s.u2.rift.kills;
+  tick(s, 60);
+  assert.ok(s.u2.rift.kills > killsBefore + 25, 'Relic Nebula should keep clearing Zone 4 Bosses for Dust/Relics');
+  assert.equal(s.u2.sentinel.totalXp, xpAfterFirst, 'Repeated Relic Nebula Boss clears must grant 0 additional Sentinel XP');
+
+  // Switching back to Core and clearing Zone 5 Boss (first time this run) grants full Zone 5 Sentinel XP
+  s.u2.rift.sector = 'core';
+  s.u2.rift.zone = 5;
+  s.u2.rift.cell = 25;
+  const expectedZ5Xp = getU2SentinelBossXp(s, 5);
+  tick(s, 1);
+  assert.ok(
+    s.u2.sentinel.totalXp >= xpAfterFirst + expectedZ5Xp - 1e-6,
+    'First-time clear of Zone 5 Boss in Core must award Sentinel XP'
+  );
+});
+
+test('Exploit-Probe Invariants: Nebula loop, Breach Z5 stop, Thermal Throttle 0.5x, Save Clash spend/prestige, & Nebula streak reset', () => {
+  // (a) 24h Relic Nebula looping at Z4 grants 0 Sentinel XP & 0 Zone advances
+  const neb = createInitialState(1000);
+  neb.transcendence.omegaCleared = true;
+  enterUniverse2(neb);
+  neb.u2.aether = 1e15;
+  neb.u2.void.upgrades.void_combat = 10;
+  buildU2Constructs(neb, 15);
+  neb.u2.rift.zone = 4;
+  neb.u2.rift.maxZoneRun = 4;
+  neb.u2.rift.sector = 'nebula';
+  neb.lastTickAt = 1000;
+  applyOfflineProgress(neb, 1000 + 24 * 3600 * 1000);
+  assert.equal(neb.u2.rift.zone, 4, 'Relic Nebula must never advance Zone');
+  assert.equal(neb.u2.rift.maxZoneRun, 4, 'Relic Nebula must never increment maxZoneRun');
+  assert.equal(neb.u2.sentinel.totalXp, 0, 'Relic Nebula looping must award 0 Sentinel XP');
+
+  // (b) Anomaly Breach stops on every-5th-zone Bosses (Z4 -> Z5, not Z6) and skips +2 on non-5th (Z1 -> Z3)
+  const br = createInitialState(1000);
+  br.transcendence.omegaCleared = true;
+  enterUniverse2(br);
+  br.u2.aether = 1e15;
+  br.u2.void.upgrades.void_combat = 12;
+  buildU2Constructs(br, 20);
+  br.u2.rift.sector = 'breach';
+  br.u2.rift.zone = 1;
+  br.u2.rift.cell = 25;
+  tick(br, 1);
+  assert.equal(br.u2.rift.zone, 3, 'Anomaly Breach should skip Z1 -> Z3 (+2)');
+  br.u2.rift.zone = 4;
+  br.u2.rift.cell = 25;
+  tick(br, 1);
+  assert.equal(br.u2.rift.zone, 5, 'Anomaly Breach must stop on every-5th-zone Big Boss (Z4 -> Z5, not Z6)');
+
+  // (c) Thermal Throttling halves Amps/Prisms/Beams at NetHeat >= +6
+  const th = createInitialState(1000);
+  th.transcendence.omegaCleared = true;
+  enterUniverse2(th);
+  th.u2.void.upgrades.grid_expand_4 = 1;
+  th.u2.grid.unlockedNodes.push('phase_amplifier', 'prism_splitter', 'line_resonator', 'entropy_heart');
+  // Place phase_amplifier at (0,0) (+2) and void_blade_node at (0,1) (+1) -> NetHeat = +3 (NOT throttled)
+  placeU2GridNode(th, 0, 'phase_amplifier');
+  placeU2GridNode(th, 1, 'void_blade_node');
+  const unthrottled = evaluateU2Grid(th, 1.0);
+  assert.equal(unthrottled.isThrottled, false);
+  assert.ok(Math.abs(unthrottled.cellPower[1] - 1.40) < 1e-6, 'Unthrottled Phase Amplifier must grant +40%');
+  // Add entropy_heart at (3,3) (+4) -> NetHeat = +7 >= +6 (THROTTLED!)
+  placeU2GridNode(th, 15, 'entropy_heart');
+  const throttled = evaluateU2Grid(th, 1.0);
+  assert.equal(throttled.isThrottled, true);
+  assert.ok(Math.abs(throttled.cellPower[1] - 1.20) < 1e-6, 'Throttled Phase Amplifier at NetHeat >= +6 must halve buff to +20%');
+
+  // (d) Save Clash never false-positives on spending or prestiging
+  const prev = createInitialState(1000);
+  prev.transcendence.omegaCleared = true;
+  enterUniverse2(prev);
+  prev.u2.rift.maxZoneRun = 20;
+  prev.u2.rift.maxZoneAll = 20;
+  prev.u2.void.shards = 100;
+  prev.u2.void.totalShards = 100;
+  const afterSpend = structuredClone(prev);
+  assert.equal(buyU2VoidUpgrade(afterSpend, 'void_combat'), true);
+  assert.equal(isSaveRegression(afterSpend, prev), false, 'Spending Void Shards must never trigger Save Clash');
+  const afterPrestige = structuredClone(prev);
+  assert.ok(doVoidCollapse(afterPrestige) >= 1);
+  assert.equal(isSaveRegression(afterPrestige, prev), false, 'Void Collapse prestige must never trigger Save Clash');
+
+  // (e) Instant Relic Nebula switch resets bossHitStreak to 0 & refreshes enemy to full HP
+  const nb = createInitialState(1000);
+  nb.transcendence.omegaCleared = true;
+  enterUniverse2(nb);
+  nb.u2.aether = 1e12;
+  buildU2Constructs(nb, 5);
+  nb.u2.rift.zone = 6;
+  nb.u2.rift.cell = 25;
+  nb.u2.rift.bossHitStreak = 7;
+  nb.u2.rift.enemyHp = 1;
+  assert.equal(setU2Sector(nb, 'nebula'), 'applied');
+  assert.equal(nb.u2.rift.bossHitStreak, 0, 'Instant Relic Nebula switch must reset bossHitStreak to 0');
+  assert.equal(nb.u2.rift.enemyHp, nb.u2.rift.enemyMaxHp, 'Instant Relic Nebula switch must refresh enemy to full HP');
+});
+
+test('Differential Live-vs-Offline Parity: 300s live 1s ticks match applyOfflineProgress for Core Corridor & Relic Nebula', () => {
+  const N = 300;
+  const makeState = (sector) => {
+    const s = createInitialState(1000);
+    s.transcendence.omegaCleared = true;
+    enterUniverse2(s);
+    // Disable automations so parity isolates core simulation (Forge, Focus, Rift combat, Dust, Sentinel XP)
+    for (const k of Object.keys(s.u2.autoEnabled)) s.u2.autoEnabled[k] = false;
+    s.u2.aether = 1e12;
+    s.u2.void.upgrades.void_combat = 8;
+    buildU2Constructs(s, 15);
+    s.u2.rift.sector = sector;
+    s.u2.rift.zone = sector === 'nebula' ? 4 : 1;
+    s.u2.rift.maxZoneRun = sector === 'nebula' ? 4 : 0;
+    s.u2.rift.maxZoneAll = sector === 'nebula' ? 4 : 0;
+    const e0 = getU2EnemyStats(s);
+    s.u2.rift.enemyMaxHp = e0.maxHp;
+    s.u2.rift.enemyHp = e0.maxHp;
+    s.lastTickAt = 1000;
+    return s;
+  };
+
+  for (const sector of ['core', 'nebula']) {
+    const live = makeState(sector);
+    const offline = makeState(sector);
+
+    for (let i = 0; i < N; i++) tick(live, 1);
+    applyOfflineProgress(offline, 1000 + N * 1000);
+
+    // Zone & Sentinel XP parity
+    assert.ok(
+      Math.abs(live.u2.rift.zone - offline.u2.rift.zone) <= 1,
+      `[${sector}] Zone drift too large: live Z${live.u2.rift.zone} vs offline Z${offline.u2.rift.zone}`
+    );
+    if (sector === 'nebula') {
+      assert.equal(live.u2.sentinel.totalXp, 0);
+      assert.equal(offline.u2.sentinel.totalXp, 0);
+    } else {
+      const xpRatio = offline.u2.sentinel.totalXp / Math.max(1e-9, live.u2.sentinel.totalXp);
+      assert.ok(
+        xpRatio >= 0.85 && xpRatio <= 1.15,
+        `[${sector}] Sentinel XP parity out of tolerance: live=${live.u2.sentinel.totalXp} vs offline=${offline.u2.sentinel.totalXp}`
+      );
+    }
+
+    // Kills & Void Dust parity (within 10%)
+    const killRatio = offline.u2.rift.kills / Math.max(1, live.u2.rift.kills);
+    assert.ok(
+      killRatio >= 0.90 && killRatio <= 1.10,
+      `[${sector}] Kills parity out of tolerance: live=${live.u2.rift.kills} vs offline=${offline.u2.rift.kills}`
+    );
+    const dustRatio = offline.u2.voidDust / Math.max(1e-9, live.u2.voidDust);
+    assert.ok(
+      dustRatio >= 0.90 && dustRatio <= 1.10,
+      `[${sector}] Void Dust parity out of tolerance: live=${live.u2.voidDust} vs offline=${offline.u2.voidDust}`
+    );
+  }
+});
+
+test('Per-Zone Multi-Run Telemetry: deduplicated zones, pastRuns (<=20), extractRunSeries (6 metrics), chooseAxisScale, & localStorage-only persistence', () => {
+  // 1. Dynamic Axis Scale Selector
+  assert.equal(chooseAxisScale([1e6, 1e9, 1e14, 1e20], 'auto'), 'log', 'Auto mode must choose log for >=100x span');
+  assert.equal(chooseAxisScale([5, 12, 24, 45], 'auto'), 'linear', 'Auto mode must choose linear for <100x span');
+  assert.equal(chooseAxisScale([1e6, 1e20], 'linear'), 'linear', 'Manual linear override must be respected');
+  assert.equal(chooseAxisScale([5, 15], 'log'), 'log', 'Manual log override must be respected');
+
+  // 2. Per-zone recording deduplicates repeated Relic Nebula clears & tracks peakPrestigePerHr
+  const s = createInitialState(1000);
+  assert.equal(recordZoneClear(s, 1, { universe: 1, layer: 'shards', runSec: 15, pendingPrestige: 0, aether: 1e4, dustOrRelics: 50 }), true);
+  assert.equal(recordZoneClear(s, 2, { universe: 1, layer: 'shards', runSec: 35, pendingPrestige: 0, aether: 5e4, dustOrRelics: 120 }), true);
+  assert.equal(recordZoneClear(s, 2, { universe: 1, layer: 'shards', runSec: 60, pendingPrestige: 0, aether: 6e4, dustOrRelics: 180 }), false, 'Duplicate zone clear (e.g. Relic Nebula) must be ignored');
+  assert.equal(recordZoneClear(s, 10, { universe: 1, layer: 'shards', runSec: 360, pendingPrestige: 100, aether: 1e8, dustOrRelics: 900 }), true);
+  assert.equal(s.telemetry.currentRun.zones.length, 3);
+  assert.equal(s.telemetry.peakPrestigePerHr, 1000, '100 shards in 0.1h = 1000/hr');
+
+  // 3. extractRunSeries computes all 6 metrics accurately on the fly
+  const sHr = extractRunSeries(s.telemetry.currentRun, 'prestige_hr');
+  assert.equal(sHr.length, 3);
+  assert.equal(sHr[2].x, 10);
+  assert.equal(sHr[2].y, 1000);
+
+  const sRaw = extractRunSeries(s.telemetry.currentRun, 'prestige');
+  assert.equal(sRaw[2].y, 100);
+
+  const sZt = extractRunSeries(s.telemetry.currentRun, 'zone_time');
+  assert.equal(sZt[0].y, 15);
+  assert.equal(sZt[1].y, 20);
+  assert.equal(sZt[2].y, 325);
+
+  const sCum = extractRunSeries(s.telemetry.currentRun, 'cum_time');
+  assert.equal(sCum[2].y, 6);
+
+  const sAe = extractRunSeries(s.telemetry.currentRun, 'aether');
+  assert.equal(sAe[2].y, 1e8);
+
+  const sDust = extractRunSeries(s.telemetry.currentRun, 'dust');
+  assert.equal(sDust[2].y, 900);
+
+  // 4. recordPrestigeRun archives full zone curve into pastRuns (capped at 20) & resets currentRun
+  for (let i = 1; i <= 25; i++) {
+    recordZoneClear(s, 10 + i, { universe: 1, layer: 'shards', runSec: 600, pendingPrestige: 50 * i, aether: 1e9, dustOrRelics: 500 });
+    recordPrestigeRun(s, { universe: 1, layer: 'shards', runSec: 1800, maxZone: 10 + i, reward: 50 * i });
+  }
+  assert.equal(s.telemetry.pastRuns.length, 20, 'pastRuns must be capped at 20 entries');
+  assert.equal(s.telemetry.pastRuns[19].maxZone, 35);
+  assert.equal(s.telemetry.pastRuns[19].zones.length, 1, 'Archived run must keep its per-zone curve');
+  assert.equal(s.telemetry.currentRun.zones.length, 0, 'recordPrestigeRun must reset currentRun.zones');
+  assert.equal(s.telemetry.peakPrestigePerHr, 0, 'recordPrestigeRun must reset peakPrestigePerHr');
+
+  // 5. getActivePrestigeMetric works for both First Continuum and Shattered Continuum
+  assert.equal(getActivePrestigeMetric(s).layer, 'shards');
+  s.transcendence.omegaCleared = true;
+  enterUniverse2(s);
+  assert.equal(getActivePrestigeMetric(s).layer, 'void_shards');
+  s.u2.rift.maxZoneAll = 50;
+  assert.equal(getActivePrestigeMetric(s).layer, 'prisms');
+  s.u2.rift.maxZoneAll = 115;
+  assert.equal(getActivePrestigeMetric(s).layer, 'pearls');
+
+  // 6. encodeSave strips telemetry completely (< 9,000 bytes for maxed Phase XVIII),
+  //    while saveToCookies + loadFromCookies persists full per-zone multi-run telemetry via localStorage only
+  const nodeIds = Object.keys(U2_GRID_NODES);
+  for (const k of ['push', 'idle', 'harvest']) {
+    s.u2.grid.loadouts[k] = Array.from({ length: 49 }, (_, i) => nodeIds[i % nodeIds.length]);
+  }
+  s.u2.grid.cells = s.u2.grid.loadouts.push.slice();
+  s.u2.grid.unlockedNodes = nodeIds.slice();
+  for (let z = 1; z <= 50; z++) {
+    recordZoneClear(s, z, { universe: 2, layer: 'pearls', runSec: z * 20, pendingPrestige: z * 10, aether: 1e30, dustOrRelics: z * 1e6 });
+  }
+  const encodedFull = encodeSave(s);
+  assert.ok(
+    encodedFull.length < 9000,
+    `Telemetry-stripped maxed Phase XVIII save must stay < 9000 bytes, got ${encodedFull.length}`
+  );
+  const decodedExport = decodeSave(encodedFull);
+  assert.equal(decodedExport.telemetry.currentRun.zones.length, 0, 'Manual export string must NOT carry telemetry bloat');
+
+  const doc = createMockDocument();
+  const lsMap = new Map();
+  const prevLS = globalThis.localStorage;
+  globalThis.localStorage = {
+    getItem: (k) => (lsMap.has(k) ? lsMap.get(k) : null),
+    setItem: (k, v) => lsMap.set(k, String(v)),
+    removeItem: (k) => lsMap.delete(k),
+  };
+  try {
+    assert.equal(saveToCookies(s, doc).ok, true);
+    assert.ok(lsMap.has('aetherforge_telemetry_v1'), 'saveToCookies must persist telemetry to localStorage');
+    const loaded = loadFromCookies(doc);
+    assert.equal(loaded.state.telemetry.currentRun.zones.length, 50, 'loadFromCookies must hydrate currentRun.zones from localStorage');
+    assert.equal(loaded.state.telemetry.pastRuns.length, 20, 'loadFromCookies must hydrate all 20 pastRuns from localStorage');
+    clearSavedData(doc);
+    assert.equal(lsMap.has('aetherforge_telemetry_v1'), false, 'clearSavedData must clear localStorage telemetry');
+  } finally {
+    if (prevLS === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = prevLS;
+  }
+
+  // Backward-compatible migration from older telemetry/settings shapes (including scalar index 2 tuples)
+  const legacy = structuredClone(s);
+  legacy.telemetry = {
+    currentRun: { u: 2, layer: 'void_shards', zones: [[15, 180, 12, 1e6, 500]] },
+    pastRuns: [],
+  };
+  delete legacy.settings.graphMetric;
+  delete legacy.settings.graphScale;
+  delete legacy.settings.graphCompare;
+  delete legacy.settings.graphLayer;
+  const migrated = migrateSaveState(legacy);
+  assert.deepEqual(migrated.telemetry.currentRun.zones[0][2], [12, 0, 0], 'Scalar legacy tuple must upgrade to [voidShards, prisms, pearls]');
+  assert.equal(migrated.settings.graphMetric, 'prestige_hr');
+  assert.equal(migrated.settings.graphScale, 'auto');
+  assert.equal(migrated.settings.graphCompare, 'prev_best');
+  assert.equal(migrated.settings.graphLayer, 'auto');
+
+  // 7. Multi-layer simultaneous tracking across Z15 -> Z45 -> Z110 (zero mid-run discontinuities!)
+  const ml = createInitialState(1000);
+  ml.transcendence.omegaCleared = true;
+  enterUniverse2(ml);
+  assert.deepEqual(getUnlockedTelemetryLayers(ml).map((l) => l.key), ['void_shards']);
+  recordZoneClear(ml, 15, { universe: 2, layer: 'void_shards', runSec: 180, pendingByLayer: [10, 0, 0], aether: 1e8, dustOrRelics: 1e4 });
+  ml.u2.rift.maxZoneAll = 45;
+  assert.deepEqual(getUnlockedTelemetryLayers(ml).map((l) => l.key), ['void_shards', 'prisms']);
+  recordZoneClear(ml, 45, { universe: 2, layer: 'prisms', runSec: 900, pendingByLayer: [5000, 12, 0], aether: 1e20, dustOrRelics: 1e7 });
+  ml.u2.rift.maxZoneAll = 110;
+  assert.deepEqual(getUnlockedTelemetryLayers(ml).map((l) => l.key), ['void_shards', 'prisms', 'pearls']);
+  recordZoneClear(ml, 110, { universe: 2, layer: 'pearls', runSec: 3600, pendingByLayer: [2e9, 4e5, 8], aether: 1e48, dustOrRelics: 1e14 });
+
+  const vsCurve = extractRunSeries(ml.telemetry.currentRun, 'prestige_hr', 'void_shards');
+  const prCurve = extractRunSeries(ml.telemetry.currentRun, 'prestige_hr', 'prisms');
+  const peCurve = extractRunSeries(ml.telemetry.currentRun, 'prestige_hr', 'pearls');
+  assert.ok(vsCurve[0].y > 0 && vsCurve[1].y > vsCurve[0].y && vsCurve[2].y > vsCurve[1].y, 'Void Shards/hr curve must stay smooth & monotonic across Z15 -> Z45 -> Z110');
+  assert.equal(prCurve[0].y, 0);
+  assert.ok(prCurve[1].y > 0 && prCurve[2].y > prCurve[1].y, 'Astral Prisms/hr curve must start at Z45 and climb smoothly to Z110');
+  assert.equal(peCurve[1].y, 0);
+  assert.equal(peCurve[2].y, 8, '8 Pearls in 1h = 8/hr at Z110');
+  assert.ok(ml.telemetry.peakByLayer.void_shards > 0 && ml.telemetry.peakByLayer.prisms > 0 && ml.telemetry.peakByLayer.pearls === 8);
+
+  // getPrestigeMetricForLayer works for explicit layers & 'auto'
+  ml.u2.runTime = 3600;
+  ml.u2.rift.maxZoneRun = 110;
+  ml.u2.totalAetherRun = 1e48;
+  assert.equal(getPrestigeMetricForLayer(ml, 'void_shards').layer, 'void_shards');
+  assert.ok(getPrestigeMetricForLayer(ml, 'void_shards').pending > 0);
+  assert.equal(getPrestigeMetricForLayer(ml, 'prisms').layer, 'prisms');
+  assert.ok(getPrestigeMetricForLayer(ml, 'prisms').pending > 0);
+  assert.equal(getPrestigeMetricForLayer(ml, 'auto').layer, 'pearls');
 });

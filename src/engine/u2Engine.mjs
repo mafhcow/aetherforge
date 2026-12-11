@@ -34,6 +34,11 @@ import {
   remapU2StateGrid,
 } from './u2Grid.mjs';
 import { addLog } from './prestige.mjs';
+import {
+  recordZoneClear,
+  recordPrestigeRun,
+  resetRunTelemetry,
+} from './telemetry.mjs';
 
 // ============================================================================
 // 1. INITIALIZATION & TRANSITION (U1 -> U2)
@@ -289,6 +294,7 @@ export function enterUniverse2(state) {
   state.transcendence = { count: 0, cores: 0, totalCores: 0, upgrades: {}, omegaCleared: true };
   state.challenges = { active: null, completed: {} };
   state.log = [];
+  resetRunTelemetry(state);
 
   addLog(
     state,
@@ -1119,9 +1125,6 @@ export function stepU2Rift(state, dt, mults) {
         u2.voidDust += cycleDust * fullCycles;
         u2.totalDustAll += cycleDust * fullCycles;
         u2.rift.relicShards += cycleRelic * fullCycles;
-
-        const xpMult = bossStats.archetype?.xpMult || 1.0;
-        awardU2SentinelXp(state, getU2SentinelBossXp(state, u2.rift.zone, mults) * xpMult * fullCycles);
       }
     }
   }
@@ -1188,8 +1191,8 @@ export function stepU2Rift(state, dt, mults) {
       if (eStats.isBoss || u2.rift.cell + cellAdvance > U2_BALANCE.cellsPerZone) {
         const sector = RIFT_SECTORS.find((s) => s.id === u2.rift.sector) || RIFT_SECTORS[0];
         const clearedZone = u2.rift.zone;
-        // Grant Astral Sentinel XP on every U2 Rift Boss clear (2x for Astral Warden!)
-        if (eStats.isBoss) {
+        // Grant Astral Sentinel XP ONLY on first Boss clear of each Zone per run (2x for Astral Warden!)
+        if (eStats.isBoss && clearedZone > u2.rift.maxZoneRun) {
           const xpMult = eStats.archetype?.xpMult || 1.0;
           awardU2SentinelXp(state, getU2SentinelBossXp(state, clearedZone, mults) * xpMult);
         }
@@ -1204,7 +1207,26 @@ export function stepU2Rift(state, dt, mults) {
           }
         }
         const highestCleared = advance > 1 ? clearedZone + advance - 1 : clearedZone;
-        if (highestCleared > u2.rift.maxZoneRun) u2.rift.maxZoneRun = highestCleared;
+        if (highestCleared > u2.rift.maxZoneRun) {
+          u2.rift.maxZoneRun = highestCleared;
+          const pShards = getVoidCollapseReward(state, mults);
+          const pPrisms = getAstralFractureReward(state, mults);
+          const pPearls = getReckoningReward(state, mults);
+          const layer =
+            pPearls > 0 || (u2.reckoning?.count || 0) > 0 || u2.rift.maxZoneAll >= 110
+              ? 'pearls'
+              : pPrisms > 0 || (u2.fracture?.count || 0) > 0 || u2.rift.maxZoneAll >= 45
+              ? 'prisms'
+              : 'void_shards';
+          recordZoneClear(state, highestCleared, {
+            universe: 2,
+            layer,
+            runSec: u2.runTime || 0,
+            pendingByLayer: [pShards, pPrisms, pPearls],
+            aether: u2.aether || 0,
+            dustOrRelics: u2.voidDust || 0,
+          });
+        }
         if (highestCleared > u2.rift.maxZoneAll) u2.rift.maxZoneAll = highestCleared;
 
         if (highestCleared >= U2_BALANCE.omegaVictoryZone && !u2.reckoning.trueOmegaCleared) {
@@ -1379,6 +1401,13 @@ export function doVoidCollapse(state) {
   if (!canVoidCollapse(state)) return 0;
   const u2 = state.u2;
   const reward = getVoidCollapseReward(state);
+  recordPrestigeRun(state, {
+    universe: 2,
+    layer: 'void_shards',
+    runSec: u2.runTime || 0,
+    maxZone: u2.rift?.maxZoneRun || 0,
+    reward,
+  });
   u2.void.count += 1;
   u2.void.shards += reward;
   u2.void.totalShards += reward;
@@ -1409,6 +1438,13 @@ export function doAstralFracture(state) {
   if (!canAstralFracture(state)) return 0;
   const u2 = state.u2;
   const reward = getAstralFractureReward(state);
+  recordPrestigeRun(state, {
+    universe: 2,
+    layer: 'prisms',
+    runSec: u2.runTime || 0,
+    maxZone: u2.rift?.maxZoneRun || 0,
+    reward,
+  });
   u2.fracture.count += 1;
   u2.fracture.prisms += reward;
   u2.fracture.totalPrisms += reward;
@@ -1451,6 +1487,13 @@ export function doReckoning(state) {
   if (!canReckoning(state)) return 0;
   const u2 = state.u2;
   const reward = getReckoningReward(state);
+  recordPrestigeRun(state, {
+    universe: 2,
+    layer: 'pearls',
+    runSec: u2.runTime || 0,
+    maxZone: u2.rift?.maxZoneRun || 0,
+    reward,
+  });
   u2.reckoning.count += 1;
   u2.reckoning.pearls += reward;
   u2.reckoning.totalPearls += reward;

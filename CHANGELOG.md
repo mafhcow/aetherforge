@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - _No unreleased changes yet._
 
+## [2.1.0] - 2026-12-11
+
+### Added
+- **Per-Zone Multi-Run Analytics Graphs (Stats Tab)**: Added an AutoTrimps-inspired per-zone telemetry engine (`src/engine/telemetry.mjs`, persisted in `localStorage` only with 0 bytes in cookies/export codes) and interactive SVG Graphs in the Stats tab tracking all unlocked Prestige layers simultaneously per Zone (`Shards`/`Chronons`/`Essence`/`Cores` or `Void Shards`/`Astral Prisms`/`Entropy Pearls`) with free layer switching, comparing the Current Run against Previous, Best, or Last 5 archived prestiges (up to 20 past runs × 250 zones) across 6 per-zone metrics (`Prestige/hr`, `Prestige`, `Time/Zone`, `Cum. Time`, `Run Aether`, `Dust/Relics`) with automatic `Linear / Log` Y-axis scaling and manual overrides.
+
+### Changed
+- **Real-Engine Shattered Continuum Balance Re-Calibration**: Refactored `sim/u2_sim.mjs` to drive the real production engine directly (zero duplicated simulation logic) and re-calibrated Shattered Continuum wall bands and upgrade cost scaling in `src/engine/u2Config.mjs` so hardcore optimal play reaches Astral Zone 200 cleanly in ~81 days with every phase ≤ 14 days (closing a simulator-vs-production divergence), backed by new exploit-probe invariant and live-vs-offline parity tests.
+
+### Fixed
+- **Astral Sentinel XP Relic Nebula Loophole**: Gated Astral Sentinel XP in both live combat and offline fast-forward to the **first Boss clear of each Zone per run** (`clearedZone > maxZoneRun`), so repeated Relic Nebula Boss loops award Void Dust and Relic Shards only (matching the balanced progression model) while first-time Zone Boss clears still grant full Sentinel XP (including Astral Warden `2×`).
+
 ## [2.0.3] - 2026-12-11
 
 ### Fixed
@@ -191,7 +202,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v2.0.3...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/mafhcow/aetherforge/compare/v2.0.3...v2.1.0
 [2.0.3]: https://github.com/mafhcow/aetherforge/compare/v2.0.2...v2.0.3
 [2.0.2]: https://github.com/mafhcow/aetherforge/compare/v2.0.1...v2.0.2
 [2.0.1]: https://github.com/mafhcow/aetherforge/compare/v2.0.0...v2.0.1

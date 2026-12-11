@@ -50,6 +50,7 @@ export const WIKI_TOPICS = [
           'Overdrive (◷) charges passively and faster while offline — activate it during active check-ins for a 3.5× speed burst.',
           'Hover any stat, upgrade, or button for 0.5s to view live-updating tooltips, or click the <strong>?</strong> button on any panel header to replay its Feature Guide.',
           'Navigate the 5 main tabs with keys <strong>1–5</strong> (<code>Rift</code> holds Expeditions &amp; Incubators; <code>Prestige</code> holds Collapse, Convergence, Eternity &amp; Transcendence sub-tabs).',
+          'Open the <strong>Stats</strong> tab to inspect live <strong>Per-Zone Multi-Run Analytics Graphs</strong> (<code>Prestige/hr</code>, <code>Prestige</code>, <code>Time / Zone</code>, <code>Cum. Time</code>, <code>Run Aether</code>, and <code>Dust / Relics</code>) comparing your Current Run against Previous, Best, or Last 5 archived runs — switching freely between any unlocked Prestige layer (tracked simultaneously per Zone in <code>localStorage</code> with 0 cookie overhead) with automatic <strong>Linear / Log</strong> Y-axis scaling.',
         ],
       },
       {
@@ -520,7 +521,7 @@ export const WIKI_TOPICS = [
       {
         minPhase: 11,
         heading: 'The Astral Sentinel & Tactical Auras',
-        body: `The Shattered Continuum replaces the First Continuum's Temporal Incubators with <strong>The Astral Sentinel</strong> — a permanent XP-leveling companion that persists across <em>all</em> Shattered prestiges! Clearing Astral Rift Bosses grants <strong>Astral XP</strong> (<code>${U2_BALANCE.sentinelXpBase} × ${U2_BALANCE.sentinelXpZoneGrowth}^(Zone − ${U2_BALANCE.sentinelXpZoneBase}) × sentinelXpMult</code>), and each level grants a multiplicative <strong>${U2_BALANCE.sentinelPowerPerLevel}× Forge &amp; Construct Power</strong> plus permanent milestone perks. Switch the Sentinel's <strong>Tactical Aura</strong> anytime to trade Attack for HP (or vice versa):`,
+        body: `The Shattered Continuum replaces the First Continuum's Temporal Incubators with <strong>The Astral Sentinel</strong> — a permanent XP-leveling companion that persists across <em>all</em> Shattered prestiges! Your <strong>first Boss clear of each Zone per run</strong> grants <strong>Astral XP</strong> (<code>${U2_BALANCE.sentinelXpBase} × ${U2_BALANCE.sentinelXpZoneGrowth}^(Zone − ${U2_BALANCE.sentinelXpZoneBase}) × sentinelXpMult</code>; repeated Relic Nebula loops award Void Dust &amp; Relic Shards only, not Sentinel XP), and each level grants a multiplicative <strong>${U2_BALANCE.sentinelPowerPerLevel}× Forge &amp; Construct Power</strong> plus permanent milestone perks. Switch the Sentinel's <strong>Tactical Aura</strong> anytime to trade Attack for HP (or vice versa):`,
         tableTypes: ['u2_sentinel_stances', 'u2_sentinel_milestones'],
       },
       {

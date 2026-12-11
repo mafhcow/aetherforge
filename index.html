@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AETHERFORGE — Incremental Stellar Engine</title>
-  <link rel="stylesheet" href="styles.css?v=2.0.3" />
+  <link rel="stylesheet" href="styles.css?v=2.1.0" />
 </head>
 <body>
   <div id="app">
@@ -14,7 +14,7 @@
         <div>
           <div class="brand-title-row">
             <h1>AETHERFORGE</h1>
-            <button type="button" id="btn-open-changelog" class="version-badge version-pill" data-tip-title="View Changelog" data-tip-body="Click to inspect Aetherforge's release history and recent changes."><span id="game-version">v2.0.3</span></button>
+            <button type="button" id="btn-open-changelog" class="version-badge version-pill" data-tip-title="View Changelog" data-tip-body="Click to inspect Aetherforge's release history and recent changes."><span id="game-version">v2.1.0</span></button>
             <span class="badge u2-badge hidden" id="hdr-u2-badge">✦ Shattered Continuum</span>
           </div>
           <div class="subtitle" id="phase-label">Phase I · The Ignition</div>
@@ -335,7 +335,7 @@
           <div class="prestige-hero cosmic-glow">
             <div>
               <h2>★ The Astral Sentinel <span class="badge cosmic" id="u2-sentinel-lvl-badge">Lv.0</span></h2>
-              <p class="muted" id="u2-sentinel-desc">Permanent companion that gains Astral XP from every Astral Rift Boss cleared — scaling steeply with Zone depth and persisting through ALL Prestiges!</p>
+              <p class="muted" id="u2-sentinel-desc">Permanent companion that gains Astral XP on the first Boss clear of each Zone per run (not repeated Relic Nebula loops) — scaling steeply with Zone depth and persisting through ALL Prestiges!</p>
             </div>
             <div class="prestige-cta">
               <div class="badge" id="u2-sentinel-power-badge">1.00× Forge &amp; Combat</div>
@@ -787,6 +787,71 @@
 
       <!-- TAB 6: STATS & CHRONICLE -->
       <section class="tab-panel" id="panel-stats">
+        <div class="card" id="stats-analytics-card" style="margin-bottom:16px;">
+          <div class="card-header">
+            <div>
+              <h2>📈 Run Analytics &amp; Progression Graphs</h2>
+              <p class="muted">Live run telemetry with dynamic Linear / Logarithmic Y-axis scaling.</p>
+            </div>
+            <div class="header-actions-inline">
+              <span class="badge" id="stats-scale-badge">Scale: Linear (Auto)</span>
+              <div class="buy-mode-group" id="stats-scale-group">
+                <button class="chip active" data-graph-scale="auto">Auto</button>
+                <button class="chip" data-graph-scale="linear">Linear</button>
+                <button class="chip" data-graph-scale="log">Log</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="analytics-kpi-grid" id="stats-kpi-grid">
+            <div class="kpi-pill">
+              <span class="kpi-label" id="kpi-cur-rate-label">Current Shards/hr</span>
+              <strong class="kpi-val" id="kpi-cur-rate">0/hr</strong>
+            </div>
+            <div class="kpi-pill">
+              <span class="kpi-label" id="kpi-peak-rate-label">Peak Shards/hr</span>
+              <strong class="kpi-val" id="kpi-peak-rate">0/hr</strong>
+            </div>
+            <div class="kpi-pill">
+              <span class="kpi-label">Avg Zone Time</span>
+              <strong class="kpi-val" id="kpi-avg-zone">—</strong>
+            </div>
+            <div class="kpi-pill">
+              <span class="kpi-label">Best Run (Last 20)</span>
+              <strong class="kpi-val" id="kpi-best-run">—</strong>
+            </div>
+          </div>
+
+          <div class="analytics-controls-row">
+            <div class="analytics-metric-bar" id="stats-metric-group">
+              <button class="chip active" data-graph-metric="prestige_hr">Prestige / Hr</button>
+              <button class="chip" data-graph-metric="prestige">Cumulative Prestige</button>
+              <button class="chip" data-graph-metric="zone_time">Time / Zone</button>
+              <button class="chip" data-graph-metric="cum_time">Elapsed Time</button>
+              <button class="chip" data-graph-metric="aether">Run Aether</button>
+              <button class="chip" data-graph-metric="dust">Dust / Relics</button>
+            </div>
+            <div class="buy-mode-group" id="stats-compare-group">
+              <button class="chip" data-graph-compare="current">Current</button>
+              <button class="chip active" data-graph-compare="prev_best">Prev &amp; Best</button>
+              <button class="chip" data-graph-compare="last5">Last 5</button>
+            </div>
+          </div>
+
+          <div class="analytics-layer-row hidden" id="stats-layer-row">
+            <span class="muted small">Prestige Layer:</span>
+            <div class="buy-mode-group" id="stats-layer-group"></div>
+          </div>
+
+          <div class="analytics-chart-wrap" id="stats-chart-wrap">
+            <svg id="stats-graph-svg" class="stats-graph-svg" viewBox="0 0 640 240" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Per-zone multi-run progression chart"></svg>
+          </div>
+          <div class="analytics-chart-foot">
+            <span class="muted small" id="stats-chart-caption">X-Axis: Rift Zone · Hover any point to compare Current vs Past Runs.</span>
+            <span class="analytics-legend" id="stats-run-legend"></span>
+          </div>
+        </div>
+
         <div class="split-2">
           <div class="card">
             <div class="card-header">
@@ -1058,7 +1123,7 @@
       <div class="modal-head">
         <div class="changelog-head-title">
           <h3>✦ Aetherforge Changelog</h3>
-          <span class="badge" id="changelog-current-ver">v2.0.3</span>
+          <span class="badge" id="changelog-current-ver">v2.1.0</span>
         </div>
         <button id="btn-close-changelog" class="chip">✕</button>
       </div>
@@ -1089,30 +1154,31 @@
   <script type="importmap">
   {
     "imports": {
-      "./src/engine/config.mjs": "./src/engine/config.mjs?v=2.0.3",
-      "./src/engine/engine.mjs": "./src/engine/engine.mjs?v=2.0.3",
-      "./src/engine/format.mjs": "./src/engine/format.mjs?v=2.0.3",
-      "./src/engine/grid.mjs": "./src/engine/grid.mjs?v=2.0.3",
-      "./src/engine/incubators.mjs": "./src/engine/incubators.mjs?v=2.0.3",
-      "./src/engine/migrations.mjs": "./src/engine/migrations.mjs?v=2.0.3",
-      "./src/engine/multipliers.mjs": "./src/engine/multipliers.mjs?v=2.0.3",
-      "./src/engine/prestige.mjs": "./src/engine/prestige.mjs?v=2.0.3",
-      "./src/engine/rift.mjs": "./src/engine/rift.mjs?v=2.0.3",
-      "./src/engine/save.mjs": "./src/engine/save.mjs?v=2.0.3",
-      "./src/engine/state.mjs": "./src/engine/state.mjs?v=2.0.3",
-      "./src/engine/u2Config.mjs": "./src/engine/u2Config.mjs?v=2.0.3",
-      "./src/engine/u2Engine.mjs": "./src/engine/u2Engine.mjs?v=2.0.3",
-      "./src/engine/u2Grid.mjs": "./src/engine/u2Grid.mjs?v=2.0.3",
-      "./src/ui/app.mjs": "./src/ui/app.mjs?v=2.0.3",
-      "./src/ui/renderers.mjs": "./src/ui/renderers.mjs?v=2.0.3",
-      "./src/ui/tooltip.mjs": "./src/ui/tooltip.mjs?v=2.0.3",
-      "./src/ui/tutorials.mjs": "./src/ui/tutorials.mjs?v=2.0.3",
-      "./src/ui/u2Renderers.mjs": "./src/ui/u2Renderers.mjs?v=2.0.3",
-      "./src/wiki/wikiApp.mjs": "./src/wiki/wikiApp.mjs?v=2.0.3",
-      "./src/wiki/wikiData.mjs": "./src/wiki/wikiData.mjs?v=2.0.3"
+      "./src/engine/config.mjs": "./src/engine/config.mjs?v=2.1.0",
+      "./src/engine/engine.mjs": "./src/engine/engine.mjs?v=2.1.0",
+      "./src/engine/format.mjs": "./src/engine/format.mjs?v=2.1.0",
+      "./src/engine/grid.mjs": "./src/engine/grid.mjs?v=2.1.0",
+      "./src/engine/incubators.mjs": "./src/engine/incubators.mjs?v=2.1.0",
+      "./src/engine/migrations.mjs": "./src/engine/migrations.mjs?v=2.1.0",
+      "./src/engine/multipliers.mjs": "./src/engine/multipliers.mjs?v=2.1.0",
+      "./src/engine/prestige.mjs": "./src/engine/prestige.mjs?v=2.1.0",
+      "./src/engine/rift.mjs": "./src/engine/rift.mjs?v=2.1.0",
+      "./src/engine/save.mjs": "./src/engine/save.mjs?v=2.1.0",
+      "./src/engine/state.mjs": "./src/engine/state.mjs?v=2.1.0",
+      "./src/engine/telemetry.mjs": "./src/engine/telemetry.mjs?v=2.1.0",
+      "./src/engine/u2Config.mjs": "./src/engine/u2Config.mjs?v=2.1.0",
+      "./src/engine/u2Engine.mjs": "./src/engine/u2Engine.mjs?v=2.1.0",
+      "./src/engine/u2Grid.mjs": "./src/engine/u2Grid.mjs?v=2.1.0",
+      "./src/ui/app.mjs": "./src/ui/app.mjs?v=2.1.0",
+      "./src/ui/renderers.mjs": "./src/ui/renderers.mjs?v=2.1.0",
+      "./src/ui/tooltip.mjs": "./src/ui/tooltip.mjs?v=2.1.0",
+      "./src/ui/tutorials.mjs": "./src/ui/tutorials.mjs?v=2.1.0",
+      "./src/ui/u2Renderers.mjs": "./src/ui/u2Renderers.mjs?v=2.1.0",
+      "./src/wiki/wikiApp.mjs": "./src/wiki/wikiApp.mjs?v=2.1.0",
+      "./src/wiki/wikiData.mjs": "./src/wiki/wikiData.mjs?v=2.1.0"
     }
   }
   </script>
-  <script type="module" src="src/ui/app.mjs?v=2.0.3"></script>
+  <script type="module" src="src/ui/app.mjs?v=2.1.0"></script>
 </body>
 </html>

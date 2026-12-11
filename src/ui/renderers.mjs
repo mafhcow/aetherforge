@@ -62,6 +62,11 @@ import {
   getTranscendenceReward,
   hasTranscendenceMilestone,
   canEnterUniverse2,
+  chooseAxisScale,
+  getActivePrestigeMetric,
+  getUnlockedTelemetryLayers,
+  getPrestigeMetricForLayer,
+  extractRunSeries,
 } from '../engine/engine.mjs';
 import { countPlacedNode } from '../engine/grid.mjs';
 import { formatNumber, formatDuration } from '../engine/format.mjs';
@@ -2676,4 +2681,393 @@ export function renderCombatBreakdown(state) {
     bdRow(`Rift Sector (${sector.name})`, `×${sector.lootMult.toFixed(2)}`),
     bdTotal('Total Loot Multiplier', `×${fmt(state, mults.lootMult, 2)} (${fmt(state, shardDrop, 1)} Shards/kill)`, 'accent'),
   ].join('');
+}
+
+// ============================================================================
+// RUN ANALYTICS & DYNAMIC LINEAR/LOG SVG GRAPHS (Shared across both Continua)
+// ============================================================================
+
+let lastAnalyticsSig = '';
+let lastAnalyticsLayerKeySig = '';
+
+function escSvgAttr(s) {
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function fmtAxisTick(state, val, unit = 'num') {
+  if (!Number.isFinite(val)) return '0';
+  if (unit === 'sec') {
+    if (val >= 3600) return `${(val / 3600).toFixed(1)}h`;
+    if (val >= 60) return `${(val / 60).toFixed(1)}m`;
+    return `${val.toFixed(val < 10 ? 1 : 0)}s`;
+  }
+  if (unit === 'min') {
+    if (val >= 60) return `${(val / 60).toFixed(1)}h`;
+    return `${val.toFixed(val < 10 ? 1 : 0)}m`;
+  }
+  if (val === 0) return '0';
+  return fmt(state, val, val < 10 ? 1 : 0);
+}
+
+const LAYER_META = {
+  shards: { label: 'Collapse', color: '#a855f7' },
+  chronons: { label: 'Convergence', color: '#38bdf8' },
+  essence: { label: 'Eternity', color: '#f59e0b' },
+  cores: { label: 'Transcendence', color: '#e879f9' },
+  void_shards: { label: 'Void Collapse', color: '#a855f7' },
+  prisms: { label: 'Astral Fracture', color: '#e879f9' },
+  pearls: { label: 'Reckoning', color: '#f59e0b' },
+};
+
+export function renderStatsAnalytics(state) {
+  const svg = $('stats-graph-svg');
+  if (!svg) return;
+
+  const tel = state.telemetry || {};
+  const curRun = tel.currentRun && Array.isArray(tel.currentRun.zones) ? tel.currentRun : { u: state.universe || 1, zones: [] };
+  const pastRuns = Array.isArray(tel.pastRuns) ? tel.pastRuns : [];
+  const samePast = pastRuns.filter((r) => (r.u || 1) === (state.universe || 1));
+  const metric = state.settings?.graphMetric || 'prestige_hr';
+  const scaleMode = state.settings?.graphScale || 'auto';
+  const compareMode = state.settings?.graphCompare || 'prev_best';
+  const isU2 = state.universe === 2;
+
+  // 0. Unlocked Prestige Layer Selector (persistent DOM, shown when 2+ layers unlocked)
+  const unlockedLayers = getUnlockedTelemetryLayers(state);
+  const reqLayer = state.settings?.graphLayer || 'auto';
+  const activeLayerObj =
+    reqLayer !== 'auto'
+      ? unlockedLayers.find((l) => l.key === reqLayer) || unlockedLayers[unlockedLayers.length - 1]
+      : unlockedLayers[unlockedLayers.length - 1];
+  const activeLayer = activeLayerObj?.key || (isU2 ? 'void_shards' : 'shards');
+
+  const layerRow = $('stats-layer-row');
+  const layerGroup = $('stats-layer-group');
+  if (layerRow && layerGroup) {
+    layerRow.classList.toggle('hidden', unlockedLayers.length <= 1);
+    const lSig = unlockedLayers.map((l) => l.key).join(',');
+    if (lSig !== lastAnalyticsLayerKeySig) {
+      lastAnalyticsLayerKeySig = lSig;
+      layerGroup.innerHTML = '';
+      for (const l of unlockedLayers) {
+        const btn = document.createElement('button');
+        btn.className = 'chip';
+        btn.dataset.graphLayer = l.key;
+        btn.textContent = l.shortLabel || l.label;
+        setTip(btn, `Prestige Layer: ${l.label}`, `Plot ${l.label} and ${l.label}/hr across zones and past runs.`);
+        layerGroup.appendChild(btn);
+      }
+    }
+    for (const btn of layerGroup.querySelectorAll('[data-graph-layer]')) {
+      btn.classList.toggle('active', btn.dataset.graphLayer === activeLayer);
+    }
+  }
+
+  // 1. Live KPI Pills (always updated in-place, synced to activeLayer!)
+  const activePr = getPrestigeMetricForLayer(state, activeLayer);
+  const layerPeak = tel.peakByLayer?.[activeLayer] ?? (activeLayer === getActivePrestigeMetric(state).layer ? tel.peakPrestigePerHr || 0 : 0);
+  const peakRate = Math.max(layerPeak, activePr.perHr || 0);
+  $('kpi-cur-rate-label').textContent = `Current ${activePr.label}/hr`;
+  $('kpi-cur-rate').textContent = `${fmt(state, activePr.perHr || 0, 1)}/hr`;
+  $('kpi-peak-rate-label').textContent = `Peak ${activePr.label}/hr`;
+  $('kpi-peak-rate').textContent = `${fmt(state, peakRate, 1)}/hr`;
+
+  const curZoneTimes = extractRunSeries(curRun, 'zone_time', activeLayer);
+  if (curZoneTimes.length > 0) {
+    const avgSec = curZoneTimes.reduce((acc, pt) => acc + (pt.y || 0), 0) / curZoneTimes.length;
+    $('kpi-avg-zone').textContent = avgSec >= 60 ? formatDuration(avgSec) : `${avgSec.toFixed(1)}s`;
+  } else {
+    $('kpi-avg-zone').textContent = '—';
+  }
+
+  // Best run in same Continuum ranked apples-to-apples by peak currency/hr in activeLayer
+  let bestRun = null;
+  let bestRunRate = 0;
+  for (const r of samePast) {
+    const pts = extractRunSeries(r, 'prestige_hr', activeLayer);
+    let peak = 0;
+    for (const pt of pts) {
+      if ((pt.y || 0) > peak) peak = pt.y;
+    }
+    if (peak <= 0 && r.layer === activeLayer) peak = r.perHr || 0;
+    if (peak > bestRunRate) {
+      bestRunRate = peak;
+      bestRun = r;
+    }
+  }
+  const bestEl = $('kpi-best-run');
+  if (bestRun && bestRunRate > 0) {
+    bestEl.textContent = `${fmt(state, bestRunRate, 1)}/hr`;
+    setTip(
+      bestEl.closest('.kpi-pill'),
+      `Best Recent Run (${activePr.label})`,
+      `Cleared Zone ${bestRun.maxZone} in ${formatDuration(bestRun.runSec || 0)}.`,
+      `Peak ${activePr.label}/hr: ${fmt(state, bestRunRate, 1)}/hr`
+    );
+  } else {
+    bestEl.textContent = '—';
+    setTip(bestEl.closest('.kpi-pill'), 'Best Run (Last 20)', `Complete a Prestige run to track your best ${activePr.label}/hr efficiency.`);
+  }
+
+  // 2. Toggle active pills & contextual labels (persistent DOM)
+  for (const btn of document.querySelectorAll('#stats-metric-group [data-graph-metric]')) {
+    btn.classList.toggle('active', btn.dataset.graphMetric === metric);
+    if (btn.dataset.graphMetric === 'dust') {
+      btn.textContent = isU2 ? 'Void Dust' : 'Relic Shards';
+    }
+  }
+  for (const btn of document.querySelectorAll('#stats-scale-group [data-graph-scale]')) {
+    btn.classList.toggle('active', btn.dataset.graphScale === scaleMode);
+  }
+  for (const btn of document.querySelectorAll('#stats-compare-group [data-graph-compare]')) {
+    btn.classList.toggle('active', btn.dataset.graphCompare === compareMode);
+  }
+
+  // 3. Memoization check before rebuilding SVG
+  const lastCurZ = curRun.zones.length > 0 ? curRun.zones[curRun.zones.length - 1] : null;
+  const lastPast = samePast.length > 0 ? samePast[samePast.length - 1] : null;
+  const lastCurPend = lastCurZ ? (Array.isArray(lastCurZ[2]) ? lastCurZ[2].join(',') : lastCurZ[2]) : '-';
+  const sig = [
+    state.universe,
+    metric,
+    scaleMode,
+    compareMode,
+    activeLayer,
+    state.settings?.notation || 'standard',
+    curRun.zones.length,
+    lastCurZ ? `${lastCurZ[0]}:${Math.round(lastCurZ[1])}:${lastCurPend}` : '-',
+    samePast.length,
+    lastPast ? `${lastPast.id || lastPast.at}:${lastPast.zones?.length || 0}` : '-',
+  ].join('|');
+  if (sig === lastAnalyticsSig) return;
+  lastAnalyticsSig = sig;
+
+  // 4. Assemble overlaid curves (draw comparison curves first, Current Run on top!)
+  const curColor = isU2 ? '#e879f9' : '#38bdf8';
+  const curves = [];
+  if (compareMode === 'prev_best') {
+    const prev = samePast.length > 0 ? samePast[samePast.length - 1] : null;
+    if (bestRun && bestRun !== prev && Array.isArray(bestRun.zones) && bestRun.zones.length > 0) {
+      curves.push({
+        label: `Best (Z${bestRun.maxZone})`,
+        color: '#10b981',
+        dash: '2.5,3.5',
+        width: 1.8,
+        opacity: 0.85,
+        isCurrent: false,
+        pts: extractRunSeries(bestRun, metric, activeLayer),
+      });
+    }
+    if (prev && Array.isArray(prev.zones) && prev.zones.length > 0) {
+      const tag = prev === bestRun ? `Prev / Best (Z${prev.maxZone})` : `Prev (Z${prev.maxZone})`;
+      curves.push({
+        label: tag,
+        color: '#f59e0b',
+        dash: '6,4',
+        width: 1.9,
+        opacity: 0.85,
+        isCurrent: false,
+        pts: extractRunSeries(prev, metric, activeLayer),
+      });
+    }
+  } else if (compareMode === 'last5') {
+    const recent = samePast.slice(-4);
+    const palette = ['#60a5fa', '#fb7185', '#10b981', '#f59e0b'];
+    for (let i = 0; i < recent.length; i++) {
+      const r = recent[i];
+      if (!Array.isArray(r.zones) || r.zones.length === 0) continue;
+      const ago = recent.length - i;
+      curves.push({
+        label: `Run -${ago} (Z${r.maxZone})`,
+        color: palette[palette.length - recent.length + i] || '#94a3b8',
+        dash: '5,3',
+        width: 1.7,
+        opacity: 0.5 + (i / Math.max(1, recent.length)) * 0.35,
+        isCurrent: false,
+        pts: extractRunSeries(r, metric, activeLayer),
+      });
+    }
+  }
+  const curPts = extractRunSeries(curRun, metric, activeLayer);
+  curves.push({
+    label: 'Current Run',
+    color: curColor,
+    dash: '',
+    width: 2.5,
+    opacity: 1,
+    isCurrent: true,
+    pts: curPts,
+  });
+
+  // Update dynamic legend
+  const legendEl = $('stats-run-legend');
+  if (legendEl) {
+    legendEl.innerHTML = curves
+      .filter((c) => c.pts.length > 0)
+      .reverse()
+      .map(
+        (c) =>
+          `<span class="legend-item"><span class="legend-swatch" style="background:${c.color};${c.dash ? 'opacity:0.8;' : ''}"></span>${escSvgAttr(c.label)}</span>`
+      )
+      .join('');
+  }
+
+  // 5. Collect all plotted points for shared Zone X-axis & Dynamic Y-axis
+  const W = 640;
+  const H = 240;
+  const L = 62;
+  const R = 622;
+  const T = 16;
+  const B = 206;
+  const plotW = R - L;
+  const plotH = B - T;
+
+  const allY = [];
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let totalPts = 0;
+  for (const c of curves) {
+    for (const pt of c.pts) {
+      totalPts++;
+      if (pt.x < minX) minX = pt.x;
+      if (pt.x > maxX) maxX = pt.x;
+      allY.push(pt.y || 0);
+    }
+  }
+
+  const unit = metric === 'zone_time' ? 'sec' : metric === 'cum_time' ? 'min' : 'num';
+  const effScale = chooseAxisScale(allY, scaleMode);
+  const scaleBadge = $('stats-scale-badge');
+  if (scaleBadge) {
+    const scaleLbl = effScale === 'log' ? 'Log' : 'Linear';
+    scaleBadge.textContent = scaleMode === 'auto' ? `Scale: ${scaleLbl} (Auto)` : `Scale: ${scaleLbl}`;
+    scaleBadge.className = `badge ${effScale === 'log' ? 'purple' : ''}`;
+    setTip(
+      scaleBadge,
+      `Y-Axis Scale: ${scaleLbl}${scaleMode === 'auto' ? ' (Auto)' : ' (Manual)'}`,
+      'Auto mode switches to Logarithmic whenever plotted values span >= 100× (2+ orders of magnitude) and uses Linear for bounded metrics.',
+      `Mode: ${scaleMode} → Active: ${effScale}`
+    );
+  }
+
+  if (totalPts === 0) {
+    svg.innerHTML = `<rect x="${L}" y="${T}" width="${plotW}" height="${plotH}" rx="8" fill="rgba(15,23,42,0.45)" stroke="rgba(148,163,184,0.18)" /><text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="#94a3b8" font-size="13">Clear Rift Zones to plot per-zone curves (Current vs Past Runs).</text>`;
+    return;
+  }
+
+  if (maxX <= minX) maxX = minX + 1;
+  const xToPx = (z) => L + ((z - minX) / (maxX - minX)) * plotW;
+
+  let maxVal = 0;
+  let minPos = Infinity;
+  for (const v of allY) {
+    if (Number.isFinite(v) && v > maxVal) maxVal = v;
+    if (Number.isFinite(v) && v > 0 && v < minPos) minPos = v;
+  }
+  if (!Number.isFinite(minPos)) minPos = 1;
+
+  let yToPx;
+  const gridTicks = [];
+  if (effScale === 'log') {
+    const logMin = Math.floor(Math.log10(Math.max(1e-6, minPos)));
+    const logMax = Math.max(logMin + 1, Math.ceil(Math.log10(Math.max(minPos * 10, maxVal))));
+    const span = logMax - logMin;
+    yToPx = (val) => {
+      const lv = val > 0 ? Math.log10(val) : logMin;
+      const t = Math.max(0, Math.min(1, (lv - logMin) / span));
+      return B - t * plotH;
+    };
+    const steps = 4;
+    for (let i = 0; i <= steps; i++) {
+      const v = Math.pow(10, logMin + (span * i) / steps);
+      gridTicks.push({ y: B - (i / steps) * plotH, label: fmtAxisTick(state, v, unit) });
+    }
+  } else {
+    const yMax = Math.max(1e-6, maxVal * 1.1);
+    yToPx = (val) => {
+      const t = Math.max(0, Math.min(1, (val || 0) / yMax));
+      return B - t * plotH;
+    };
+    const steps = 4;
+    for (let i = 0; i <= steps; i++) {
+      gridTicks.push({ y: B - (i / steps) * plotH, label: fmtAxisTick(state, (yMax * i) / steps, unit) });
+    }
+  }
+
+  const metricName =
+    metric === 'prestige_hr' ? `${activePr.label}/hr` :
+    metric === 'prestige' ? activePr.label :
+    metric === 'zone_time' ? 'Time / Zone' :
+    metric === 'cum_time' ? 'Elapsed Time' :
+    metric === 'aether' ? 'Run Aether' :
+    isU2 ? 'Void Dust' : 'Relic Shards';
+
+  const parts = [];
+  parts.push(
+    `<defs><linearGradient id="af-area-grad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${curColor}" stop-opacity="0.26" /><stop offset="100%" stop-color="${curColor}" stop-opacity="0.02" /></linearGradient></defs>`
+  );
+
+  for (const tk of gridTicks) {
+    parts.push(
+      `<line x1="${L}" y1="${tk.y.toFixed(1)}" x2="${R}" y2="${tk.y.toFixed(1)}" stroke="rgba(148,163,184,0.16)" stroke-dasharray="3,3" />`
+    );
+    parts.push(
+      `<text x="${L - 8}" y="${(tk.y + 4).toFixed(1)}" text-anchor="end" fill="#94a3b8" font-size="10.5">${escSvgAttr(tk.label)}</text>`
+    );
+  }
+  parts.push(`<line x1="${L}" y1="${B}" x2="${R}" y2="${B}" stroke="rgba(148,163,184,0.35)" />`);
+
+  // Zone X-axis labels
+  const midX = Math.round((minX + maxX) / 2);
+  parts.push(`<text x="${L}" y="${H - 8}" text-anchor="start" fill="#94a3b8" font-size="10.5">Zone ${minX}</text>`);
+  if (midX > minX && midX < maxX) {
+    parts.push(`<text x="${xToPx(midX).toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#94a3b8" font-size="10.5">Zone ${midX}</text>`);
+  }
+  parts.push(`<text x="${R}" y="${H - 8}" text-anchor="end" fill="#94a3b8" font-size="10.5">Zone ${maxX}</text>`);
+
+  // Draw curves + interactive hover points
+  for (const c of curves) {
+    if (c.pts.length === 0) continue;
+    const coords = c.pts.map((pt) => ({
+      px: xToPx(pt.x),
+      py: yToPx(pt.y),
+      pt,
+    }));
+    if (coords.length >= 2) {
+      const polyStr = coords.map((q) => `${q.px.toFixed(1)},${q.py.toFixed(1)}`).join(' ');
+      if (c.isCurrent) {
+        const areaStr = `${coords[0].px.toFixed(1)},${B} ${polyStr} ${coords[coords.length - 1].px.toFixed(1)},${B}`;
+        parts.push(`<polygon fill="url(#af-area-grad)" points="${areaStr}" />`);
+      }
+      parts.push(
+        `<polyline fill="none" stroke="${c.color}" stroke-width="${c.width}" stroke-opacity="${c.opacity}"${c.dash ? ` stroke-dasharray="${c.dash}"` : ''} points="${polyStr}" />`
+      );
+    }
+    const stride = coords.length > 50 ? Math.ceil(coords.length / 40) : 1;
+    for (let i = 0; i < coords.length; i++) {
+      if (i !== 0 && i !== coords.length - 1 && i % stride !== 0) continue;
+      const { px, py, pt } = coords[i];
+      const valStr =
+        unit === 'sec'
+          ? pt.y >= 60 ? formatDuration(pt.y) : `${pt.y.toFixed(1)}s`
+          : unit === 'min'
+          ? formatDuration(pt.y * 60)
+          : metric === 'prestige_hr'
+          ? `${fmt(state, pt.y, 1)}/hr`
+          : fmt(state, pt.y, 2);
+      const tipTitle = `${c.label} · Zone ${pt.x}`;
+      const tipBody = `${metricName}: ${valStr}`;
+      const tipForm = `Elapsed: ${formatDuration(pt.runSec || 0)} · Pending: +${fmt(state, pt.pending || 0, 0)}`;
+      const r = c.isCurrent ? 3.5 : 2.8;
+      parts.push(
+        `<circle class="graph-pt" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${r}" fill="${c.color}" fill-opacity="${c.opacity}" data-tip-title="${escSvgAttr(tipTitle)}" data-tip-body="${escSvgAttr(tipBody)}" data-tip-formula="${escSvgAttr(tipForm)}" />`
+      );
+    }
+  }
+
+  svg.innerHTML = parts.join('');
 }
