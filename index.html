@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AETHERFORGE — Incremental Stellar Engine</title>
-  <link rel="stylesheet" href="styles.css?v=2.1.0" />
+  <link rel="stylesheet" href="styles.css?v=2.1.1" />
 </head>
 <body>
   <div id="app">
@@ -14,7 +14,7 @@
         <div>
           <div class="brand-title-row">
             <h1>AETHERFORGE</h1>
-            <button type="button" id="btn-open-changelog" class="version-badge version-pill" data-tip-title="View Changelog" data-tip-body="Click to inspect Aetherforge's release history and recent changes."><span id="game-version">v2.1.0</span></button>
+            <button type="button" id="btn-open-changelog" class="version-badge version-pill" data-tip-title="View Changelog" data-tip-body="Click to inspect Aetherforge's release history and recent changes."><span id="game-version">v2.1.1</span></button>
             <span class="badge u2-badge hidden" id="hdr-u2-badge">✦ Shattered Continuum</span>
           </div>
           <div class="subtitle" id="phase-label">Phase I · The Ignition</div>
@@ -845,6 +845,7 @@
 
           <div class="analytics-chart-wrap" id="stats-chart-wrap">
             <svg id="stats-graph-svg" class="stats-graph-svg" viewBox="0 0 640 240" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Per-zone multi-run progression chart"></svg>
+            <div id="stats-hover-callout" class="sg-hover-callout hidden" aria-hidden="true"></div>
           </div>
           <div class="analytics-chart-foot">
             <span class="muted small" id="stats-chart-caption">X-Axis: Rift Zone · Hover any point to compare Current vs Past Runs.</span>
@@ -1123,7 +1124,7 @@
       <div class="modal-head">
         <div class="changelog-head-title">
           <h3>✦ Aetherforge Changelog</h3>
-          <span class="badge" id="changelog-current-ver">v2.1.0</span>
+          <span class="badge" id="changelog-current-ver">v2.1.1</span>
         </div>
         <button id="btn-close-changelog" class="chip">✕</button>
       </div>
@@ -1154,31 +1155,31 @@
   <script type="importmap">
   {
     "imports": {
-      "./src/engine/config.mjs": "./src/engine/config.mjs?v=2.1.0",
-      "./src/engine/engine.mjs": "./src/engine/engine.mjs?v=2.1.0",
-      "./src/engine/format.mjs": "./src/engine/format.mjs?v=2.1.0",
-      "./src/engine/grid.mjs": "./src/engine/grid.mjs?v=2.1.0",
-      "./src/engine/incubators.mjs": "./src/engine/incubators.mjs?v=2.1.0",
-      "./src/engine/migrations.mjs": "./src/engine/migrations.mjs?v=2.1.0",
-      "./src/engine/multipliers.mjs": "./src/engine/multipliers.mjs?v=2.1.0",
-      "./src/engine/prestige.mjs": "./src/engine/prestige.mjs?v=2.1.0",
-      "./src/engine/rift.mjs": "./src/engine/rift.mjs?v=2.1.0",
-      "./src/engine/save.mjs": "./src/engine/save.mjs?v=2.1.0",
-      "./src/engine/state.mjs": "./src/engine/state.mjs?v=2.1.0",
-      "./src/engine/telemetry.mjs": "./src/engine/telemetry.mjs?v=2.1.0",
-      "./src/engine/u2Config.mjs": "./src/engine/u2Config.mjs?v=2.1.0",
-      "./src/engine/u2Engine.mjs": "./src/engine/u2Engine.mjs?v=2.1.0",
-      "./src/engine/u2Grid.mjs": "./src/engine/u2Grid.mjs?v=2.1.0",
-      "./src/ui/app.mjs": "./src/ui/app.mjs?v=2.1.0",
-      "./src/ui/renderers.mjs": "./src/ui/renderers.mjs?v=2.1.0",
-      "./src/ui/tooltip.mjs": "./src/ui/tooltip.mjs?v=2.1.0",
-      "./src/ui/tutorials.mjs": "./src/ui/tutorials.mjs?v=2.1.0",
-      "./src/ui/u2Renderers.mjs": "./src/ui/u2Renderers.mjs?v=2.1.0",
-      "./src/wiki/wikiApp.mjs": "./src/wiki/wikiApp.mjs?v=2.1.0",
-      "./src/wiki/wikiData.mjs": "./src/wiki/wikiData.mjs?v=2.1.0"
+      "./src/engine/config.mjs": "./src/engine/config.mjs?v=2.1.1",
+      "./src/engine/engine.mjs": "./src/engine/engine.mjs?v=2.1.1",
+      "./src/engine/format.mjs": "./src/engine/format.mjs?v=2.1.1",
+      "./src/engine/grid.mjs": "./src/engine/grid.mjs?v=2.1.1",
+      "./src/engine/incubators.mjs": "./src/engine/incubators.mjs?v=2.1.1",
+      "./src/engine/migrations.mjs": "./src/engine/migrations.mjs?v=2.1.1",
+      "./src/engine/multipliers.mjs": "./src/engine/multipliers.mjs?v=2.1.1",
+      "./src/engine/prestige.mjs": "./src/engine/prestige.mjs?v=2.1.1",
+      "./src/engine/rift.mjs": "./src/engine/rift.mjs?v=2.1.1",
+      "./src/engine/save.mjs": "./src/engine/save.mjs?v=2.1.1",
+      "./src/engine/state.mjs": "./src/engine/state.mjs?v=2.1.1",
+      "./src/engine/telemetry.mjs": "./src/engine/telemetry.mjs?v=2.1.1",
+      "./src/engine/u2Config.mjs": "./src/engine/u2Config.mjs?v=2.1.1",
+      "./src/engine/u2Engine.mjs": "./src/engine/u2Engine.mjs?v=2.1.1",
+      "./src/engine/u2Grid.mjs": "./src/engine/u2Grid.mjs?v=2.1.1",
+      "./src/ui/app.mjs": "./src/ui/app.mjs?v=2.1.1",
+      "./src/ui/renderers.mjs": "./src/ui/renderers.mjs?v=2.1.1",
+      "./src/ui/tooltip.mjs": "./src/ui/tooltip.mjs?v=2.1.1",
+      "./src/ui/tutorials.mjs": "./src/ui/tutorials.mjs?v=2.1.1",
+      "./src/ui/u2Renderers.mjs": "./src/ui/u2Renderers.mjs?v=2.1.1",
+      "./src/wiki/wikiApp.mjs": "./src/wiki/wikiApp.mjs?v=2.1.1",
+      "./src/wiki/wikiData.mjs": "./src/wiki/wikiData.mjs?v=2.1.1"
     }
   }
   </script>
-  <script type="module" src="src/ui/app.mjs?v=2.1.0"></script>
+  <script type="module" src="src/ui/app.mjs?v=2.1.1"></script>
 </body>
 </html>

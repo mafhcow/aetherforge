@@ -2689,6 +2689,95 @@ export function renderCombatBreakdown(state) {
 
 let lastAnalyticsSig = '';
 let lastAnalyticsLayerKeySig = '';
+let lastGraphHoverData = null;
+
+export function clearStatsGraphHover() {
+  const layer = $('sg-hover-layer');
+  if (layer) layer.classList.add('hidden');
+  const callout = $('stats-hover-callout');
+  if (callout) callout.classList.add('hidden');
+}
+
+export function updateStatsGraphHover(clientX, clientY) {
+  const data = lastGraphHoverData;
+  const svg = $('stats-graph-svg');
+  const wrap = $('stats-chart-wrap');
+  const layer = $('sg-hover-layer');
+  const callout = $('stats-hover-callout');
+  if (!data || !data.pts.length || !svg || !wrap || !layer || !callout) {
+    clearStatsGraphHover();
+    return;
+  }
+  const rect = svg.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return;
+  const vx = ((clientX - rect.left) / rect.width) * data.W;
+  const vy = ((clientY - rect.top) / rect.height) * data.H;
+  if (vx < data.L - 14 || vx > data.R + 14 || vy < data.T - 14 || vy > data.B + 14) {
+    clearStatsGraphHover();
+    return;
+  }
+
+  let best = null;
+  let bestDistSq = Infinity;
+  for (const pt of data.pts) {
+    const dx = pt.px - vx;
+    const dy = pt.py - vy;
+    const d2 = dx * dx + dy * dy;
+    if (d2 < bestDistSq) {
+      bestDistSq = d2;
+      best = pt;
+    }
+  }
+  if (!best) {
+    clearStatsGraphHover();
+    return;
+  }
+
+  const vLine = $('sg-cross-v');
+  const hLine = $('sg-cross-h');
+  const ring = $('sg-active-ring');
+  const dot = $('sg-active-dot');
+  if (vLine) {
+    vLine.setAttribute('x1', best.px.toFixed(1));
+    vLine.setAttribute('x2', best.px.toFixed(1));
+  }
+  if (hLine) {
+    hLine.setAttribute('y1', best.py.toFixed(1));
+    hLine.setAttribute('y2', best.py.toFixed(1));
+  }
+  if (ring) {
+    ring.setAttribute('cx', best.px.toFixed(1));
+    ring.setAttribute('cy', best.py.toFixed(1));
+    ring.setAttribute('stroke', best.color);
+  }
+  if (dot) {
+    dot.setAttribute('cx', best.px.toFixed(1));
+    dot.setAttribute('cy', best.py.toFixed(1));
+    dot.setAttribute('fill', best.color);
+  }
+  layer.classList.remove('hidden');
+
+  callout.innerHTML = `
+    <div class="sg-co-head">
+      <span class="sg-co-run"><span class="legend-swatch" style="background:${best.color};"></span>${escSvgAttr(best.label)}</span>
+      <span class="sg-co-zone">Z${best.zone}</span>
+    </div>
+    <div class="sg-co-val" style="color:${best.color};">${escSvgAttr(best.valStr)}</div>
+    <div class="sg-co-meta">${escSvgAttr(best.metricName)} · ${escSvgAttr(best.elapsedStr)}${best.pendingStr ? ` · +${escSvgAttr(best.pendingStr)}` : ''}</div>
+  `;
+  callout.classList.remove('hidden');
+
+  const wrapRect = wrap.getBoundingClientRect();
+  const pxInWrap = (rect.left - wrapRect.left) + (best.px / data.W) * rect.width;
+  const pyInWrap = (rect.top - wrapRect.top) + (best.py / data.H) * rect.height;
+  const coW = callout.offsetWidth || 168;
+  const coH = callout.offsetHeight || 58;
+  const flipLeft = best.px > data.W * 0.56 || pxInWrap + coW + 16 > wrapRect.width;
+  const left = flipLeft ? Math.max(6, pxInWrap - coW - 12) : Math.min(wrapRect.width - coW - 6, pxInWrap + 12);
+  const top = Math.max(6, Math.min(wrapRect.height - coH - 6, pyInWrap - coH / 2));
+  callout.style.left = `${left.toFixed(0)}px`;
+  callout.style.top = `${top.toFixed(0)}px`;
+}
 
 function escSvgAttr(s) {
   return String(s)
@@ -2955,6 +3044,8 @@ export function renderStatsAnalytics(state) {
   }
 
   if (totalPts === 0) {
+    lastGraphHoverData = null;
+    clearStatsGraphHover();
     svg.innerHTML = `<rect x="${L}" y="${T}" width="${plotW}" height="${plotH}" rx="8" fill="rgba(15,23,42,0.45)" stroke="rgba(148,163,184,0.18)" /><text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="#94a3b8" font-size="13">Clear Rift Zones to plot per-zone curves (Current vs Past Runs).</text>`;
     return;
   }
@@ -3029,7 +3120,8 @@ export function renderStatsAnalytics(state) {
   }
   parts.push(`<text x="${R}" y="${H - 8}" text-anchor="end" fill="#94a3b8" font-size="10.5">Zone ${maxX}</text>`);
 
-  // Draw curves + interactive hover points
+  // Draw curves + interactive hover points + collect instant crosshair metadata
+  const hoverPts = [];
   for (const c of curves) {
     if (c.pts.length === 0) continue;
     const coords = c.pts.map((pt) => ({
@@ -3049,7 +3141,6 @@ export function renderStatsAnalytics(state) {
     }
     const stride = coords.length > 50 ? Math.ceil(coords.length / 40) : 1;
     for (let i = 0; i < coords.length; i++) {
-      if (i !== 0 && i !== coords.length - 1 && i % stride !== 0) continue;
       const { px, py, pt } = coords[i];
       const valStr =
         unit === 'sec'
@@ -3059,15 +3150,40 @@ export function renderStatsAnalytics(state) {
           : metric === 'prestige_hr'
           ? `${fmt(state, pt.y, 1)}/hr`
           : fmt(state, pt.y, 2);
-      const tipTitle = `${c.label} · Zone ${pt.x}`;
-      const tipBody = `${metricName}: ${valStr}`;
-      const tipForm = `Elapsed: ${formatDuration(pt.runSec || 0)} · Pending: +${fmt(state, pt.pending || 0, 0)}`;
+      const elapsedStr = formatDuration(pt.runSec || 0);
+      const pendingStr = pt.pending > 0 ? fmt(state, pt.pending, 0) : '';
+      hoverPts.push({
+        px,
+        py,
+        color: c.color,
+        label: c.label,
+        zone: pt.x,
+        valStr,
+        metricName,
+        elapsedStr,
+        pendingStr,
+      });
+      if (i !== 0 && i !== coords.length - 1 && i % stride !== 0) continue;
       const r = c.isCurrent ? 3.5 : 2.8;
       parts.push(
-        `<circle class="graph-pt" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${r}" fill="${c.color}" fill-opacity="${c.opacity}" data-tip-title="${escSvgAttr(tipTitle)}" data-tip-body="${escSvgAttr(tipBody)}" data-tip-formula="${escSvgAttr(tipForm)}" />`
+        `<circle class="graph-pt" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${r}" fill="${c.color}" fill-opacity="${c.opacity}" pointer-events="none" />`
+      );
+      parts.push(
+        `<circle class="sg-hit" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="10" fill="transparent" />`
       );
     }
   }
 
+  parts.push(
+    `<g id="sg-hover-layer" class="hidden" pointer-events="none">` +
+      `<line id="sg-cross-v" x1="${L}" y1="${T}" x2="${L}" y2="${B}" stroke="rgba(226,232,240,0.4)" stroke-dasharray="3,3" stroke-width="1.2" />` +
+      `<line id="sg-cross-h" x1="${L}" y1="${B}" x2="${R}" y2="${B}" stroke="rgba(226,232,240,0.4)" stroke-dasharray="3,3" stroke-width="1.2" />` +
+      `<circle id="sg-active-ring" cx="${L}" cy="${B}" r="6.5" fill="none" stroke="${curColor}" stroke-width="2" class="sg-active-ring" />` +
+      `<circle id="sg-active-dot" cx="${L}" cy="${B}" r="4" fill="${curColor}" />` +
+    `</g>`
+  );
+
+  lastGraphHoverData = { L, R, T, B, W, H, pts: hoverPts };
+  clearStatsGraphHover();
   svg.innerHTML = parts.join('');
 }

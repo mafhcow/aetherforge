@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - _No unreleased changes yet._
 
+## [2.1.1] - 2026-12-11
+
+### Added
+- **Instant Stats Graph Hover Crosshair & Exact-Value Callout**: Hovering or scrubbing across the Stats Analytics SVG graph now snaps instantaneously (zero delay) to the nearest data point with vertical/horizontal crosshairs, a glowing point ring, and an edge-aware floating callout showing the Run label, Zone, elapsed time, and exact formatted value.
+
 ## [2.1.0] - 2026-12-11
 
 ### Added
@@ -202,7 +207,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v2.1.0...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v2.1.1...HEAD
+[2.1.1]: https://github.com/mafhcow/aetherforge/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/mafhcow/aetherforge/compare/v2.0.3...v2.1.0
 [2.0.3]: https://github.com/mafhcow/aetherforge/compare/v2.0.2...v2.0.3
 [2.0.2]: https://github.com/mafhcow/aetherforge/compare/v2.0.1...v2.0.2

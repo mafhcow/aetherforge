@@ -131,6 +131,8 @@ import {
   renderTranscendence,
   renderStats,
   renderStatsAnalytics,
+  updateStatsGraphHover,
+  clearStatsGraphHover,
   renderSaveBadge,
 } from './renderers.mjs';
 import { initTooltipSystem, refreshTooltip, hideTooltip, showToast } from './tooltip.mjs';
@@ -1211,6 +1213,12 @@ function bindEvents() {
     state.settings.graphLayer = btn.dataset.graphLayer;
     renderStatsAnalytics(state);
   });
+
+  const statsSvg = $('stats-graph-svg');
+  if (statsSvg) {
+    statsSvg.addEventListener('mousemove', (e) => updateStatsGraphHover(e.clientX, e.clientY));
+    statsSvg.addEventListener('mouseleave', () => clearStatsGraphHover());
+  }
 
   // Open Spoiler-Free Wiki at current Phase
   $('btn-open-wiki').addEventListener('click', () => {
