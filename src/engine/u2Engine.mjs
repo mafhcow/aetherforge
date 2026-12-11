@@ -951,12 +951,23 @@ export function getU2EnemyStats(state, zone = null, cell = null) {
     hpMult *
     sector.hpMult;
 
+  const lateAtkRamp =
+    (z >= U2_BALANCE.enemyAtkLateRampZone1 ? U2_BALANCE.enemyAtkLateRampMult1 : 1) *
+    (z >= U2_BALANCE.enemyAtkLateRampZone2 ? U2_BALANCE.enemyAtkLateRampMult2 : 1);
+
   const attack =
-    U2_BALANCE.enemyAtkBase *
-    Math.pow(U2_BALANCE.enemyAtkZoneGrowth, z - 1) *
-    Math.pow(1.11, Math.max(0, z - U2_BALANCE.wall1Start)) *
-    Math.pow(1.09, Math.max(0, z - U2_BALANCE.wall2Start)) *
-    Math.pow(1.08, Math.max(0, z - U2_BALANCE.wall4Start)) *
+    U2_BALANCE.enemyHpBase *
+    U2_BALANCE.enemyAtkHpRatio *
+    lateAtkRamp *
+    Math.pow(U2_BALANCE.enemyHpZoneGrowth, z - 1) *
+    earlyArmor *
+    w1 *
+    w2 *
+    w3 *
+    w4 *
+    w5 *
+    w6 *
+    w7 *
     atkMult *
     sector.atkMult;
 

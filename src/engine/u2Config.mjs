@@ -58,6 +58,11 @@ export const U2_BALANCE = {
 
   enemyAtkBase: 11.5,
   enemyAtkZoneGrowth: 1.70,
+  enemyAtkHpRatio: 0.0005,
+  enemyAtkLateRampZone1: 110,
+  enemyAtkLateRampMult1: 2.5,
+  enemyAtkLateRampZone2: 165,
+  enemyAtkLateRampMult2: 2.5,
   bossHpMult: 3.5,
   bossAtkMult: 1.75,
 

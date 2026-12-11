@@ -150,6 +150,7 @@ import {
   renderU2Fracture,
   renderU2Reckoning,
   renderU2Stats,
+  renderU2CombatBreakdown,
   resetU2DomCaches,
 } from './u2Renderers.mjs';
 import { TUTORIALS } from './tutorials.mjs';
@@ -474,6 +475,7 @@ function renderAll() {
       renderU2Stats(state);
       renderStatsAnalytics(state);
     }
+    renderU2CombatBreakdown(state);
     refreshTooltip();
     return;
   }
@@ -1363,7 +1365,8 @@ function bindEvents() {
   // Rift Combat Breakdown modal triggers
   const openCombatBreakdown = () => {
     $('combat-breakdown-modal').classList.remove('hidden');
-    renderCombatBreakdown(state);
+    if (isU2()) renderU2CombatBreakdown(state);
+    else renderCombatBreakdown(state);
   };
   for (const id of ['rift-construct-card', 'rift-enemy-card']) {
     const el = $(id);

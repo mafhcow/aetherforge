@@ -2036,3 +2036,110 @@ export function renderU2Stats(state) {
       .join('');
   }
 }
+
+let lastU2CbSig = '';
+
+export function renderU2CombatBreakdown(state) {
+  const modal = $('combat-breakdown-modal');
+  if (!modal || modal.classList.contains('hidden')) return;
+
+  const u2 = state.u2;
+  const mults = computeU2Multipliers(state);
+  const cStats = getU2ConstructStats(state, mults);
+  const eStats = getU2EnemyStats(state);
+  const stance = RIFT_STANCES.find((s) => s.id === u2.rift.stance) || RIFT_STANCES[0];
+  const sector = RIFT_SECTORS.find((s) => s.id === u2.rift.sector) || RIFT_SECTORS[0];
+  const aura = U2_SENTINEL_STANCES.find((s) => s.id === (u2.sentinel?.stance || 'balanced')) || U2_SENTINEL_STANCES[0];
+
+  const zone = u2.rift.zone;
+  const cell = u2.rift.cell;
+  const n = u2.rift.constructs;
+  const sig = `u2|${n}|${zone}|${cell}|${cStats.attack.toPrecision(6)}|${cStats.maxHp.toPrecision(6)}|${eStats.maxHp.toPrecision(6)}|${eStats.attack.toPrecision(6)}|${(mults.attackSpeed || 1).toPrecision(5)}|${stance.id}|${sector.id}|${aura.id}|${u2.challenges.active || ''}|${state.settings.notation}`;
+  if (sig === lastU2CbSig) return;
+  lastU2CbSig = sig;
+
+  const bdRow = (label, val, cls = '') =>
+    `<div class="cb-row"><span class="cb-label">${label}</span><span class="cb-val ${cls}">${val}</span></div>`;
+  const bdTotal = (label, val, cls = '') =>
+    `<div class="cb-row total"><span class="cb-label">${label}</span><span class="cb-val ${cls}">${val}</span></div>`;
+
+  const arch = eStats.archetype;
+  const cTitle = $('cb-construct-title');
+  if (cTitle) cTitle.textContent = `Construct Squad (${n} units · ${stance.name} · ${aura.name})`;
+  const eTitle = $('cb-enemy-title');
+  if (eTitle) {
+    eTitle.textContent = eStats.isBoss
+      ? `★ Astral Z${zone} Boss · ${arch?.name || 'Zone Boss'} (${sector.name})`
+      : `Astral Zone ${zone} · Cell ${cell}/${U2_BALANCE.cellsPerZone} (${sector.name})`;
+  }
+
+  const mitPct = ((1 - (mults.armDmgMitigation ?? 1)) * 100).toFixed(1);
+  const critPct = ((mults.critChance || 0) * 100).toFixed(1);
+  const cRowsEl = $('cb-construct-rows');
+  if (cRowsEl) {
+    cRowsEl.innerHTML = [
+      bdRow(`Construct Squad (${n} units)`, `Base ${U2_BALANCE.constructBaseAtk} ATK / ${U2_BALANCE.constructBaseHp} HP`),
+      bdRow('Astral Circuit (ATK / HP)', `×${fmt(state, mults.grid.atkMult, 2)} / ×${fmt(state, mults.grid.hpMult, 2)}`),
+      bdRow(`Astral Sentinel (Lv.${mults.sentinel.level})`, `×${fmt(state, mults.sentinel.powerMult, 2)}`),
+      bdRow(`Chassis (${mults.chassis.name})`, `Mk.${mults.mark}`),
+      bdRow(`Squad Stance (${stance.name})`, `ATK ×${stance.atkMult.toFixed(2)} / HP ×${stance.defMult.toFixed(2)}`),
+      bdRow(`Sentinel Aura (${aura.name})`, `ATK ×${aura.atkMult.toFixed(2)} / HP ×${aura.hpMult.toFixed(2)}`),
+      bdRow('Obsidian Aegis Mitigation', `-${mitPct}% incoming enemy damage`),
+      bdTotal('Final Squad ATK', `${fmt(state, cStats.attack)} ATK`, 'accent'),
+      bdTotal('Final Squad Max HP', `${fmt(state, cStats.maxHp)} HP`, 'accent'),
+    ].join('');
+  }
+
+  const spdEl = $('cb-speed-rows');
+  if (spdEl) {
+    spdEl.innerHTML = [
+      bdRow('Chrono Thrusters Speed', `×${(mults.armAtkSpeed || 1).toFixed(2)}`),
+      bdRow(`Probing Focus (Lv.${u2.focus.levels.probing || 0})`, `×${Math.min(2.0, mults.focusEffects.probing || 1).toFixed(2)}`),
+      bdRow('Critical Hit Chance', `${critPct}% (2.5× crit damage)`),
+      bdTotal('Effective Attack Speed', `${(mults.attackSpeed || 1).toFixed(2)} / sec`, 'accent'),
+    ].join('');
+  }
+
+  const lateAtkRamp =
+    (zone >= U2_BALANCE.enemyAtkLateRampZone1 ? U2_BALANCE.enemyAtkLateRampMult1 : 1) *
+    (zone >= U2_BALANCE.enemyAtkLateRampZone2 ? U2_BALANCE.enemyAtkLateRampMult2 : 1);
+  const baseRatioPct = (U2_BALANCE.enemyAtkHpRatio * 100).toFixed(2);
+  const eRows = [
+    bdRow(`Zone ${zone} Base HP Growth`, `${U2_BALANCE.enemyHpBase} × ${U2_BALANCE.enemyHpZoneGrowth}^${zone - 1}`),
+    bdRow('Wall-Coupled Enemy ATK', `HP Wall Product × ${baseRatioPct}% Base Ratio`),
+  ];
+  if (lateAtkRamp > 1) {
+    eRows.push(
+      bdRow(
+        `Late-Game ATK Ramp (Z${U2_BALANCE.enemyAtkLateRampZone1}+ / Z${U2_BALANCE.enemyAtkLateRampZone2}+)`,
+        `×${lateAtkRamp.toFixed(2)} ATK`,
+        'warn'
+      )
+    );
+  }
+  if (eStats.isBoss && arch) {
+    eRows.push(
+      bdRow(
+        `Boss Archetype (${arch.symbol} ${arch.name})`,
+        `HP ×${(U2_BALANCE.bossHpMult * arch.hpMult).toFixed(2)} / ATK ×${(U2_BALANCE.bossAtkMult * arch.atkMult).toFixed(2)}${arch.regenPct > 0 ? ` · +${(arch.regenPct * 100).toFixed(1)}% HP/s` : ''}`,
+        'warn'
+      )
+    );
+  }
+  if (u2.challenges.active) {
+    eRows.push(bdRow(`Active Shattered Trial`, u2.challenges.active, 'warn'));
+  }
+  eRows.push(
+    bdRow(`Rift Sector (${sector.name})`, `HP ×${sector.hpMult} / ATK ×${sector.atkMult}`),
+    bdTotal('Final Enemy Max HP', `${fmt(state, eStats.maxHp)} HP`, 'warn'),
+    bdTotal('Final Enemy ATK', `${fmt(state, eStats.attack)} ATK`, 'warn')
+  );
+  $('cb-enemy-rows').innerHTML = eRows.join('');
+
+  $('cb-loot-rows').innerHTML = [
+    bdRow('Void Dust Multiplier', `×${fmt(state, mults.dustMult, 2)}`),
+    bdRow('Relic Shard Loot Multiplier', `×${fmt(state, mults.lootMult, 2)}`),
+    bdRow('Astral Sentinel XP Mult', `×${fmt(state, mults.sentinelXpMult, 2)}${eStats.isBoss && arch?.xpMult > 1 ? ` (×${arch.xpMult} Warden)` : ''}`),
+    bdTotal('Sector Loot Bonus', `×${sector.lootMult.toFixed(2)} (${sector.name})`, 'accent'),
+  ].join('');
+}

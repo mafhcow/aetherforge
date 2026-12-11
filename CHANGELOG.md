@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - _No unreleased changes yet._
 
+## [2.1.2] - 2026-12-11
+
+### Changed
+- **Wall-Coupled Shattered Continuum Enemy ATK Scaling**: Coupled Shattered Continuum Enemy ATK directly to the HP wall product (`enemyAtkHpRatio = 0.0005` × `earlyArmor * w1..w7` × `2.5×` at Z110+ × `2.5×` at Z165+) in `src/engine/u2Engine.mjs` (and updated the Combat Breakdown modal to match), keeping Construct HP, Obsidian Aegis, Bulwark Modulators, and Bastion Auras meaningfully relevant through Astral Zone 200 without altering First Continuum or HP wall constants.
+
 ## [2.1.1] - 2026-12-11
 
 ### Added
@@ -207,7 +212,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v2.1.1...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v2.1.2...HEAD
+[2.1.2]: https://github.com/mafhcow/aetherforge/compare/v2.1.1...v2.1.2
 [2.1.1]: https://github.com/mafhcow/aetherforge/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/mafhcow/aetherforge/compare/v2.0.3...v2.1.0
 [2.0.3]: https://github.com/mafhcow/aetherforge/compare/v2.0.2...v2.0.3

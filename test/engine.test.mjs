@@ -2294,3 +2294,46 @@ test('Per-Zone Multi-Run Telemetry: deduplicated zones, pastRuns (<=20), extract
   assert.ok(getPrestigeMetricForLayer(ml, 'prisms').pending > 0);
   assert.equal(getPrestigeMetricForLayer(ml, 'auto').layer, 'pearls');
 });
+
+test('Shattered Continuum wall-coupled Enemy ATK stays strictly proportional to HP across Z15..Z200 and scales with Reaper & Wall Breakers', () => {
+  const s = createInitialState(1000);
+  s.transcendence.omegaCleared = true;
+  enterUniverse2(s);
+
+  // Regular mob (cell 1): ATK / HP must equal exact enemyAtkHpRatio * lateAtkRamp across all zones!
+  for (const [z, expectedRatio] of [
+    [15, 0.0005],
+    [80, 0.0005],
+    [110, 0.0005 * 2.5],
+    [165, 0.0005 * 2.5 * 2.5],
+    [200, 0.0005 * 2.5 * 2.5],
+  ]) {
+    const e = getU2EnemyStats(s, z, 1);
+    assert.ok(Number.isFinite(e.attack) && Number.isFinite(e.maxHp));
+    const ratio = e.attack / e.maxHp;
+    assert.ok(
+      Math.abs(ratio - expectedRatio) / expectedRatio < 1e-9,
+      `Zone ${z} mob ATK/HP ratio should be ${expectedRatio}, got ${ratio}`
+    );
+  }
+
+  // Void Reaper (z % 4 === 2, cell 25): 2.6x ATK / 0.75x HP + bossAtkMult/bossHpMult (1.75/3.5 = 0.5)
+  const jugg = getU2EnemyStats(s, 17, 25); // Juggernaut
+  const reap = getU2EnemyStats(s, 18, 25); // Void Reaper
+  assert.equal(reap.archetype.id, 'reaper');
+  const reapRatio = reap.attack / reap.maxHp;
+  const juggRatio = jugg.attack / jugg.maxHp;
+  // (2.6 / 0.75) / (0.75 / 1.8) = 8.32x higher ATK/HP ratio on Void Reaper vs Juggernaut!
+  assert.ok(reapRatio / juggRatio > 8.0, 'Void Reaper must have dramatically higher ATK/HP lethality than Juggernaut');
+
+  // Wall Breakers reduce BOTH Enemy HP and wall-coupled Enemy ATK proportionally
+  const z150Before = getU2EnemyStats(s, 150, 25);
+  s.u2.reckoning.upgrades.astral_wall_breaker = 10;
+  const z150After = getU2EnemyStats(s, 150, 25);
+  assert.ok(z150After.maxHp < z150Before.maxHp, 'Astral Wall Breaker must reduce Enemy HP');
+  assert.ok(z150After.attack < z150Before.attack, 'Astral Wall Breaker must reduce wall-coupled Enemy ATK');
+  assert.ok(
+    Math.abs((z150After.attack / z150After.maxHp) - (z150Before.attack / z150Before.maxHp)) < 1e-9,
+    'Wall Breaker must preserve exact ATK/HP proportionality'
+  );
+});
