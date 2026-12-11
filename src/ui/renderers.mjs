@@ -145,10 +145,10 @@ function getNextGoalText(state) {
     return `Next Goal: Conquer Zone ${BALANCE.transcendenceUnlockZone} & ${fmt(state, BALANCE.transcendenceUnlockAether)} Aether for Cosmic Transcendence (Best: Zone ${state.rift.maxZoneAll})`;
   }
   if (state.rift.maxZoneAll < 135) {
-    return `Next Goal: Push to Rift Zone 135 & unlock 6×6 Grid + Parallel Timeline III (Best: Zone ${state.rift.maxZoneAll})`;
+    return `Next Goal: Clear Rift Zone 135 & unlock 6×6 Grid + Parallel Timeline III (Cleared: Zone ${state.rift.maxZoneAll})`;
   }
   if (state.rift.maxZoneAll < 166) {
-    return `Next Goal: Reach Rift Zone 166 to enter the Omega Horizon (Best: Zone ${state.rift.maxZoneAll})`;
+    return `Next Goal: Clear Rift Zone 166 to enter the Omega Horizon (Cleared: Zone ${state.rift.maxZoneAll})`;
   }
   if (!state.transcendence?.omegaCleared) {
     return `Final Goal: Conquer Rift Zone ${BALANCE.omegaVictoryZone} — The Omega Horizon (Best: Zone ${state.rift.maxZoneAll})`;
@@ -503,7 +503,7 @@ export function renderHeader(state, { lastSaveAt, lastSaveStorage, saveClash = n
   if (showShards) {
     $('hdr-shards').textContent = fmt(state, state.collapse.shards, 0);
     const next = getCollapseReward(state, mults);
-    $('hdr-shards-next').textContent = next > 0 ? `+${fmt(state, next, 0)} on Collapse` : `Reach Zone ${BALANCE.collapseUnlockZone}`;
+    $('hdr-shards-next').textContent = next > 0 ? `+${fmt(state, next, 0)} on Collapse` : `Clear Zone ${BALANCE.collapseUnlockZone}`;
   }
 
   const showChronons = state.milestones.convergenceUnlocked || state.convergence.count > 0 || state.eternity.count > 0 || transCount > 0;
@@ -511,7 +511,7 @@ export function renderHeader(state, { lastSaveAt, lastSaveStorage, saveClash = n
   if (showChronons) {
     $('hdr-chronons').textContent = fmt(state, state.convergence.chronons, 0);
     const nextC = getConvergenceReward(state, mults);
-    $('hdr-chronons-next').textContent = nextC > 0 ? `+${fmt(state, nextC, 0)} on Converge` : `Zone ${BALANCE.convergenceUnlockZone}`;
+    $('hdr-chronons-next').textContent = nextC > 0 ? `+${fmt(state, nextC, 0)} on Converge` : `Clear Z${BALANCE.convergenceUnlockZone}`;
   }
 
   const showEternity = state.milestones.eternityUnlocked || state.eternity.count > 0 || transCount > 0;
@@ -519,7 +519,7 @@ export function renderHeader(state, { lastSaveAt, lastSaveStorage, saveClash = n
   if (showEternity) {
     $('hdr-eternity').textContent = fmt(state, state.eternity.essence, 0);
     const nextE = getEternityReward(state, mults);
-    $('hdr-eternity-next').textContent = nextE > 0 ? `+${fmt(state, nextE, 0)} on Eternity` : `Zone ${BALANCE.eternityUnlockZone}`;
+    $('hdr-eternity-next').textContent = nextE > 0 ? `+${fmt(state, nextE, 0)} on Eternity` : `Clear Z${BALANCE.eternityUnlockZone}`;
   }
 
   const showCores = state.milestones.transcendenceUnlocked || transCount > 0;
@@ -527,7 +527,7 @@ export function renderHeader(state, { lastSaveAt, lastSaveStorage, saveClash = n
   if (showCores) {
     $('hdr-cores').textContent = fmt(state, state.transcendence?.cores || 0, 0);
     const nextT = getTranscendenceReward(state, mults);
-    $('hdr-cores-next').textContent = nextT > 0 ? `+${fmt(state, nextT, 0)} on Transcend` : `Zone ${BALANCE.transcendenceUnlockZone}`;
+    $('hdr-cores-next').textContent = nextT > 0 ? `+${fmt(state, nextT, 0)} on Transcend` : `Clear Z${BALANCE.transcendenceUnlockZone}`;
   }
 
   const odBtn = $('btn-overdrive');
@@ -686,7 +686,7 @@ export function renderForge(state) {
       lockedTiersShown++;
       refs.row.classList.remove('hidden');
       refs.counts.textContent = '';
-      refs.desc.textContent = `Unlocks at Rift Zone ${tier.unlockZone} & ${fmt(state, tier.unlockAether * 0.5)} Aether`;
+      refs.desc.textContent = `Clear Rift Zone ${tier.unlockZone} & ${fmt(state, tier.unlockAether * 0.5)} Aether`;
       refs.prod.textContent = '';
       refs.barWrap.classList.add('hidden');
       refs.btn.disabled = true;
@@ -695,7 +695,7 @@ export function renderForge(state) {
         refs.row,
         `${tier.name} (${tier.short}) — Locked`,
         tier.desc,
-        `Requires Rift Zone ${tier.unlockZone} & ${fmt(state, tier.unlockAether * 0.5)} Aether in a single run.`
+        `Clear Rift Zone ${tier.unlockZone} & gather ${fmt(state, tier.unlockAether * 0.5)} Aether in a single run.`
       );
       return;
     }
@@ -1623,7 +1623,7 @@ export function renderGrid(state, selectedNodeId, hoveredCell = null) {
     refs.btn.classList.toggle('selected', selected);
     refs.meta.textContent = unlocked
       ? ` (${placed}/${maxCopies} placed · Heat ${node.heat > 0 ? `+${node.heat}` : node.heat})`
-      : ` · Unlocks at Zone ${node.unlockZone}`;
+      : ` · Clear Zone ${node.unlockZone}`;
     refs.badge.classList.toggle('hidden', !unlocked);
     refs.badge.classList.toggle('active', selected);
     refs.badge.textContent = selected ? 'Selected' : 'Select';
@@ -2001,7 +2001,7 @@ export function renderConvergence(state) {
   $('btn-converge').disabled = !ready;
   $('converge-req').textContent = ready
     ? `Ready! Total Convergences: ${state.convergence.count}`
-    : `Requires Zone ${BALANCE.convergenceUnlockZone} (Now: ${state.rift.maxZoneRun}) & ${fmt(state, BALANCE.convergenceUnlockAether)} Aether`;
+    : `Clear Zone ${BALANCE.convergenceUnlockZone} (Cleared: ${state.rift.maxZoneRun}) & ${fmt(state, BALANCE.convergenceUnlockAether)} Aether`;
   $('meta-chronons-avail').textContent = `${fmt(state, state.convergence.chronons, 0)} Chronons`;
 
   const hasAutoConv = (state.eternity?.upgrades?.auto_convergence || 0) > 0;
@@ -2145,7 +2145,7 @@ export function renderEternity(state) {
   $('btn-eternity').disabled = !ready;
   $('eternity-req').textContent = ready
     ? `Ready! Total Eternities: ${state.eternity.count}`
-    : `Requires Zone ${BALANCE.eternityUnlockZone} (Now: ${state.rift.maxZoneRun}) & ${fmt(state, BALANCE.eternityUnlockAether)} Aether`;
+    : `Clear Zone ${BALANCE.eternityUnlockZone} (Cleared: ${state.rift.maxZoneRun}) & ${fmt(state, BALANCE.eternityUnlockAether)} Aether`;
   $('eternity-essence-avail').textContent = `${fmt(state, state.eternity.essence, 0)} Essence`;
   $('eternity-count-badge').textContent = `${state.eternity.count} ${state.eternity.count === 1 ? 'Eternity' : 'Eternities'}`;
 
@@ -2336,7 +2336,7 @@ export function renderTranscendence(state) {
   $('btn-transcend').disabled = !ready;
   $('transcend-req').textContent = ready
     ? `Ready! Total Transcendences: ${tr.count}`
-    : `Requires Zone ${BALANCE.transcendenceUnlockZone} (Now: ${state.rift.maxZoneRun}) & ${fmt(state, BALANCE.transcendenceUnlockAether)} Aether`;
+    : `Clear Zone ${BALANCE.transcendenceUnlockZone} (Cleared: ${state.rift.maxZoneRun}) & ${fmt(state, BALANCE.transcendenceUnlockAether)} Aether`;
   $('transcend-cores-avail').textContent = `${fmt(state, tr.cores, 0)} Cores`;
   $('transcend-count-badge').textContent = `${tr.count} ${tr.count === 1 ? 'Transcendence' : 'Transcendences'}`;
 

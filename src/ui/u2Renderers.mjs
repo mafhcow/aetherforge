@@ -229,7 +229,7 @@ export function invalidateU2GridSynergy() {
 function getU2NextGoalText(state) {
   const u2 = state.u2;
   if (u2.void.count === 0 && u2.rift.maxZoneAll < U2_BALANCE.voidCollapseZone) {
-    return `Next Goal: Push to Astral Zone ${U2_BALANCE.voidCollapseZone} to unlock Void Collapse (Best: Z${u2.rift.maxZoneAll})`;
+    return `Next Goal: Clear Astral Zone ${U2_BALANCE.voidCollapseZone} to unlock Void Collapse (Cleared: Z${u2.rift.maxZoneAll})`;
   }
   if (u2.fracture.count === 0 && u2.rift.maxZoneAll < U2_BALANCE.astralFractureZone) {
     return `Next Goal: Clear Zone ${U2_BALANCE.astralFractureZone} & ${fmt(state, U2_BALANCE.astralFractureAether)} Aether for Astral Fracture (Best: Z${u2.rift.maxZoneAll})`;
@@ -285,7 +285,7 @@ export function renderU2Header(state, { lastSaveAt, lastSaveStorage, saveClash =
   if (showVoid) {
     $('hdr-u2-void').textContent = fmt(state, u2.void.shards, 0);
     const nextV = getVoidCollapseReward(state, mults);
-    $('hdr-u2-void-next').textContent = nextV > 0 ? `+${fmt(state, nextV, 0)} on Void` : `Zone ${U2_BALANCE.voidCollapseZone}`;
+    $('hdr-u2-void-next').textContent = nextV > 0 ? `+${fmt(state, nextV, 0)} on Void` : `Clear Z${U2_BALANCE.voidCollapseZone}`;
   }
 
   // U2 Astral Prisms pill
@@ -294,7 +294,7 @@ export function renderU2Header(state, { lastSaveAt, lastSaveStorage, saveClash =
   if (showPrism) {
     $('hdr-u2-prism').textContent = fmt(state, u2.fracture.prisms, 0);
     const nextP = getAstralFractureReward(state, mults);
-    $('hdr-u2-prism-next').textContent = nextP > 0 ? `+${fmt(state, nextP, 0)} on Fracture` : `Zone ${U2_BALANCE.astralFractureZone}`;
+    $('hdr-u2-prism-next').textContent = nextP > 0 ? `+${fmt(state, nextP, 0)} on Fracture` : `Clear Z${U2_BALANCE.astralFractureZone}`;
   }
 
   // U2 Entropy Pearls pill
@@ -303,7 +303,7 @@ export function renderU2Header(state, { lastSaveAt, lastSaveStorage, saveClash =
   if (showPearl) {
     $('hdr-u2-pearl').textContent = fmt(state, u2.reckoning.pearls, 0);
     const nextR = getReckoningReward(state, mults);
-    $('hdr-u2-pearl-next').textContent = nextR > 0 ? `+${fmt(state, nextR, 0)} on Reckon` : `Zone ${U2_BALANCE.reckoningZone}`;
+    $('hdr-u2-pearl-next').textContent = nextR > 0 ? `+${fmt(state, nextR, 0)} on Reckon` : `Clear Z${U2_BALANCE.reckoningZone}`;
   }
 
   // Overdrive
@@ -483,12 +483,12 @@ export function renderU2Forge(state) {
       lockedShown++;
       refs.row.classList.remove('hidden');
       refs.counts.textContent = '';
-      refs.desc.textContent = `Unlocks at Astral Rift Zone ${tier.unlockZone}`;
+      refs.desc.textContent = `Clear Astral Rift Zone ${tier.unlockZone}`;
       refs.prod.textContent = '';
       refs.barWrap.classList.add('hidden');
       refs.btn.disabled = true;
       refs.btn.textContent = 'Locked';
-      setTip(refs.row, `${tier.name} (${tier.short}) — Locked`, tier.desc, `Requires Astral Rift Zone ${tier.unlockZone}`);
+      setTip(refs.row, `${tier.name} (${tier.short}) — Locked`, tier.desc, `Clear Astral Rift Zone ${tier.unlockZone} to unlock.`);
       return;
     }
 
@@ -1042,7 +1042,7 @@ export function renderU2Rift(state) {
     refs.row.classList.toggle('unlocked', active);
     refs.badge.className = `badge ${active ? '' : 'amber'}`;
     refs.badge.textContent = active ? 'ACTIVE' : `Z${ch.reqZone} · ${ch.reqArmaments} Arm`;
-    let chFormula = active ? 'Status: ACTIVE' : `Requires Zone ${ch.reqZone} & ${ch.reqArmaments} Total Armaments`;
+    let chFormula = active ? 'Status: ACTIVE' : `Clear Zone ${ch.reqZone} & forge ${ch.reqArmaments} Total Armaments`;
     if (ch.mark === 2) {
       const val = 1 + Math.min(3.0, (u2.rift.maxZoneRun || 0) * 0.15) * chassisBoost;
       chFormula = `Formula: 1 + min(3.0, 0.15 × Z) × ${chassisBoost.toFixed(1)} → ${active ? `${val.toFixed(2)}× ATK` : `Would be ${val.toFixed(2)}× ATK`}`;
@@ -1565,7 +1565,7 @@ export function renderU2Grid(state, selectedNodeId, hoveredCell = null) {
     refs.btn.classList.toggle('locked', !unlocked);
     refs.btn.draggable = unlocked;
     refs.btn.classList.toggle('selected', sel);
-    refs.meta.textContent = unlocked ? ` (${placed}/${maxC} · Heat ${node.heat > 0 ? `+${node.heat}` : node.heat})` : ` · Unlocks Astral Z${node.unlockZone}`;
+    refs.meta.textContent = unlocked ? ` (${placed}/${maxC} · Heat ${node.heat > 0 ? `+${node.heat}` : node.heat})` : ` · Clear Astral Z${node.unlockZone}`;
     refs.badge.classList.toggle('hidden', !unlocked);
     refs.badge.classList.toggle('active', sel);
     refs.badge.textContent = sel ? 'Selected' : 'Select';
@@ -1770,7 +1770,7 @@ export function renderU2Fracture(state) {
   $('btn-u2-fracture').disabled = !ready;
   $('u2-fracture-req').textContent = ready
     ? `Ready! Total Fractures: ${u2.fracture.count}`
-    : `Requires Astral Zone ${U2_BALANCE.astralFractureZone} (Now: Z${u2.rift.maxZoneRun}) & ${fmt(state, U2_BALANCE.astralFractureAether)} Aether`;
+    : `Clear Astral Zone ${U2_BALANCE.astralFractureZone} (Cleared: Z${u2.rift.maxZoneRun}) & ${fmt(state, U2_BALANCE.astralFractureAether)} Aether`;
   $('u2-prisms-avail').textContent = `${fmt(state, u2.fracture.prisms, 0)} Prisms`;
   $('u2-fracture-count-badge').textContent = `${u2.fracture.count} ${u2.fracture.count === 1 ? 'Fracture' : 'Fractures'}`;
 
@@ -1893,7 +1893,7 @@ export function renderU2Reckoning(state) {
   $('btn-u2-reckoning').disabled = !ready;
   $('u2-reckoning-req').textContent = ready
     ? `Ready! Total Reckonings: ${u2.reckoning.count}`
-    : `Requires Astral Zone ${U2_BALANCE.reckoningZone} (Now: Z${u2.rift.maxZoneRun}) & ${fmt(state, U2_BALANCE.reckoningAether)} Aether`;
+    : `Clear Astral Zone ${U2_BALANCE.reckoningZone} (Cleared: Z${u2.rift.maxZoneRun}) & ${fmt(state, U2_BALANCE.reckoningAether)} Aether`;
   $('u2-pearls-avail').textContent = `${fmt(state, u2.reckoning.pearls, 0)} Pearls`;
   $('u2-reckoning-count-badge').textContent = `${u2.reckoning.count} ${u2.reckoning.count === 1 ? 'Reckoning' : 'Reckonings'}`;
 

@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - _No unreleased changes yet._
 
+## [2.0.3] - 2026-12-11
+
+### Fixed
+- **"Clear Zone X" vs "Reach Zone X" Copy Clarity**: Audited all Engine descriptions, UI unlock/requirement/goal labels, and Wiki guides so every `maxZoneRun` / `maxZoneAll` check explicitly states **Clear Zone X** (defeating Zone X's Boss), reserving "reach Zone X" strictly for arrival-based mechanics like Auto-Nebula.
+
 ## [2.0.2] - 2026-12-10
 
 ### Added
@@ -186,7 +191,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v2.0.2...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v2.0.3...HEAD
+[2.0.3]: https://github.com/mafhcow/aetherforge/compare/v2.0.2...v2.0.3
 [2.0.2]: https://github.com/mafhcow/aetherforge/compare/v2.0.1...v2.0.2
 [2.0.1]: https://github.com/mafhcow/aetherforge/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/mafhcow/aetherforge/compare/v1.11.1...v2.0.0

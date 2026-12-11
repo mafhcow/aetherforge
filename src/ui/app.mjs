@@ -1166,7 +1166,7 @@ function bindEvents() {
       notice.textContent = `You will automatically harvest +${formatNumber(reward, state.settings.notation || 'standard', 0)} Void Shards before entering.`;
     } else {
       notice.className = 'chal-shard-notice warn';
-      notice.textContent = `Warning: You haven't reached Astral Zone ${U2_BALANCE.voidCollapseZone} yet — this run will yield 0 Void Shards!`;
+      notice.textContent = `Warning: You haven't cleared Astral Zone ${U2_BALANCE.voidCollapseZone} yet — this run will yield 0 Void Shards!`;
     }
     $('challenge-confirm-modal').classList.remove('hidden');
   });
@@ -1875,7 +1875,7 @@ function bindEvents() {
       notice.textContent = `You will automatically harvest +${rewardStr} Singularity Shards before entering.`;
     } else {
       notice.className = 'chal-shard-notice warn';
-      notice.textContent = `Warning: You haven't reached Zone ${BALANCE.collapseUnlockZone} yet — this run will yield 0 Singularity Shards!`;
+      notice.textContent = `Warning: You haven't cleared Zone ${BALANCE.collapseUnlockZone} yet — this run will yield 0 Singularity Shards!`;
     }
     $('challenge-confirm-modal').classList.remove('hidden');
   });

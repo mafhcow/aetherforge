@@ -303,7 +303,7 @@ export const U2_CHASSIS_EVOLUTIONS = [
     name: 'Mk.II Reaver',
     reqZone: 15,
     reqArmaments: 12,
-    desc: 'Momentum Cleave: +15% Construct ATK per Zone cleared this run (up to +300% at Zone 20).',
+    desc: 'Momentum Cleave: +15% Construct ATK per Zone cleared this run (up to +300% at 20 Zones cleared).',
   },
   {
     mark: 3,
@@ -873,7 +873,7 @@ export const U2_CHALLENGES = [
     name: 'Astral Trial: Unarmed',
     unlockZone: 16,
     goalZone: 20,
-    desc: 'Void Armaments are disabled for this run. Reach Zone 20.',
+    desc: 'Void Armaments are disabled for this run. Clear Zone 20.',
     rewardDesc: 'Permanent +35% Void Armament exponent effectiveness.',
   },
   {
@@ -882,7 +882,7 @@ export const U2_CHALLENGES = [
     name: 'Astral Trial: Brittle Chassis',
     unlockZone: 25,
     goalZone: 30,
-    desc: 'Construct HP is halved (0.5×) and Reactive Barrier regen is disabled. Reach Zone 30.',
+    desc: 'Construct HP is halved (0.5×) and Reactive Barrier regen is disabled. Clear Zone 30.',
     rewardDesc: 'Permanent 2.0× Construct HP & +15% Void Shards.',
   },
   {
@@ -891,7 +891,7 @@ export const U2_CHALLENGES = [
     name: 'Astral Trial: Thermal Inversion',
     unlockZone: 38,
     goalZone: 45,
-    desc: 'Positive Net Heat reduces Forge & Construct HP by -15% per Heat. Reach Zone 45.',
+    desc: 'Positive Net Heat reduces Forge & Construct HP by -15% per Heat. Clear Zone 45.',
     rewardDesc: 'Permanent +30% Astral Circuit strength.',
   },
   {
@@ -900,7 +900,7 @@ export const U2_CHALLENGES = [
     name: 'Astral Trial: Static Chassis',
     unlockZone: 60,
     goalZone: 70,
-    desc: 'Chassis Evolutions are locked at Mk.I and Overdrive is disabled. Reach Zone 70.',
+    desc: 'Chassis Evolutions are locked at Mk.I and Overdrive is disabled. Clear Zone 70.',
     rewardDesc: 'Permanent 1.5× Chassis Evolution strength & +600s Overdrive cap.',
   },
   {
@@ -909,7 +909,7 @@ export const U2_CHALLENGES = [
     name: 'Astral Trial: Solo Channel',
     unlockZone: 80,
     goalZone: 90,
-    desc: 'Only 1 Focus Channel can be allocated at a time. Reach Zone 90.',
+    desc: 'Only 1 Focus Channel can be allocated at a time. Clear Zone 90.',
     rewardDesc: 'Permanent +40 Max Focus & 2.2× Focus Speed.',
   },
   {
@@ -918,7 +918,7 @@ export const U2_CHALLENGES = [
     name: 'Astral Trial: Dust Drought',
     unlockZone: 100,
     goalZone: 110,
-    desc: 'Void Dust drops are reduced by 80%. Reach Zone 110.',
+    desc: 'Void Dust drops are reduced by 80%. Clear Zone 110.',
     rewardDesc: 'Permanent 2.5× Void Dust & 1.8× Astral Prisms.',
   },
   {
@@ -927,7 +927,7 @@ export const U2_CHALLENGES = [
     name: 'Shattered Trial: Entropy Siege',
     unlockZone: 135,
     goalZone: 145,
-    desc: 'Every Rift enemy has Boss HP (3.5×). Reach Zone 145.',
+    desc: 'Every Rift enemy has Boss HP (3.5×). Clear Zone 145.',
     rewardDesc: 'Permanent 4.0× Construct Power & 2.0× Entropy Pearls.',
   },
   {
@@ -936,7 +936,7 @@ export const U2_CHALLENGES = [
     name: 'Shattered Trial: Astral Gauntlet',
     unlockZone: 165,
     goalZone: 175,
-    desc: 'Armament costs 5×, Circuit capped at 4×4, and enemy ATK 2.5×. Reach Zone 175.',
+    desc: 'Armament costs 5×, Circuit capped at 4×4, and enemy ATK 2.5×. Clear Zone 175.',
     rewardDesc: 'Permanent 6.0× Forge & Construct Power, and 2.5× Entropy Pearls.',
   },
 ];

@@ -1551,7 +1551,7 @@ export function startU2Challenge(state, challengeId) {
     u2.overdrive.active = false;
   }
   resetU2RunState(state);
-  addLog(state, `Entered Trial: ${ch.name} (Goal: Zone ${ch.goalZone}).`);
+  addLog(state, `Entered Trial: ${ch.name} (Goal: Clear Zone ${ch.goalZone}).`);
   return true;
 }
 

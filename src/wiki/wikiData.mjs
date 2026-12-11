@@ -55,7 +55,7 @@ export const WIKI_TOPICS = [
       {
         minPhase: 2,
         heading: 'Hitting Your First Wall',
-        body: 'Around Rift Zones 10–12, enemy HP ramps up sharply. This wall is intentional: tune your Resonance Grid, switch Rift Sectors or Stances, and push to Zone 10 to unlock your first major reset layer.',
+        body: 'Around Rift Zones 10–12, enemy HP ramps up sharply. This wall is intentional: tune your Resonance Grid, switch Rift Sectors or Stances, and clear Zone 10 to unlock your first major reset layer.',
       },
       {
         minPhase: 3,
@@ -257,7 +257,7 @@ export const WIKI_TOPICS = [
       {
         minPhase: 5,
         heading: 'Phase V: Integrating Void Conduits (4×4 Push)',
-        body: 'At <strong>Zone 50</strong> you unlock <strong>Void Conduits</strong> (+250% Forge &amp; +150% Combat, +3 Heat). Place them orthogonally adjacent to <strong>Harmonic Amplifiers</strong> and skip Coolants on your Push board: once Overheat reaches +6, Construct HP is already at its 45% floor, so every additional +1 Heat is pure <strong>+20% Forge &amp; Combat</strong> plus faster Thermal Flux Tempering! (Keep your Temporal Cryo-Nexuses in your saved <strong>Idle Loadout</strong> for Parallel Timeline II instead.)',
+        body: 'Clearing <strong>Zone 50</strong> unlocks <strong>Void Conduits</strong> (+250% Forge &amp; +150% Combat, +3 Heat). Place them orthogonally adjacent to <strong>Harmonic Amplifiers</strong> and skip Coolants on your Push board: once Overheat reaches +6, Construct HP is already at its 45% floor, so every additional +1 Heat is pure <strong>+20% Forge &amp; Combat</strong> plus faster Thermal Flux Tempering! (Keep your Temporal Cryo-Nexuses in your saved <strong>Idle Loadout</strong> for Parallel Timeline II instead.)',
         tips: [
           '<strong>Watch Echo Mirror Priority</strong>: Void Conduits rank above Quantum Cores and Rift Siphons in Echo Mirror priority. On deep pushes (Zone 50+), Quantum Cores (+22% × Zone Combat) and Rift Siphons (+16% × Zone Forge) outscale Void Conduit’s flat bonus — keep Echo Mirrors adjacent to Quantum Cores or Siphons rather than touching a Void Conduit!',
           'In the Coolant-free blueprint below, both Quantum Cores sit between dual Amplifiers (+100% boost), both Void Conduits get +50% Amplifier boosts, and the two Echo Mirrors copy Quantum Core (top-left) and Rift Siphon (mid-right) while riding +17 Overheat.',
@@ -373,7 +373,7 @@ export const WIKI_TOPICS = [
       {
         minPhase: 3,
         heading: 'Multi-Hour & Overnight Growth',
-        body: 'Unlocked at Zone 15, Temporal Incubators grow continuously over real and offline time (1h, 3h, 6h, and 12h cycles) and harvest into <strong>permanent multipliers</strong> that persist across all Collapses, Convergences, Eternities, and Transcendences.',
+        body: 'Unlocked after clearing Zone 15, Temporal Incubators grow continuously over real and offline time (1h, 3h, 6h, and 12h cycles) and harvest into <strong>permanent multipliers</strong> that persist across all Collapses, Convergences, Eternities, and Transcendences.',
         tableType: 'incubators',
         tips: [
           'Incubators over-ripen up to <strong>300% maturity</strong> (up to 2.1× yield), so an 8–12 hour sleep block is never wasted.',
@@ -419,7 +419,7 @@ export const WIKI_TOPICS = [
       {
         minPhase: 4,
         heading: 'Chronons & Meta-Upgrades',
-        body: `Reaching Zone ${BALANCE.convergenceUnlockZone} and ${formatNumber(BALANCE.convergenceUnlockAether)} Aether unlocks <strong>Temporal Convergence</strong>, awarding <strong>Chronons</strong>. Your top early Chronon priorities are <strong>Chrono Mastery</strong>, <strong>Grid Matrix IV (4×4)</strong>, and <strong>Rift Piercer</strong> (which skips cells on 5× overkill to make early zones fly by).<br /><br /><strong>Chronons Formula:</strong> <code>floor(zonePart × aetherPart × chrononMult)</code>, where <code>zonePart = 1.15^(maxZoneRun − ${BALANCE.convergenceBaseZone})</code> and <code>aetherPart = max(1, log10(totalAetherRun) − 13) × 0.30</code>.`,
+        body: `Clearing Zone ${BALANCE.convergenceUnlockZone} and ${formatNumber(BALANCE.convergenceUnlockAether)} Aether unlocks <strong>Temporal Convergence</strong>, awarding <strong>Chronons</strong>. Your top early Chronon priorities are <strong>Chrono Mastery</strong>, <strong>Grid Matrix IV (4×4)</strong>, and <strong>Rift Piercer</strong> (which skips cells on 5× overkill to make early zones fly by).<br /><br /><strong>Chronons Formula:</strong> <code>floor(zonePart × aetherPart × chrononMult)</code>, where <code>zonePart = 1.15^(maxZoneRun − ${BALANCE.convergenceBaseZone})</code> and <code>aetherPart = max(1, log10(totalAetherRun) − 13) × 0.30</code>.`,
         tips: [
           'Convergence resets Collapse Perks, but keeps Automation, Challenges, unlocked Grid Nodes, and all harvested Incubator points.',
           '<strong>Automation: Auto-Perks</strong> (2 Chronons) automatically purchases the cheapest Collapse Perks costing up to your configured <strong>1–100% max-spend threshold</strong> (default 25%) so you can safely reserve Singularity Shards for Temporal Incubator upgrades — and it persists permanently across Eternity &amp; Transcendence!',
@@ -437,7 +437,7 @@ export const WIKI_TOPICS = [
       {
         minPhase: 6,
         heading: 'Eternity Essence & Milestones',
-        body: `Reaching Zone ${BALANCE.eternityUnlockZone} and ${formatNumber(BALANCE.eternityUnlockAether)} Aether unlocks <strong>Eternity Horizon</strong>. Each Eternity grants <strong>Eternity Essence</strong> and progresses permanent <strong>Eternity Milestones</strong>.<br /><br /><strong>Eternity Essence Formula:</strong> <code>floor(zonePart × aetherPart × essenceMult)</code>, where <code>zonePart = 1.18^(maxZoneRun − ${BALANCE.eternityBaseZone})</code> and <code>aetherPart = max(1, log10(totalAetherRun) − 38) × 0.25</code>.`,
+        body: `Clearing Zone ${BALANCE.eternityUnlockZone} and ${formatNumber(BALANCE.eternityUnlockAether)} Aether unlocks <strong>Eternity Horizon</strong>. Each Eternity grants <strong>Eternity Essence</strong> and progresses permanent <strong>Eternity Milestones</strong>.<br /><br /><strong>Eternity Essence Formula:</strong> <code>floor(zonePart × aetherPart × essenceMult)</code>, where <code>zonePart = 1.18^(maxZoneRun − ${BALANCE.eternityBaseZone})</code> and <code>aetherPart = max(1, log10(totalAetherRun) − 38) × 0.25</code>.`,
         tips: [
           '<strong>Automation: Auto-Convergence</strong> (2 Eternity Essence) automatically purchases the cheapest Convergence Meta-Upgrades costing up to your configured <strong>1–100% Chronon max-spend threshold</strong> (default 100%) — and it persists permanently through Transcendence!',
           '<strong>Zones Beat Aether Farming:</strong> Each additional Zone beyond Zone 60 multiplies Eternity Essence by <strong>1.18×</strong> exponentially, whereas Aether contributes only logarithmically.',
@@ -514,7 +514,7 @@ export const WIKI_TOPICS = [
       {
         minPhase: 11,
         heading: 'Chassis Evolutions (Mk.I – Mk.V)',
-        body: 'As your squad reaches higher Rift Zones and accumulates <strong>Total Armament Levels</strong> within a run, your Constructs automatically evolve through 5 Chassis Marks with transformative combat mechanics:',
+        body: 'As your squad clears higher Rift Zones and accumulates <strong>Total Armament Levels</strong> within a run, your Constructs automatically evolve through 5 Chassis Marks with transformative combat mechanics:',
         tableType: 'u2_chassis',
       },
       {
@@ -536,7 +536,7 @@ export const WIKI_TOPICS = [
       {
         minPhase: 14,
         heading: 'Astral Modulators (Phase XIV · Zone 80+)',
-        body: 'Reaching Astral Zone 80 unlocks 4 mid-run <strong>Astral Modulators</strong> forged with <strong>Void Dust</strong> and <strong>Astral Prisms</strong>. Modulators shatter the Phase XIV Resonance Wall (Z80–109), persist across Void Collapse and Astral Fracture, and reset on Singularity Reckoning (automated via <strong>Auto-Modulators</strong> in Phase XVI!):',
+        body: 'Clearing Astral Zone 80 unlocks 4 mid-run <strong>Astral Modulators</strong> forged with <strong>Void Dust</strong> and <strong>Astral Prisms</strong>. Modulators shatter the Phase XIV Resonance Wall (Z80–109), persist across Void Collapse and Astral Fracture, and reset on Singularity Reckoning (automated via <strong>Auto-Modulators</strong> in Phase XVI!):',
         tableType: 'u2_modulators',
       },
     ],
@@ -740,13 +740,13 @@ export const WIKI_TOPICS = [
       {
         minPhase: 13,
         heading: `Astral Fracture (Zone ${U2_BALANCE.astralFractureZone}+ & ${formatNumber(U2_BALANCE.astralFractureAether)} Aether)`,
-        body: `Reaching Astral Zone ${U2_BALANCE.astralFractureZone} and <strong>${formatNumber(U2_BALANCE.astralFractureAether)} Astral Aether</strong> unlocks <strong>Astral Fracture</strong>, awarding <strong>Astral Prisms</strong> (<code>floor(${U2_BALANCE.astralFractureZoneGrowth}^(Z − ${U2_BALANCE.astralFractureBaseZone}) × (log10(RunAether) − 14)^1.9 × 0.08 × mult)</code>). Invest in <strong>Void Wall Breaker</strong>, <strong>Automation: Auto-Void Upgrades</strong>, and <strong>Astral Matrix V (5×5)</strong>.`,
+        body: `Clearing Astral Zone ${U2_BALANCE.astralFractureZone} and <strong>${formatNumber(U2_BALANCE.astralFractureAether)} Astral Aether</strong> unlocks <strong>Astral Fracture</strong>, awarding <strong>Astral Prisms</strong> (<code>floor(${U2_BALANCE.astralFractureZoneGrowth}^(Z − ${U2_BALANCE.astralFractureBaseZone}) × (log10(RunAether) − 14)^1.9 × 0.08 × mult)</code>). Invest in <strong>Void Wall Breaker</strong>, <strong>Automation: Auto-Void Upgrades</strong>, and <strong>Astral Matrix V (5×5)</strong>.`,
         tableTypes: ['u2_prism_upgrades', 'u2_prism_milestones'],
       },
       {
         minPhase: 15,
         heading: `Singularity Reckoning (Zone ${U2_BALANCE.reckoningZone}+ & ${formatNumber(U2_BALANCE.reckoningAether)} Aether)`,
-        body: `Reaching Astral Zone ${U2_BALANCE.reckoningZone} and <strong>${formatNumber(U2_BALANCE.reckoningAether)} Astral Aether</strong> unlocks <strong>Singularity Reckoning</strong>, awarding <strong>Entropy Pearls</strong> (<code>floor(${U2_BALANCE.reckoningZoneGrowth}^(Z − ${U2_BALANCE.reckoningBaseZone}) × (log10(RunAether) − 40)^2.0 × 0.06 × mult)</code>). Unlock <strong>Astral Wall Breaker</strong>, <strong>Automation: Auto-Prisms</strong>, <strong>Singularity Mastery</strong>, <strong>Astral Matrix VI (6×6)</strong>, and in Phases XVI–XVII: <strong>Parallel Astral Circuits II &amp; III</strong> (with <strong>Auto-Modulators</strong>), <strong>Astral Matrix VII (7×7)</strong>, and <strong>Automation: Auto-Pearls</strong>.`,
+        body: `Clearing Astral Zone ${U2_BALANCE.reckoningZone} and <strong>${formatNumber(U2_BALANCE.reckoningAether)} Astral Aether</strong> unlocks <strong>Singularity Reckoning</strong>, awarding <strong>Entropy Pearls</strong> (<code>floor(${U2_BALANCE.reckoningZoneGrowth}^(Z − ${U2_BALANCE.reckoningBaseZone}) × (log10(RunAether) − 40)^2.0 × 0.06 × mult)</code>). Unlock <strong>Astral Wall Breaker</strong>, <strong>Automation: Auto-Prisms</strong>, <strong>Singularity Mastery</strong>, <strong>Astral Matrix VI (6×6)</strong>, and in Phases XVI–XVII: <strong>Parallel Astral Circuits II &amp; III</strong> (with <strong>Auto-Modulators</strong>), <strong>Astral Matrix VII (7×7)</strong>, and <strong>Automation: Auto-Pearls</strong>.`,
         tableTypes: ['u2_pearl_upgrades', 'u2_pearl_milestones'],
       },
       {

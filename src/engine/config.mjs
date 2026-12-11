@@ -3,7 +3,7 @@
  * Tuned and verified via sim/simulate.mjs across a 100-day human-schedule simulation.
  */
 
-export const GAME_VERSION = '2.0.2';
+export const GAME_VERSION = '2.0.3';
 export const SAVE_VERSION = 6;
 
 export const FORGE_TIERS = [
@@ -610,7 +610,7 @@ export const CHALLENGES = [
     name: 'Silent Forge',
     goalZone: 12,
     unlockZone: 10,
-    desc: 'Focus Channels are locked at 0. Reach Zone 12 to complete.',
+    desc: 'Focus Channels are locked at 0. Clear Zone 12 to complete.',
     rewardDesc: 'Permanent +15 Max Focus & 1.8× Focus speed.',
   },
   {
@@ -619,7 +619,7 @@ export const CHALLENGES = [
     name: 'Entropy Surge',
     goalZone: 16,
     unlockZone: 14,
-    desc: 'Forge Tier cost scaling is steeper (+0.05/tier). Reach Zone 16.',
+    desc: 'Forge Tier cost scaling is steeper (+0.05/tier). Clear Zone 16.',
     rewardDesc: 'Permanent 2.5× Forge Output & +25% Resonance Grid power.',
   },
   {
@@ -628,7 +628,7 @@ export const CHALLENGES = [
     name: 'Iron Rift',
     goalZone: 20,
     unlockZone: 18,
-    desc: 'Rift enemies have 2.5× HP and 1.7× Attack. Reach Zone 20.',
+    desc: 'Rift enemies have 2.5× HP and 1.7× Attack. Clear Zone 20.',
     rewardDesc: 'Permanent 2.8× Construct Power & +50% Singularity Shards.',
   },
   // Tier 2 (Ascension Trials — Phase IV/V)
@@ -638,7 +638,7 @@ export const CHALLENGES = [
     name: 'Trial: Hollow Circuit',
     goalZone: 32,
     unlockZone: 28,
-    desc: 'Resonance Grid is disabled for this run. Reach Zone 32.',
+    desc: 'Resonance Grid is disabled for this run. Clear Zone 32.',
     rewardDesc: 'Permanent +50% Grid power & +1 max copy per Grid Node.',
   },
   {
@@ -647,7 +647,7 @@ export const CHALLENGES = [
     name: 'Trial: Shattered Time',
     goalZone: 44,
     unlockZone: 38,
-    desc: 'Overdrive is disabled and Rift enemies have 3.5× HP. Reach Zone 44.',
+    desc: 'Overdrive is disabled and Rift enemies have 3.5× HP. Clear Zone 44.',
     rewardDesc: 'Permanent 4× Construct Power & 2× Temporal Incubator growth speed.',
   },
   {
@@ -656,7 +656,7 @@ export const CHALLENGES = [
     name: 'Trial: Singularity Debt',
     goalZone: 56,
     unlockZone: 50,
-    desc: 'Forge cost scaling +0.08 and Focus disabled. Reach Zone 56.',
+    desc: 'Forge cost scaling +0.08 and Focus disabled. Clear Zone 56.',
     rewardDesc: 'Permanent 6× Forge Output & 2.5× Chronons earned on Convergence.',
   },
   // Tier 3 (Cosmic Trials — Phases VIII–X)
@@ -666,7 +666,7 @@ export const CHALLENGES = [
     name: 'Cosmic Trial: Entropy',
     goalZone: 115,
     unlockZone: 108,
-    desc: 'Forge cost scaling +0.12 and Rift enemies have 4× HP. Reach Zone 115.',
+    desc: 'Forge cost scaling +0.12 and Rift enemies have 4× HP. Clear Zone 115.',
     rewardDesc: 'Permanent 8× Forge Output, 3× Eternity Essence & +1 max copy per Grid Node.',
   },
   {
@@ -675,7 +675,7 @@ export const CHALLENGES = [
     name: 'Cosmic Trial: Void Eclipse',
     goalZone: 128,
     unlockZone: 122,
-    desc: 'Resonance Grid is disabled and Overdrive is locked. Reach Zone 128.',
+    desc: 'Resonance Grid is disabled and Overdrive is locked. Clear Zone 128.',
     rewardDesc: 'Permanent +100% Resonance Grid power & 5× Construct Power.',
   },
   {
@@ -684,7 +684,7 @@ export const CHALLENGES = [
     name: 'Cosmic Trial: Omega Gauntlet',
     goalZone: 162,
     unlockZone: 155,
-    desc: 'Focus disabled and Rift enemies have 6× HP & 2.5× Attack. Reach Zone 162.',
+    desc: 'Focus disabled and Rift enemies have 6× HP & 2.5× Attack. Clear Zone 162.',
     rewardDesc: 'Permanent 17× Construct Power, 10× Forge Output & 3× Cosmic Cores.',
   },
 ];

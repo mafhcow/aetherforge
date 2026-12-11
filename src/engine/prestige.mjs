@@ -234,7 +234,7 @@ export function startChallenge(state, challengeId) {
     state.overdrive.active = false;
   }
   resetRunState(state);
-  addLog(state, `Entered Challenge: ${ch.name} (Goal: Zone ${ch.goalZone}).`);
+  addLog(state, `Entered Challenge: ${ch.name} (Goal: Clear Zone ${ch.goalZone}).`);
   return true;
 }
 

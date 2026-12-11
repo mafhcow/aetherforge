@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AETHERFORGE — Incremental Stellar Engine</title>
-  <link rel="stylesheet" href="styles.css?v=2.0.2" />
+  <link rel="stylesheet" href="styles.css?v=2.0.3" />
 </head>
 <body>
   <div id="app">
@@ -14,7 +14,7 @@
         <div>
           <div class="brand-title-row">
             <h1>AETHERFORGE</h1>
-            <button type="button" id="btn-open-changelog" class="version-badge version-pill" data-tip-title="View Changelog" data-tip-body="Click to inspect Aetherforge's release history and recent changes."><span id="game-version">v2.0.2</span></button>
+            <button type="button" id="btn-open-changelog" class="version-badge version-pill" data-tip-title="View Changelog" data-tip-body="Click to inspect Aetherforge's release history and recent changes."><span id="game-version">v2.0.3</span></button>
             <span class="badge u2-badge hidden" id="hdr-u2-badge">✦ Shattered Continuum</span>
           </div>
           <div class="subtitle" id="phase-label">Phase I · The Ignition</div>
@@ -503,13 +503,13 @@
         <div class="prestige-hero rose-glow">
           <div>
             <h2 class="title-with-help">Temporal Convergence <button class="btn-help-q" data-tutorial="convergence" title="Temporal Convergence Guide">?</button></h2>
-            <p class="muted">Ascend beyond the Singularity at Zone 25 &amp; 1e15 Aether. Resets Collapse Perks (keeps Automation &amp; Challenges) for permanent <strong>Chronons</strong>.</p>
+            <p class="muted">Ascend beyond the Singularity after clearing Zone 25 &amp; gathering 1e15 Aether. Resets Collapse Perks (keeps Automation &amp; Challenges) for permanent <strong>Chronons</strong>.</p>
           </div>
           <div class="prestige-cta">
             <button id="btn-converge" class="btn-converge">
               Trigger Convergence (<span id="converge-reward">0</span> Chronons)
             </button>
-            <div class="muted small" id="converge-req">Requires Zone 25 &amp; 1e15 Aether</div>
+            <div class="muted small" id="converge-req">Clear Zone 25 &amp; 1e15 Aether</div>
           </div>
         </div>
 
@@ -536,13 +536,13 @@
         <div class="prestige-hero gold-glow">
           <div>
             <h2 class="title-with-help">Eternity Horizon <button class="btn-help-q" data-tutorial="eternity" title="Eternity Horizon Guide">?</button></h2>
-            <p class="muted">Enter Eternity at Zone 68 &amp; 1e36 Aether. Resets Collapse &amp; Convergence (keeps Automation, Challenges, Incubator growth, &amp; Grid expansions) for permanent <strong>Eternity Essence</strong> and <strong>Eternity Milestones</strong>.</p>
+            <p class="muted">Enter Eternity after clearing Zone 68 &amp; gathering 1e36 Aether. Resets Collapse &amp; Convergence (keeps Automation, Challenges, Incubator growth, &amp; Grid expansions) for permanent <strong>Eternity Essence</strong> and <strong>Eternity Milestones</strong>.</p>
           </div>
           <div class="prestige-cta">
             <button id="btn-eternity" class="btn-eternity">
               Transcend to Eternity (<span id="eternity-reward">0</span> Essence)
             </button>
-            <div class="muted small" id="eternity-req">Requires Zone 68 &amp; 1e36 Aether</div>
+            <div class="muted small" id="eternity-req">Clear Zone 68 &amp; 1e36 Aether</div>
           </div>
         </div>
 
@@ -600,13 +600,13 @@
         <div class="prestige-hero cosmic-glow">
           <div>
             <h2 class="title-with-help">Cosmic Transcendence <button class="btn-help-q" data-tutorial="transcendence" title="Cosmic Transcendence Guide">?</button></h2>
-            <p class="muted">Transcend reality at Zone 100 &amp; 1e65 Aether. Resets Collapse, Convergence &amp; Eternity (keeps Automation, Challenges, Incubator growth, &amp; Grid expansions) for permanent <strong>Cosmic Cores</strong> and <strong>Transcendence Milestones</strong>.</p>
+            <p class="muted">Transcend reality after clearing Zone 100 &amp; gathering 1e65 Aether. Resets Collapse, Convergence &amp; Eternity (keeps Automation, Challenges, Incubator growth, &amp; Grid expansions) for permanent <strong>Cosmic Cores</strong> and <strong>Transcendence Milestones</strong>.</p>
           </div>
           <div class="prestige-cta">
             <button id="btn-transcend" class="btn-transcend">
               Transcend Reality (<span id="transcend-reward">0</span> Cores)
             </button>
-            <div class="muted small" id="transcend-req">Requires Zone 100 &amp; 1e65 Aether</div>
+            <div class="muted small" id="transcend-req">Clear Zone 100 &amp; 1e65 Aether</div>
           </div>
         </div>
 
@@ -688,13 +688,13 @@
           <div class="prestige-hero cosmic-glow">
             <div>
               <h2>◇ Astral Fracture</h2>
-              <p class="muted">Fracture reality at Astral Zone 45 &amp; 1e19 Aether. Resets Void Collapse upgrades (keeps Automation, Grid Expansions, Trials &amp; Astral Sentinel) for permanent <strong>Astral Prisms</strong>.</p>
+              <p class="muted">Fracture reality after clearing Astral Zone 45 &amp; gathering 1e19 Aether. Resets Void Collapse upgrades (keeps Automation, Grid Expansions, Trials &amp; Astral Sentinel) for permanent <strong>Astral Prisms</strong>.</p>
             </div>
             <div class="prestige-cta">
               <button id="btn-u2-fracture" class="btn-transcend">
                 Trigger Astral Fracture (<span id="u2-fracture-reward">0</span> Prisms)
               </button>
-              <div class="muted small" id="u2-fracture-req">Requires Astral Zone 45 &amp; 1e19 Aether</div>
+              <div class="muted small" id="u2-fracture-req">Clear Astral Zone 45 &amp; 1e19 Aether</div>
             </div>
           </div>
 
@@ -742,13 +742,13 @@
           <div class="prestige-hero gold-glow">
             <div>
               <h2>✺ Singularity Reckoning</h2>
-              <p class="muted">Reckon the Shattered Continuum at Astral Zone 110 &amp; 1e46 Aether. Resets Void &amp; Fracture (keeps Automation, Grid Expansions, Trials &amp; Astral Sentinel) for permanent <strong>Entropy Pearls</strong>.</p>
+              <p class="muted">Reckon the Shattered Continuum after clearing Astral Zone 110 &amp; gathering 1e46 Aether. Resets Void &amp; Fracture (keeps Automation, Grid Expansions, Trials &amp; Astral Sentinel) for permanent <strong>Entropy Pearls</strong>.</p>
             </div>
             <div class="prestige-cta">
               <button id="btn-u2-reckoning" class="btn-eternity">
                 Trigger Reckoning (<span id="u2-reckoning-reward">0</span> Pearls)
               </button>
-              <div class="muted small" id="u2-reckoning-req">Requires Astral Zone 110 &amp; 1e46 Aether</div>
+              <div class="muted small" id="u2-reckoning-req">Clear Astral Zone 110 &amp; 1e46 Aether</div>
             </div>
           </div>
 
@@ -1058,7 +1058,7 @@
       <div class="modal-head">
         <div class="changelog-head-title">
           <h3>✦ Aetherforge Changelog</h3>
-          <span class="badge" id="changelog-current-ver">v2.0.2</span>
+          <span class="badge" id="changelog-current-ver">v2.0.3</span>
         </div>
         <button id="btn-close-changelog" class="chip">✕</button>
       </div>
@@ -1089,30 +1089,30 @@
   <script type="importmap">
   {
     "imports": {
-      "./src/engine/config.mjs": "./src/engine/config.mjs?v=2.0.2",
-      "./src/engine/engine.mjs": "./src/engine/engine.mjs?v=2.0.2",
-      "./src/engine/format.mjs": "./src/engine/format.mjs?v=2.0.2",
-      "./src/engine/grid.mjs": "./src/engine/grid.mjs?v=2.0.2",
-      "./src/engine/incubators.mjs": "./src/engine/incubators.mjs?v=2.0.2",
-      "./src/engine/migrations.mjs": "./src/engine/migrations.mjs?v=2.0.2",
-      "./src/engine/multipliers.mjs": "./src/engine/multipliers.mjs?v=2.0.2",
-      "./src/engine/prestige.mjs": "./src/engine/prestige.mjs?v=2.0.2",
-      "./src/engine/rift.mjs": "./src/engine/rift.mjs?v=2.0.2",
-      "./src/engine/save.mjs": "./src/engine/save.mjs?v=2.0.2",
-      "./src/engine/state.mjs": "./src/engine/state.mjs?v=2.0.2",
-      "./src/engine/u2Config.mjs": "./src/engine/u2Config.mjs?v=2.0.2",
-      "./src/engine/u2Engine.mjs": "./src/engine/u2Engine.mjs?v=2.0.2",
-      "./src/engine/u2Grid.mjs": "./src/engine/u2Grid.mjs?v=2.0.2",
-      "./src/ui/app.mjs": "./src/ui/app.mjs?v=2.0.2",
-      "./src/ui/renderers.mjs": "./src/ui/renderers.mjs?v=2.0.2",
-      "./src/ui/tooltip.mjs": "./src/ui/tooltip.mjs?v=2.0.2",
-      "./src/ui/tutorials.mjs": "./src/ui/tutorials.mjs?v=2.0.2",
-      "./src/ui/u2Renderers.mjs": "./src/ui/u2Renderers.mjs?v=2.0.2",
-      "./src/wiki/wikiApp.mjs": "./src/wiki/wikiApp.mjs?v=2.0.2",
-      "./src/wiki/wikiData.mjs": "./src/wiki/wikiData.mjs?v=2.0.2"
+      "./src/engine/config.mjs": "./src/engine/config.mjs?v=2.0.3",
+      "./src/engine/engine.mjs": "./src/engine/engine.mjs?v=2.0.3",
+      "./src/engine/format.mjs": "./src/engine/format.mjs?v=2.0.3",
+      "./src/engine/grid.mjs": "./src/engine/grid.mjs?v=2.0.3",
+      "./src/engine/incubators.mjs": "./src/engine/incubators.mjs?v=2.0.3",
+      "./src/engine/migrations.mjs": "./src/engine/migrations.mjs?v=2.0.3",
+      "./src/engine/multipliers.mjs": "./src/engine/multipliers.mjs?v=2.0.3",
+      "./src/engine/prestige.mjs": "./src/engine/prestige.mjs?v=2.0.3",
+      "./src/engine/rift.mjs": "./src/engine/rift.mjs?v=2.0.3",
+      "./src/engine/save.mjs": "./src/engine/save.mjs?v=2.0.3",
+      "./src/engine/state.mjs": "./src/engine/state.mjs?v=2.0.3",
+      "./src/engine/u2Config.mjs": "./src/engine/u2Config.mjs?v=2.0.3",
+      "./src/engine/u2Engine.mjs": "./src/engine/u2Engine.mjs?v=2.0.3",
+      "./src/engine/u2Grid.mjs": "./src/engine/u2Grid.mjs?v=2.0.3",
+      "./src/ui/app.mjs": "./src/ui/app.mjs?v=2.0.3",
+      "./src/ui/renderers.mjs": "./src/ui/renderers.mjs?v=2.0.3",
+      "./src/ui/tooltip.mjs": "./src/ui/tooltip.mjs?v=2.0.3",
+      "./src/ui/tutorials.mjs": "./src/ui/tutorials.mjs?v=2.0.3",
+      "./src/ui/u2Renderers.mjs": "./src/ui/u2Renderers.mjs?v=2.0.3",
+      "./src/wiki/wikiApp.mjs": "./src/wiki/wikiApp.mjs?v=2.0.3",
+      "./src/wiki/wikiData.mjs": "./src/wiki/wikiData.mjs?v=2.0.3"
     }
   }
   </script>
-  <script type="module" src="src/ui/app.mjs?v=2.0.2"></script>
+  <script type="module" src="src/ui/app.mjs?v=2.0.3"></script>
 </body>
 </html>

@@ -249,7 +249,7 @@ function buildDynamicTable(tableType, phaseLimit) {
           ${rows
             .map(
               (c) =>
-                `<tr><td><strong>${c.name}</strong></td><td>T${c.tier || 1}</td><td>Zone ${c.goalZone}</td><td>${c.desc}</td><td style="color:#34d399">${c.rewardDesc}</td></tr>`
+                `<tr><td><strong>${c.name}</strong></td><td>T${c.tier || 1}</td><td>Clear Z${c.goalZone}</td><td>${c.desc}</td><td style="color:#34d399">${c.rewardDesc}</td></tr>`
             )
             .join('')}
         </tbody>
@@ -345,7 +345,7 @@ function buildDynamicTable(tableType, phaseLimit) {
         <tbody>
           ${U2_CHASSIS_EVOLUTIONS.map(
             (c) =>
-              `<tr><td><strong>${c.name}</strong></td><td>Zone ${c.reqZone} · ${c.reqArmaments} Armament Lvs</td><td>${c.desc}</td></tr>`
+              `<tr><td><strong>${c.name}</strong></td><td>${c.reqZone > 0 ? `Clear Z${c.reqZone}` : 'Start'} · ${c.reqArmaments} Armament Lvs</td><td>${c.desc}</td></tr>`
           ).join('')}
         </tbody>
       </table>
@@ -464,7 +464,7 @@ function buildDynamicTable(tableType, phaseLimit) {
           ${rows
             .map(
               (c) =>
-                `<tr><td><strong>${c.name}</strong></td><td>T${c.tier}</td><td>Astral Z${c.goalZone}</td><td>${c.desc}</td><td style="color:#34d399">${c.rewardDesc}</td></tr>`
+                `<tr><td><strong>${c.name}</strong></td><td>T${c.tier}</td><td>Clear Astral Z${c.goalZone}</td><td>${c.desc}</td><td style="color:#34d399">${c.rewardDesc}</td></tr>`
             )
             .join('')}
         </tbody>
