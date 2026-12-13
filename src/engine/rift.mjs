@@ -51,7 +51,7 @@ export function getConstructStats(state, mults = null) {
   const m = mults || computeMultipliers(state);
   const stance = getStance(state.rift.stance);
   const n = state.rift.constructs;
-  const countFactor = n * (1 + 0.02 * n);
+  const countFactor = n * (1 + BALANCE.constructSynergyPerUnit * n);
   const attack = countFactor * BALANCE.constructBaseAtk * m.combatMult * stance.atkMult * m.piercerDmgMult;
   const maxHp = countFactor * BALANCE.constructBaseHp * m.combatMult * stance.defMult * (m.grid.thermalHpMult || 1);
   return { attack, maxHp };

@@ -7,7 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- _No unreleased changes yet._
+## [2.3.1] - 2026-12-13
+
+### Added
+- **Deploy Construct Hover Tooltips**: Added live 0.5s hover tooltips on **Deploy Construct (+1)** and **Deploy Max** in both Continua explaining the super-linear `n × (1 + 0.02 × n)` squad synergy formula and showing exact `Now → Next` Squad count, ATK, HP, and Aether cost.
+
+### Fixed
+- **Redesigned Combat Breakdown Modal**: Fixed unstyled Shattered Continuum Combat Breakdown rows and upgraded both Continua to a grouped, scannable 2-column `ATK | HP` layout backed directly by `computeU2Multipliers(state).breakdown` and `getU2EnemyStats(state).walls` (showing every active Base, Mid-Run, Permanent/Prestige, Stance/Aura, Mitigation, and Enemy Wall factor with zero duplicated math).
+- **Zero-Jitter Layout Stabilization**: Reserved stable vertical heights for Rift Enemy/Boss headers, Shattered Continuum Boss archetype previews, First Continuum Spatial Boss Hazard banners in both Rift and Grid, Rift combat/respawn notices, and Grid thermal status bars, plus enabled `font-variant-numeric: tabular-nums` on live-ticking numeric counters to eliminate vertical and horizontal UI jitter during combat and zone transitions.
+- **Comprehensive Tooltip & Description Audit**: Audited and aligned all First Continuum, Shattered Continuum, and Codex Wiki tooltips/descriptions with live engine math (zero balance changes) — fixing Auto-Armament Priority tooltips, `void_hermit` placed-cell stats (`+140% ATK & HP, +80% Forge`), `#auto-nebula-row` instant-swap wording, Loadout/Blueprint `AFG1`/`AFG2` & Parallel III tooltips, Wall Breaker / Modulator HP & ATK wall-scaling copy, `prism_splitter` throttling and `phase_inverter` (`+4 total` Heat) notes, `prism_start_boost` Astral Fracture Void Shard wording, `brittle_chassis` Mk.III Reactive Barrier details, `phase_storm` `+90%` wording, and adding missing Shattered Continuum hover tooltips on Auto-Nebula, Construct/Enemy cards, and Auto-Budget rows, backed by single-source config constants and automated tooltip guardrail tests.
 
 ## [2.3.0] - 2026-12-12
 
@@ -222,7 +230,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v2.3.0...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v2.3.1...HEAD
+[2.3.1]: https://github.com/mafhcow/aetherforge/compare/v2.3.0...v2.3.1
 [2.3.0]: https://github.com/mafhcow/aetherforge/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/mafhcow/aetherforge/compare/v2.1.2...v2.2.0
 [2.1.2]: https://github.com/mafhcow/aetherforge/compare/v2.1.1...v2.1.2

@@ -14,6 +14,7 @@ import {
   U2_BALANCE,
   U2_FORGE_TIERS,
   U2_ARMAMENTS,
+  U2_AUTO_ARMAMENT_MODES,
   U2_MODULATORS,
   U2_CHASSIS_EVOLUTIONS,
   U2_GRID_NODES,
@@ -618,6 +619,30 @@ export function computeU2Multipliers(state) {
   const overdriveCap = U2_BALANCE.baseOverdriveCap + (c.static_chassis ? 600 : 0);
   const overdriveGenPerSec = U2_BALANCE.baseOverdriveGenPerSec * sector.odMult;
 
+  const breakdown = {
+    veteranEcho: U2_BALANCE.veteranEchoMult,
+    focusCombat: focusEffects.refining,
+    relicCombat: relicCombatMult,
+    gridAtk: grid.atkMult,
+    gridHp: grid.hpMult,
+    thermalHpMult: grid.thermalHpMult,
+    sentinelPower: sentinel.powerMult,
+    sentinelLv12: sentinel.combatLv12Mult,
+    armAtk,
+    armHp,
+    critMult: critAvgMult,
+    modAtk,
+    modHp,
+    chassisAtk: mk2Atk * mk5Both,
+    chassisHp: mk3Hp * mk5Both,
+    zoneMastery,
+    voidCombat,
+    prismCombat,
+    pearlCombat,
+    chalCombat,
+    chalHp,
+  };
+
   return {
     focusEffects,
     grid,
@@ -627,6 +652,7 @@ export function computeU2Multipliers(state) {
     forgeMult,
     atkMult,
     hpMult,
+    breakdown,
     armDmgMitigation,
     armAtkSpeed,
     critChance,
@@ -885,7 +911,7 @@ export function setU2SentinelStance(state, stanceId) {
 
 export function setU2AutoArmamentMode(state, mode) {
   const u2 = state?.u2;
-  if (!u2 || !['balanced', 'offense', 'defense'].includes(mode)) return false;
+  if (!u2 || !U2_AUTO_ARMAMENT_MODES[mode]) return false;
   u2.autoArmamentMode = mode;
   return true;
 }
@@ -897,7 +923,10 @@ export function getU2ConstructStats(state, mults = null) {
   const sStance =
     U2_SENTINEL_STANCES.find((s) => s.id === (u2.sentinel?.stance || 'balanced')) || U2_SENTINEL_STANCES[0];
   const n = u2.rift.constructs || 0;
-  const countFactor = n * (1 + 0.02 * n) * Math.pow(1.055, Math.max(0, n - 45));
+  const countFactor =
+    n *
+    (1 + U2_BALANCE.constructSynergyPerUnit * n) *
+    Math.pow(U2_BALANCE.constructLateScale, Math.max(0, n - U2_BALANCE.constructLateStart));
   const attack = countFactor * U2_BALANCE.constructBaseAtk * m.atkMult * stance.atkMult * sStance.atkMult;
   const maxHp = countFactor * U2_BALANCE.constructBaseHp * m.hpMult * stance.defMult * sStance.hpMult;
   return { attack, maxHp };
@@ -937,9 +966,10 @@ export function getU2EnemyStats(state, zone = null, cell = null) {
     (archetype ? archetype.atkMult : 1.0) *
     (active === 'astral_gauntlet' ? 2.5 : 1.0);
 
+  const baseZoneHp = U2_BALANCE.enemyHpBase * Math.pow(U2_BALANCE.enemyHpZoneGrowth, z - 1);
+
   const maxHp =
-    U2_BALANCE.enemyHpBase *
-    Math.pow(U2_BALANCE.enemyHpZoneGrowth, z - 1) *
+    baseZoneHp *
     earlyArmor *
     w1 *
     w2 *
@@ -957,10 +987,9 @@ export function getU2EnemyStats(state, zone = null, cell = null) {
     (z >= U2_BALANCE.enemyAtkLateRampZone2 ? U2_BALANCE.enemyAtkLateRampMult2 : 1);
 
   const attack =
-    U2_BALANCE.enemyHpBase *
+    baseZoneHp *
     U2_BALANCE.enemyAtkHpRatio *
     lateAtkRamp *
-    Math.pow(U2_BALANCE.enemyHpZoneGrowth, z - 1) *
     earlyArmor *
     w1 *
     w2 *
@@ -972,7 +1001,24 @@ export function getU2EnemyStats(state, zone = null, cell = null) {
     atkMult *
     sector.atkMult;
 
-  return { maxHp, attack, isBoss, archetype };
+  return {
+    maxHp,
+    attack,
+    isBoss,
+    archetype,
+    walls: {
+      earlyArmor,
+      w1,
+      w2,
+      w3,
+      w4,
+      w5,
+      w6,
+      w7,
+      lateAtkRamp,
+      baseZoneHp,
+    },
+  };
 }
 
 export function buildU2Constructs(state, count = 1) {
@@ -1710,16 +1756,9 @@ function stepU2Automation(state, mults) {
 
   // Auto-Armaments (starts LOCKED until purchased in Void Collapse; respects autoArmamentMode!)
   if ((u2.void.upgrades.auto_armaments || 0) > 0 && auto.armaments && u2.challenges.active !== 'unarmed') {
-    const mode = u2.autoArmamentMode || 'balanced';
-    if (mode === 'offense') {
-      const order = ['astral_edge', 'chrono_thrusters', 'entropy_siphon'];
-      for (const id of order) {
-        let aGuard = 0;
-        while (aGuard < 5 && buyU2Armament(state, id, mults)) aGuard++;
-      }
-    } else if (mode === 'defense') {
-      const order = ['obsidian_aegis', 'entropy_siphon'];
-      for (const id of order) {
+    const modeDef = U2_AUTO_ARMAMENT_MODES[u2.autoArmamentMode] || U2_AUTO_ARMAMENT_MODES.balanced;
+    if (modeDef.strategy === 'priority') {
+      for (const id of modeDef.armamentIds) {
         let aGuard = 0;
         while (aGuard < 5 && buyU2Armament(state, id, mults)) aGuard++;
       }
@@ -1728,11 +1767,11 @@ function stepU2Automation(state, mults) {
       for (let g = 0; g < 10; g++) {
         let bestId = null;
         let bestDust = Infinity;
-        for (const a of U2_ARMAMENTS) {
-          const cost = getU2ArmamentCost(state, a.id, mults);
+        for (const id of modeDef.armamentIds) {
+          const cost = getU2ArmamentCost(state, id, mults);
           if (u2.aether >= cost.aether && u2.voidDust >= cost.dust && cost.dust < bestDust) {
             bestDust = cost.dust;
-            bestId = a.id;
+            bestId = id;
           }
         }
         if (bestId) buyU2Armament(state, bestId, mults);

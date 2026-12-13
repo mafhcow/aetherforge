@@ -1051,7 +1051,8 @@ export function renderRift(state) {
       if (hBanner.textContent !== hInfo.banner) hBanner.textContent = hInfo.banner;
       setTip(hBanner, hInfo.tipTitle, hInfo.tipBody, hInfo.tipFormula);
     } else {
-      hBanner.classList.add('hidden');
+      hBanner.className = 'rift-hazard-banner slot-empty';
+      if (hBanner.textContent !== '\u00A0') hBanner.textContent = '\u00A0';
     }
   }
 
@@ -1123,7 +1124,7 @@ export function renderRift(state) {
   setTip(
     $('auto-nebula-row'),
     'Auto-Nebula Target Zone',
-    'Automatically switches to Relic Nebula upon reaching this Zone (persists across prestiges). Also, queuing Relic Nebula mid-zone keeps you on the current Zone after killing its Boss.',
+    'Automatically switches to Relic Nebula upon reaching this Zone (persists across prestiges). Manual switches to Relic Nebula apply immediately and refresh the current enemy.',
     autoNebZone > 0 ? `Currently set to Zone ${autoNebZone}` : 'Currently Off (enter a Zone number and click Set)'
   );
   for (const st of RIFT_STANCES) {
@@ -1134,17 +1135,37 @@ export function renderRift(state) {
   $('construct-cost').textContent = fmt(state, cCost);
   $('btn-build-construct').disabled = state.aether < cCost;
   $('btn-build-construct-max').disabled = state.aether < cCost;
-  setTip(
-    $('btn-build-construct'),
-    'Deploy Construct (+1)',
-    'Adds 1 Construct to your Rift Squad, boosting total Attack and Max HP (with a +2% squad synergy per Construct).',
-    `Next Cost: ${fmt(state, cCost)} Aether`
-  );
-  setTip(
-    $('btn-build-construct-max'),
-    'Deploy Max Constructs',
-    'Deploys as many Constructs as your current Aether can afford (up to 50 per click).'
-  );
+
+  const curN = state.rift.constructs || 0;
+  const synPer = BALANCE.constructSynergyPerUnit;
+  const curFactor = curN * (1 + synPer * curN);
+  const next1Factor = (curN + 1) * (1 + synPer * (curN + 1));
+  const curStanceObj = RIFT_STANCES.find((s) => s.id === state.rift.stance) || RIFT_STANCES[0];
+  const perFactorAtk = curFactor > 0 ? cStats.attack / curFactor : BALANCE.constructBaseAtk * mults.combatMult * curStanceObj.atkMult * (mults.piercerDmgMult || 1);
+  const perFactorHp = curFactor > 0 ? cStats.maxHp / curFactor : BALANCE.constructBaseHp * mults.combatMult * curStanceObj.defMult * (mults.grid.thermalHpMult || 1);
+  const pct1 = curFactor > 0 ? ((next1Factor / curFactor - 1) * 100).toFixed(1) : '∞';
+  const synPctLbl = Math.round(synPer * 100);
+  const deployDesc = `Deploys +1 Construct to your Rift squad. Squad power scales super-linearly via n × (1 + ${synPer} × n) — each new unit adds base ATK/HP AND boosts all existing Constructs by +${synPctLbl}%!`;
+  const deploy1Formula = `Squad: ${curN} → ${curN + 1} · ATK: ${fmt(state, cStats.attack)} → ${fmt(state, perFactorAtk * next1Factor)} (+${pct1}%) · HP: ${fmt(state, cStats.maxHp)} → ${fmt(state, perFactorHp * next1Factor)} (+${pct1}%) · Cost: ${fmt(state, cCost)} Aether`;
+  setTip($('btn-build-construct'), 'Deploy Construct (+1)', deployDesc, deploy1Formula);
+
+  let maxK = 0;
+  let maxCostTotal = 0;
+  let remA = state.aether;
+  let simCost = cCost;
+  while (maxK < 200 && remA >= simCost && Number.isFinite(simCost) && simCost > 0) {
+    remA -= simCost;
+    maxCostTotal += simCost;
+    maxK++;
+    simCost *= BALANCE.constructCostScale;
+  }
+  const nxtMaxFactor = (curN + maxK) * (1 + synPer * (curN + maxK));
+  const deployMaxFormula =
+    maxK > 0
+      ? `Squad: ${curN} → ${curN + maxK} (+${maxK}) · ATK: ${fmt(state, cStats.attack)} → ${fmt(state, perFactorAtk * nxtMaxFactor)} · HP: ${fmt(state, cStats.maxHp)} → ${fmt(state, perFactorHp * nxtMaxFactor)} · Total: ${fmt(state, maxCostTotal)} Aether`
+      : `Need ${fmt(state, cCost)} Aether for next Construct (Have: ${fmt(state, state.aether)})`;
+  setTip($('btn-build-construct-max'), 'Deploy Max Constructs', deployDesc, deployMaxFormula);
+  setTip($('btn-build-construct').closest('.construct-actions'), 'Deploy Constructs', deployDesc, deploy1Formula);
 
   $('relic-shard-count').textContent = `${fmt(state, state.rift.relicShards, 0)} Shards`;
   const relicData = [
@@ -1600,7 +1621,7 @@ export function renderGrid(state, selectedNodeId, hoveredCell = null) {
       setTip(loadoutBar.querySelector('[data-loadout-load="idle"]'), 'Load "Idle" Circuit', 'Instantly swaps your Resonance Grid to your saved Idle preset (great for thermally stable overnight growth).');
       setTip(loadoutBar.querySelector('[data-loadout-save="idle"]'), 'Save "Idle" Circuit', 'Saves your current Grid layout into the Idle slot. Also powers Parallel Timeline II passively!');
       setTip(loadoutBar.querySelector('[data-loadout-load="harvest"]'), 'Load "Harvest" Circuit', 'Instantly swaps your Resonance Grid to your saved Harvest preset (Shard/Chronon/Incubator farming).');
-      setTip(loadoutBar.querySelector('[data-loadout-save="harvest"]'), 'Save "Harvest" Circuit', 'Saves your current Grid layout into the Harvest slot.');
+      setTip(loadoutBar.querySelector('[data-loadout-save="harvest"]'), 'Save "Harvest" Circuit', 'Saves your current Grid layout into the Harvest slot. Also powers Parallel Timeline III passively!');
       setTip($('btn-grid-copy-bp'), 'Copy Circuit Blueprint', 'Copies your active Resonance Grid as a compact, shareable AFG1 blueprint string to your clipboard.');
       setTip($('btn-grid-paste-bp'), 'Paste Circuit Blueprint', 'Open a dialog to paste and apply an AFG1 circuit blueprint from the Codex Wiki or another player.');
     }
@@ -2515,7 +2536,8 @@ export function renderCombatBreakdown(state) {
   const zone = state.rift.zone;
   const cell = state.rift.cell;
   const n = state.rift.constructs;
-  const countFactor = n * (1 + 0.02 * n);
+  const synPer = BALANCE.constructSynergyPerUnit;
+  const countFactor = n * (1 + synPer * n);
 
   // Construct multiplier factors (matching multipliers.mjs + rift.mjs)
   const perks = state.collapse.perks || {};
@@ -2579,14 +2601,18 @@ export function renderCombatBreakdown(state) {
   if (sig === dom.lastBreakdownSig) return;
   dom.lastBreakdownSig = sig;
 
+  const bdGroup = (title) => `<div class="bd-group-hdr">${title}</div>`;
   $('cb-construct-title').textContent = `Construct Squad (${n} Deployed)`;
   const cRows = [
+    bdGroup('Base & Squad'),
     bdRow('Base per Construct', `${BALANCE.constructBaseAtk} ATK / ${BALANCE.constructBaseHp} HP`),
-    bdRow(`Squad Synergy (${n} × (1 + 0.02×${n}))`, `×${fmt(state, countFactor, 2)}`),
+    bdRow(`Squad Synergy (${n} × (1 + ${synPer}×${n}))`, `×${fmt(state, countFactor, 2)}`),
+    bdGroup('Mid-Run Systems'),
     bdRow(`Refining Focus (Lv.${state.focus.levels.refining || 0})`, `×${fmt(state, refiningMult, 2)}`),
     bdRow('Resonance Grid', `×${fmt(state, gridCombatMult, 2)}`),
-    bdRow('Temporal Incubators', `×${fmt(state, incCombatMult, 2)}`),
     bdRow(`Relic Aether Plating (Lv.${state.rift.relicCombatLvl})`, `×${fmt(state, relicCombatMult, 2)}`),
+    bdGroup('Permanent & Prestige'),
+    bdRow('Temporal Incubators', `×${fmt(state, incCombatMult, 2)}`),
     bdRow(`Tempered Constructs Perk (Lv.${constructPerkLvl})`, `×${fmt(state, constructPerkMult, 2)}`),
     bdRow('Completed Challenges', `×${fmt(state, chalCombatMult, 2)}`),
     bdRow(`Convergence (Chrono Mastery Lv.${meta.chrono_mastery || 0})`, `×${fmt(state, metaCombatMult, 2)}`),
@@ -2596,6 +2622,7 @@ export function renderCombatBreakdown(state) {
     cRows.push(bdRow('Transcendence Upgrades', `×${fmt(state, transCombatMult, 2)}`));
   }
   cRows.push(
+    bdGroup('Stance & Modifiers'),
     bdRow(`Squad Stance (${stance.name})`, `ATK ×${stance.atkMult} / HP ×${stance.defMult}`),
     bdRow(`Rift Piercer (Lv.${mults.piercerLvl})`, `ATK ×${fmt(state, mults.piercerDmgMult, 2)}`),
     bdRow(

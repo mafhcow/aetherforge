@@ -967,6 +967,8 @@ button {
 .rift-hazard-banner {
   margin-bottom: 10px;
   padding: 7px 11px;
+  min-height: 36px;
+  line-height: 1.3;
   border-radius: 8px;
   font-size: 12px;
   font-weight: 700;
@@ -974,6 +976,13 @@ button {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+.rift-hazard-banner.slot-empty {
+  visibility: hidden;
+  pointer-events: none;
+  border-color: transparent;
+  background: transparent;
 }
 
 .rift-hazard-banner.hazard-solar {
@@ -1034,8 +1043,24 @@ button {
 .combatant-head {
   display: flex;
   justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 20px;
   font-size: 12px;
   margin-bottom: 6px;
+}
+
+.combatant-head > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.combatant-head > span:last-child {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .combatant-clickable {
@@ -1067,8 +1092,9 @@ button {
 }
 
 /* COMBAT BREAKDOWN MODAL */
-.modal-wide {
-  max-width: 780px;
+.modal.modal-wide {
+  width: min(94vw, 880px);
+  max-width: 880px;
   max-height: 86vh;
   overflow-y: auto;
 }
@@ -1162,6 +1188,71 @@ button {
   color: var(--cyan);
 }
 
+.bd-group-hdr {
+  margin-top: 8px;
+  padding: 3px 0 2px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--cyan);
+  border-bottom: 1px solid rgba(56, 189, 248, 0.22);
+}
+
+body.universe-2 .bd-group-hdr {
+  color: #e879f9;
+  border-bottom-color: rgba(232, 121, 249, 0.25);
+}
+
+.bd-group-hdr:first-child {
+  margin-top: 0;
+}
+
+.bd-cols-hdr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 74px 74px;
+  gap: 6px;
+  padding: 2px 0 4px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+}
+
+.bd-cols-hdr span:not(:first-child) {
+  text-align: right;
+}
+
+.breakdown-row.bd-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 74px 74px;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.breakdown-row.bd-pair .bd-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bd-val.atk-col {
+  color: #fde68a;
+}
+
+.bd-val.hp-col {
+  color: #bae6fd;
+}
+
+@media (max-width: 540px) {
+  .bd-cols-hdr,
+  .breakdown-row.bd-pair {
+    grid-template-columns: minmax(0, 1fr) 64px 64px;
+    gap: 4px;
+  }
+}
+
 .bd-val.good {
   color: #6ee7b7;
 }
@@ -1201,6 +1292,10 @@ button {
   font-weight: 800;
   color: var(--amber);
   padding: 4px 8px;
+  min-width: 94px;
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
   border-radius: 6px;
   background: rgba(245, 158, 11, 0.14);
 }
@@ -1264,7 +1359,21 @@ button {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+  min-height: 28px;
   margin-bottom: 8px;
+}
+
+#grid-anomaly-label {
+  min-height: 42px;
+  line-height: 1.35;
+}
+
+.res-val,
+.res-rate,
+.hp-text,
+#rift-zone-title,
+.tier-prod {
+  font-variant-numeric: tabular-nums;
 }
 
 .loadout-bar {
@@ -2652,6 +2761,7 @@ textarea {
 /* UNIVERSE II: BOSS ARCHETYPES, SENTINEL TACTICAL AURA & AUTO-ARMAMENT PRIORITY */
 .u2-boss-arch-row {
   margin-top: 6px;
+  min-height: 24px;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;

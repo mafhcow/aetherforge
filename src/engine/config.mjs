@@ -3,7 +3,7 @@
  * Tuned and verified via sim/simulate.mjs across a 100-day human-schedule simulation.
  */
 
-export const GAME_VERSION = '2.3.0';
+export const GAME_VERSION = '2.3.1';
 export const SAVE_VERSION = 6;
 
 export const FORGE_TIERS = [
@@ -265,7 +265,7 @@ export const RIFT_STANCES = [
     atkMult: 0.75,
     defMult: 0.75,
     lootMult: 2.0,
-    desc: '0.75× Atk/Def, 2.0× Relic Shards.',
+    desc: '0.75× Atk/Def, 2.0× Relic Shards & Dust.',
   },
 ];
 
@@ -288,7 +288,7 @@ export const RIFT_SECTORS = [
     lootMult: 2.8,
     zoneSkip: 0,
     odMult: 1.5,
-    desc: 'Safe idle farm sector: 0.85× enemies, 2.8× Relic Shards, +50% Overdrive charge (loops current Zone).',
+    desc: 'Safe idle farm sector: 0.85× enemies, 2.8× Relic Shards & Dust, +50% Overdrive charge (loops current Zone; applies immediately).',
   },
   {
     id: 'breach',
@@ -934,6 +934,7 @@ export const BALANCE = {
   constructCostScale: 1.68,
   constructBaseAtk: 4.5,
   constructBaseHp: 28,
+  constructSynergyPerUnit: 0.02,
 
   // Relic Upgrades
   relicUpgradeBaseCost: 14,

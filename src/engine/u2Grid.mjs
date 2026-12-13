@@ -15,7 +15,11 @@
  *  - Structured SVG synergy links: { amp, diag, line, mirror, chill, thermal, bridge, invert, diagMirror }.
  */
 
-import { U2_GRID_NODES } from './u2Config.mjs';
+import {
+  U2_GRID_NODES,
+  VOID_HERMIT_ISOLATED_BONUS,
+  U2_PARALLEL_CIRCUIT_WEIGHTS,
+} from './u2Config.mjs';
 
 const U2_MAX_CELLS = 49;
 
@@ -379,13 +383,13 @@ function evaluateSingleU2Grid(cells, dim, globalGridMult = 1.0, activeChallenge 
     if (node.isHermit) {
       if (orthoOccupied === 0) {
         hermitIsolated[cellIdx] = true;
-        atkAdd += 1.40 * pwr;
-        hpAdd += 1.40 * pwr;
-        forgeAdd += 0.80 * pwr;
+        atkAdd += VOID_HERMIT_ISOLATED_BONUS.combatBonus * pwr;
+        hpAdd += VOID_HERMIT_ISOLATED_BONUS.combatBonus * pwr;
+        forgeAdd += VOID_HERMIT_ISOLATED_BONUS.forgeBonus * pwr;
       } else {
-        atkAdd += 0.25 * pwr;
-        hpAdd += 0.25 * pwr;
-        forgeAdd += 0.25 * pwr;
+        atkAdd += VOID_HERMIT_ISOLATED_BONUS.crowdedCombat * pwr;
+        hpAdd += VOID_HERMIT_ISOLATED_BONUS.crowdedCombat * pwr;
+        forgeAdd += VOID_HERMIT_ISOLATED_BONUS.crowdedForge * pwr;
       }
     }
     if (node.isInverter && inverterHasCryo[cellIdx]) {
@@ -532,7 +536,7 @@ export function evaluateU2Grid(stateOrU2, globalGridMult = 1.0) {
     activeLoadout !== 'idle' &&
     Array.isArray(idleCells) &&
     idleCells.some(Boolean)
-      ? 0.50
+      ? U2_PARALLEL_CIRCUIT_WEIGHTS.idle
       : 0;
 
   const parallelHarvestWeight =
@@ -540,7 +544,7 @@ export function evaluateU2Grid(stateOrU2, globalGridMult = 1.0) {
     activeLoadout !== 'harvest' &&
     Array.isArray(harvestCells) &&
     harvestCells.some(Boolean)
-      ? 0.40
+      ? U2_PARALLEL_CIRCUIT_WEIGHTS.harvest
       : 0;
 
   if (parallelIdleWeight > 0 || parallelHarvestWeight > 0) {

@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { createInitialState } from '../src/engine/state.mjs';
 import {
@@ -95,8 +98,18 @@ import {
   TELEMETRY_MAX_PAST_CYCLES,
 } from '../src/engine/engine.mjs';
 import { evaluateGrid } from '../src/engine/grid.mjs';
+import * as CONFIG from '../src/engine/config.mjs';
 import { ETERNITY_MILESTONES } from '../src/engine/config.mjs';
-import { U2_GRID_NODES, U2_ARMAMENTS, U2_MODULATORS } from '../src/engine/u2Config.mjs';
+import * as U2_CONFIG from '../src/engine/u2Config.mjs';
+import {
+  U2_GRID_NODES,
+  U2_ARMAMENTS,
+  U2_AUTO_ARMAMENT_MODES,
+  U2_MODULATORS,
+  VOID_HERMIT_ISOLATED_BONUS,
+  U2_PARALLEL_CIRCUIT_WEIGHTS,
+} from '../src/engine/u2Config.mjs';
+import { PHASES as WIKI_PHASES, WIKI_TOPICS } from '../src/wiki/wikiData.mjs';
 import { formatNumber } from '../src/engine/format.mjs';
 import { migrateSaveState } from '../src/engine/migrations.mjs';
 import {
@@ -2458,4 +2471,135 @@ test('Shattered Continuum wall-coupled Enemy ATK stays strictly proportional to 
     Math.abs((z150After.attack / z150After.maxHp) - (z150Before.attack / z150Before.maxHp)) < 1e-9,
     'Wall Breaker must preserve exact ATK/HP proportionality'
   );
+
+  // computeU2Multipliers().breakdown & getU2EnemyStats().walls contract checks
+  assert.ok(z150After.walls && z150After.walls.baseZoneHp > 0 && z150After.walls.w5 > 1 && z150After.walls.lateAtkRamp === 2.5);
+  s.u2.armaments.astral_edge = 5;
+  s.u2.armaments.obsidian_aegis = 5;
+  s.u2.armaments.chrono_thrusters = 4;
+  s.u2.modulators.strike_mod = 3;
+  s.u2.modulators.bulwark_mod = 3;
+  s.u2.rift.maxZoneRun = 50;
+  const m = computeU2Multipliers(s);
+  const b = m.breakdown;
+  const prodAtk = b.veteranEcho * b.focusCombat * b.gridAtk * b.sentinelPower * b.sentinelLv12 * b.relicCombat * b.armAtk * b.modAtk * b.critMult * b.chassisAtk * b.zoneMastery * b.voidCombat * b.prismCombat * b.pearlCombat * b.chalCombat;
+  const prodHp = b.veteranEcho * b.focusCombat * b.gridHp * b.sentinelPower * b.sentinelLv12 * b.relicCombat * b.armHp * b.modHp * b.chassisHp * b.zoneMastery * b.voidCombat * b.prismCombat * b.pearlCombat * b.chalCombat * b.chalHp;
+  assert.ok(Math.abs(prodAtk - m.atkMult) / m.atkMult < 1e-9, 'breakdown ATK product must match atkMult exactly');
+  assert.ok(Math.abs(prodHp - m.hpMult) / m.hpMult < 1e-9, 'breakdown HP product must match hpMult exactly');
+  assert.equal(b.thermalHpMult, m.grid.thermalHpMult);
+});
+
+test('Automated Tooltip & Copy Guardrails: single-source constants, non-empty descriptions, zero meta/internal jargon or broken templates', () => {
+  const BANNED_COPY = [
+    { re: /\bU[12]\b/, label: 'internal U1/U2 shorthand' },
+    { re: /\bUniverse\s+(?:I|II|1|2)\b/i, label: 'internal Universe I/II name' },
+    { re: /\b90-day\b/i, label: 'meta 90-day horizon' },
+    { re: /\b3-month\b/i, label: 'meta 3-month horizon' },
+    { re: /\bthree-month\b/i, label: 'meta three-month horizon' },
+    { re: /\bundefined\b/, label: 'broken undefined literal' },
+    { re: /\bNaN\b/, label: 'broken NaN literal' },
+    { re: /\[object Object\]/, label: 'broken [object Object] literal' },
+  ];
+
+  const assertCleanCopy = (text, source) => {
+    assert.equal(typeof text, 'string', `${source} must be a string`);
+    assert.ok(text.trim().length > 0, `${source} must be non-empty`);
+    for (const { re, label } of BANNED_COPY) {
+      assert.ok(!re.test(text), `${source} contains banned ${label}: "${text}"`);
+    }
+  };
+
+  // 1. Single-source constants integrity
+  const validArmIds = new Set(U2_ARMAMENTS.map((a) => a.id));
+  for (const [modeKey, modeDef] of Object.entries(U2_AUTO_ARMAMENT_MODES)) {
+    assert.ok(Array.isArray(modeDef.armamentIds) && modeDef.armamentIds.length > 0, `U2_AUTO_ARMAMENT_MODES.${modeKey} must list armamentIds`);
+    for (const aid of modeDef.armamentIds) {
+      assert.ok(validArmIds.has(aid), `U2_AUTO_ARMAMENT_MODES.${modeKey} references unknown armament "${aid}"`);
+    }
+  }
+  assert.deepEqual(
+    new Set(U2_AUTO_ARMAMENT_MODES.balanced.armamentIds),
+    validArmIds,
+    'U2_AUTO_ARMAMENT_MODES.balanced must cover all U2_ARMAMENTS'
+  );
+  assert.ok(VOID_HERMIT_ISOLATED_BONUS.combatBonus > 0 && VOID_HERMIT_ISOLATED_BONUS.forgeBonus > 0);
+  assert.ok(U2_PARALLEL_CIRCUIT_WEIGHTS.idle > 0 && U2_PARALLEL_CIRCUIT_WEIGHTS.harvest > 0);
+
+  // 2. Every First Continuum & Shattered Continuum config entry has a non-empty, clean `desc`
+  const configCollections = [
+    ['FORGE_TIERS', CONFIG.FORGE_TIERS],
+    ['FOCUS_CHANNELS', CONFIG.FOCUS_CHANNELS],
+    ['RIFT_STANCES', CONFIG.RIFT_STANCES],
+    ['RIFT_SECTORS', CONFIG.RIFT_SECTORS],
+    ['GRID_NODES', Object.values(CONFIG.GRID_NODES)],
+    ['INCUBATORS', CONFIG.INCUBATORS],
+    ['COLLAPSE_PERKS', CONFIG.COLLAPSE_PERKS],
+    ['CHALLENGES', CONFIG.CHALLENGES],
+    ['CONVERGENCE_UPGRADES', CONFIG.CONVERGENCE_UPGRADES],
+    ['ETERNITY_UPGRADES', CONFIG.ETERNITY_UPGRADES],
+    ['ETERNITY_MILESTONES', CONFIG.ETERNITY_MILESTONES],
+    ['TRANSCENDENCE_UPGRADES', CONFIG.TRANSCENDENCE_UPGRADES],
+    ['TRANSCENDENCE_MILESTONES', CONFIG.TRANSCENDENCE_MILESTONES],
+    ['U2_FORGE_TIERS', U2_CONFIG.U2_FORGE_TIERS],
+    ['U2_ARMAMENTS', U2_CONFIG.U2_ARMAMENTS],
+    ['U2_MODULATORS', U2_CONFIG.U2_MODULATORS],
+    ['U2_CHASSIS_EVOLUTIONS', U2_CONFIG.U2_CHASSIS_EVOLUTIONS],
+    ['U2_GRID_NODES', Object.values(U2_CONFIG.U2_GRID_NODES)],
+    ['U2_BOSS_ARCHETYPES', U2_CONFIG.U2_BOSS_ARCHETYPES],
+    ['U2_SENTINEL_STANCES', U2_CONFIG.U2_SENTINEL_STANCES],
+    ['U2_SENTINEL_MILESTONES', U2_CONFIG.U2_SENTINEL_MILESTONES],
+    ['U2_VOID_UPGRADES', U2_CONFIG.U2_VOID_UPGRADES],
+    ['U2_VOID_MILESTONES', U2_CONFIG.U2_VOID_MILESTONES],
+    ['U2_PRISM_UPGRADES', U2_CONFIG.U2_PRISM_UPGRADES],
+    ['U2_PRISM_MILESTONES', U2_CONFIG.U2_PRISM_MILESTONES],
+    ['U2_PEARL_UPGRADES', U2_CONFIG.U2_PEARL_UPGRADES],
+    ['U2_PEARL_MILESTONES', U2_CONFIG.U2_PEARL_MILESTONES],
+    ['U2_CHALLENGES', U2_CONFIG.U2_CHALLENGES],
+  ];
+  for (const [colName, items] of configCollections) {
+    assert.ok(Array.isArray(items) && items.length > 0, `${colName} must be non-empty`);
+    for (const item of items) {
+      const label = `${colName}[${item.id ?? item.name}]`;
+      assertCleanCopy(item.desc, `${label}.desc`);
+      if (item.rewardDesc) assertCleanCopy(item.rewardDesc, `${label}.rewardDesc`);
+      if (item.title) assertCleanCopy(item.title, `${label}.title`);
+      if (item.name) assertCleanCopy(item.name, `${label}.name`);
+    }
+  }
+
+  // 3. Wiki prose & phase summaries
+  for (const ph of WIKI_PHASES) {
+    assertCleanCopy(ph.name, `WIKI_PHASES[${ph.id}].name`);
+    assertCleanCopy(ph.summary, `WIKI_PHASES[${ph.id}].summary`);
+  }
+  for (const topic of WIKI_TOPICS) {
+    assertCleanCopy(topic.title, `WIKI_TOPICS[${topic.id}].title`);
+    if (topic.summary) assertCleanCopy(topic.summary, `WIKI_TOPICS[${topic.id}].summary`);
+    for (const sec of topic.sections || []) {
+      if (sec.heading) assertCleanCopy(sec.heading, `WIKI_TOPICS[${topic.id}].section.heading`);
+      if (Array.isArray(sec.paragraphs)) {
+        for (const p of sec.paragraphs) assertCleanCopy(p, `WIKI_TOPICS[${topic.id}].paragraph`);
+      }
+      if (Array.isArray(sec.bullets)) {
+        for (const b of sec.bullets) assertCleanCopy(b, `WIKI_TOPICS[${topic.id}].bullet`);
+      }
+      if (sec.tip) assertCleanCopy(sec.tip, `WIKI_TOPICS[${topic.id}].tip`);
+    }
+  }
+
+  // 4. Static HTML tooltip attributes (index.html) & JS setTip(...) literals (renderers.mjs, u2Renderers.mjs)
+  const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const html = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
+  const attrRe = /\b(?:data-tooltip|data-tooltip-detail|data-tooltip-formula|title)="([^"]*)"/g;
+  let m;
+  while ((m = attrRe.exec(html)) !== null) {
+    if (m[1].trim()) assertCleanCopy(m[1], 'index.html tooltip attribute');
+  }
+  for (const rel of ['src/ui/renderers.mjs', 'src/ui/u2Renderers.mjs']) {
+    const src = fs.readFileSync(path.join(rootDir, rel), 'utf8');
+    const tipCallRe = /setTip\([^,]+,\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1/g;
+    while ((m = tipCallRe.exec(src)) !== null) {
+      if (m[2].trim()) assertCleanCopy(m[2], `${rel} setTip()`);
+    }
+  }
 });

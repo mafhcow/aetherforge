@@ -37,6 +37,9 @@ export const U2_BALANCE = {
   constructCostScale: 1.78,
   constructBaseAtk: 4.0,
   constructBaseHp: 30.0,
+  constructSynergyPerUnit: 0.02,
+  constructLateStart: 45,
+  constructLateScale: 1.055,
 
   // Relic Upgrades (run-long Relic Shard enhancements)
   relicUpgradeBaseCost: 16,
@@ -238,6 +241,39 @@ export const U2_ARMAMENTS = [
   },
 ];
 
+export const U2_AUTO_ARMAMENT_MODES = {
+  balanced: {
+    id: 'balanced',
+    label: 'Balanced',
+    strategy: 'cheapest',
+    armamentIds: ['astral_edge', 'obsidian_aegis', 'chrono_thrusters', 'entropy_siphon'],
+  },
+  offense: {
+    id: 'offense',
+    label: 'Offense',
+    strategy: 'priority',
+    armamentIds: ['astral_edge', 'chrono_thrusters', 'entropy_siphon'],
+  },
+  defense: {
+    id: 'defense',
+    label: 'Defense',
+    strategy: 'priority',
+    armamentIds: ['obsidian_aegis', 'entropy_siphon'],
+  },
+};
+
+export const VOID_HERMIT_ISOLATED_BONUS = {
+  combatBonus: 1.40,
+  forgeBonus: 0.80,
+  crowdedCombat: 0.25,
+  crowdedForge: 0.25,
+};
+
+export const U2_PARALLEL_CIRCUIT_WEIGHTS = {
+  idle: 0.50,
+  harvest: 0.40,
+};
+
 export const U2_MODULATORS = [
   {
     id: 'strike_mod',
@@ -250,7 +286,7 @@ export const U2_MODULATORS = [
     basePrisms: 100,
     prismScale: 1.45,
     maxLevel: 60,
-    desc: '1.18× Construct Attack per level and weakens the Phase XIV Resonance Wall (Z80–109). Resets on Reckoning.',
+    desc: '1.18× Construct Attack per level and weakens the Phase XIV Resonance Wall (Z80–109) enemy HP & ATK (uses avg of Strike & Bulwark lv). Resets on Reckoning.',
   },
   {
     id: 'bulwark_mod',
@@ -263,7 +299,7 @@ export const U2_MODULATORS = [
     basePrisms: 100,
     prismScale: 1.45,
     maxLevel: 60,
-    desc: '1.18× Construct Max HP per level and weakens the Phase XIV Resonance Wall (Z80–109). Resets on Reckoning.',
+    desc: '1.18× Construct Max HP per level and weakens the Phase XIV Resonance Wall (Z80–109) enemy HP & ATK (uses avg of Strike & Bulwark lv). Resets on Reckoning.',
   },
   {
     id: 'flux_mod',
@@ -413,7 +449,7 @@ export const U2_GRID_NODES = {
     heat: 2,
     maxCopies: 3,
     diagBoost: 0.35,
-    desc: 'Boosts all 4 diagonally adjacent nodes by +35% (can buff Void Hermit without breaking isolation!). [Heat: +2]',
+    desc: 'Boosts all 4 diagonally adjacent nodes by +35% (can buff Void Hermit without breaking isolation!). Halved if Thermally Throttled (Heat >= +6). [Heat: +2]',
   },
   echo_prism: {
     id: 'echo_prism',
@@ -469,7 +505,7 @@ export const U2_GRID_NODES = {
     heat: 2,
     maxCopies: 2,
     isInverter: true,
-    desc: 'Thermal Polarity (+2 Heat): If orthogonally adjacent to a Cryo Sink, grants +55% Forge & Construct Power; otherwise absorbs -1 Heat from each orthogonal hot neighbor (adds +2 self Heat).',
+    desc: 'Thermal Polarity (+2 Heat): If orthogonally adjacent to a Cryo Sink, grants +55% Forge & Construct Power; otherwise absorbs -1 Heat from each orthogonal hot neighbor (adds +2 extra Heat, +4 total).',
   },
   void_bridge: {
     id: 'void_bridge',
@@ -724,7 +760,7 @@ export const U2_PRISM_UPGRADES = [
   {
     id: 'void_wall_breaker',
     name: 'Void Wall Breaker',
-    desc: 'Reduces Astral Rift enemy HP wall bases beyond Zone 45, and grants 2.35× Construct Power per level.',
+    desc: 'Reduces the Phase XIII Astral Fracture Wall (Z45–79) enemy HP & ATK scaling, and grants 2.35× Construct Power per level.',
     baseCost: 3,
     costScale: 5.55,
     maxLevel: 35,
@@ -767,7 +803,7 @@ export const U2_PRISM_MILESTONES = [
     count: 3,
     id: 'prism_start_boost',
     title: '3 Astral Fractures: Prismatic Surge',
-    desc: 'Start every Shattered Continuum run with 1e6 Astral Aether and 100 Void Shards.',
+    desc: 'Start every run with 1e6 Astral Aether, and start every Astral Fracture with 100 Void Shards.',
   },
 ];
 
@@ -783,7 +819,7 @@ export const U2_PEARL_UPGRADES = [
   {
     id: 'astral_wall_breaker',
     name: 'Astral Wall Breaker',
-    desc: 'Reduces Astral Rift enemy HP wall bases across Phases XV–XVIII (Z110–Z200), and grants 2.75× Construct Power per level.',
+    desc: 'Reduces Astral Rift enemy HP & ATK wall bases across Phases XV–XVIII (Z110–Z200), and grants 2.75× Construct Power per level.',
     baseCost: 3,
     costScale: 5.75,
     maxLevel: 50,
@@ -887,7 +923,7 @@ export const U2_CHALLENGES = [
     name: 'Astral Trial: Brittle Chassis',
     unlockZone: 25,
     goalZone: 30,
-    desc: 'Construct HP is halved (0.5×) and Reactive Barrier regen is disabled. Clear Zone 30.',
+    desc: 'Construct HP is halved (0.5×) and Mk.III Reactive Barrier (2.2× HP & regen) is disabled. Clear Zone 30.',
     rewardDesc: 'Permanent 2.0× Construct HP & +15% Void Shards.',
   },
   {

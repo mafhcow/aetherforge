@@ -1,14 +1,14 @@
 ---
 name: aetherforge-dev
 description: >-
-  Topline development guide, architecture rules, and balance-testing workflow for Aetherforge.
-  Activate whenever adding features, refactoring modules, tuning game balance, fixing bugs,
-  or updating documentation in the Aetherforge incremental game repository.
+  Topline development guide, architecture rules, tooltip-integrity guardrails, and balance-testing
+  workflow for Aetherforge. Activate whenever adding features, refactoring modules, tuning game
+  balance, fixing bugs, or updating documentation in the Aetherforge incremental game repository.
 ---
 
 # Aetherforge Development Skill
 
-Use this skill as the authoritative engineering runbook for developing and evolving **Aetherforge** (10-Phase ~3-Month Edition, Save Schema `v5`). As the project grows and expectations evolve, agents are encouraged to update this skill and `docs/` alongside code changes so documentation never drifts from reality.
+Use this skill as the authoritative engineering runbook for developing and evolving **Aetherforge** (18-Phase Dual-Continuum Edition: Phases I–X **First Continuum** + Phases XI–XVIII **The Shattered Continuum**, Save Schema `v6`). As the project grows and expectations evolve, agents are encouraged to update this skill and `docs/` alongside code changes so documentation never drifts from reality.
 
 ---
 
@@ -17,54 +17,77 @@ Use this skill as the authoritative engineering runbook for developing and evolv
 1. **Zero-Dependency Native ES Modules**: Keep the project runnable directly in Node 20+ and modern browsers (`type="module"`) without requiring a bundler, unless the user explicitly chooses to introduce a build pipeline.
 2. **Strict Engine / UI Boundary**:
    - `src/engine/` must remain **pure, deterministic, and DOM-free**. Never reference `window`, `document`, `setInterval`, `Date.now()` inside `tick()`, or `Math.random()` inside engine simulation logic.
-   - Only `src/engine/save.mjs` touches `document.cookie` / `localStorage`, and it must accept an injectable `doc` parameter for Node unit tests.
-   - `src/ui/renderers.mjs` must only **read** state and update DOM; state mutations happen exclusively via engine action functions called from `src/ui/app.mjs`.
-3. **Persistent-DOM Rendering & Progressive Disclosure**:
+   - Only `src/engine/save.mjs` touches `document.cookie` / `localStorage`, and `src/engine/telemetry.mjs` persists per-layer analytics exclusively to `localStorage` (**0 cookie bytes**); both must accept injectable storage/document parameters for Node unit tests.
+   - `src/ui/renderers.mjs` and `src/ui/u2Renderers.mjs` must only **read** state and update DOM; state mutations happen exclusively via engine action functions called from `src/ui/app.mjs`.
+3. **Persistent-DOM Rendering, Zero-Jitter Layout & Progressive Disclosure**:
    - NEVER overwrite interactive button containers with `.innerHTML` on the 50ms (`20 FPS`) tick loop — doing so breaks human clicks, 200ms holds, and live tooltips. Create elements once and patch text/classes/attributes in place.
-   - Keep far-future locked items uncluttered using `.hidden` progressive disclosure (show all unlocked items + at most the next 2 locked items) and maintain responsive side-panel support down to `420px` width.
+   - **Zero-Jitter Layout Stabilization**: Reserve stable vertical heights (`min-height` and `.slot-empty` with `visibility: hidden; pointer-events: none` instead of `display: none` toggling) for Rift Enemy/Boss headers, Shattered Continuum Boss archetype previews, First Continuum Spatial Boss Hazard banners in both Rift and Grid, Rift combat/respawn notices, and Grid thermal status bars so elements below never jump (`Δ0px`) during combat or zone transitions.
+   - Apply `font-variant-numeric: tabular-nums` to all live-ticking numeric counters (header resources, rates, HP bars, respawn timers, ATK/DPS readouts, tier production) to eliminate horizontal micro-jitter.
+   - Keep far-future locked items uncluttered using `.hidden` progressive disclosure (show all unlocked items + at most the next 2 locked items) and maintain responsive side-panel support with **0 horizontal overflow** down to `480×800`.
    - Tooltips (`src/ui/tooltip.mjs`) use a `500ms` (`0.5s`) hover delay and call `refreshTooltip()` each render tick so visible tooltips stay live without flickering.
 4. **Single Source of Truth for Balance**:
-   - All numeric constants, cost curves, unlock thresholds, tiers, perks, grid nodes, incubators, challenges, and prestige upgrades live in `src/engine/config.mjs`.
-   - Never duplicate cost/multiplier formulas in UI code — always import selectors from `src/engine/engine.mjs` (or `multipliers.mjs` / `rift.mjs` / `prestige.mjs`).
-5. **Strict Forward-Only Save Compatibility (NON-NEGOTIABLE)**:
+   - All numeric constants, cost curves, unlock thresholds, tiers, perks, grid nodes, incubators, armaments, modulators, sentinel milestones, challenges, and prestige upgrades live in `src/engine/config.mjs` (First Continuum) and `src/engine/u2Config.mjs` (Shattered Continuum).
+   - Never duplicate cost, wall, or multiplier formulas in UI code — always import selectors and breakdown objects from `src/engine/engine.mjs`, `multipliers.mjs`, `rift.mjs`, `prestige.mjs`, `u2Engine.mjs`, and `u2Grid.mjs`.
+5. **Tooltip & Copy Integrity Rule (NON-NEGOTIABLE)**:
+   - **Derive, Never Hardcode**: UI tooltips and modals MUST derive balance numbers, bonus percentages, and item lists from shared engine/config constants and selectors (e.g., `computeMultipliers()`, `computeU2Multipliers().breakdown`, `getU2EnemyStats().walls`, `U2_AUTO_ARMAMENT_MODES`, `VOID_HERMIT_ISOLATED_BONUS`) instead of hardcoding values that drift on balance edits.
+   - **Co-Located Updates**: Whenever a mechanic, formula, softcap, cap, unlock condition, or reset rule changes in `src/engine/`, update its config `desc`, UI tooltips (`index.html`, `src/ui/renderers.mjs`, `src/ui/u2Renderers.mjs`, `src/ui/tutorials.mjs`), and Codex Wiki (`src/wiki/wikiData.mjs`) in the **same change**.
+   - **`"Clear Zone X"` vs `"Reach Zone X"` Precision**: Match wording strictly to the underlying condition in code — use `"Clear Zone X"` for `maxZoneRun >= X` / `maxZoneAll >= X` / `zone > X` checks, and reserve `"Reach Zone X"` strictly for arrival checks (`zone >= X`, e.g., Auto-Nebula).
+   - **Concise Surface, Formula-Rich Hover**: Keep primary labels/cards clean and scannable; surface exact formulas, scaling notes, and `Now → Next` previews in hover tooltips (`0.5s` delay) or the grouped Combat Breakdown Modal.
+   - **Zero Internal/Meta Copy**: Player-facing strings (engine `desc`, UI tooltips, tutorials, and Codex Wiki) MUST NEVER contain internal shorthand (`U1`, `U2`, `Universe I`, `Universe II`) or real-world time-horizon labels (`90-day`, `3-month`, `three-month`, `multi-week`). Always use in-flavor naming: **First Continuum** and **The Shattered Continuum**.
+   - **Automated Guardrail Tests**: Keep the Tooltip & Copy Guardrail tests in `test/engine.test.mjs` passing on every change (zero banned internal/meta terms, zero `undefined`/`NaN`/`[object Object]`, valid ID cross-references, and non-empty `desc` on every config entry).
+6. **Strict Forward-Only Save Compatibility (NON-NEGOTIABLE)**:
    - **Updates MUST NEVER break pre-existing player saves** (cookie saves or exported strings from any earlier version).
    - Whenever adding or restructuring state fields:
-     1. Increment `SAVE_VERSION` in `src/engine/config.mjs` (currently `5`).
+     1. Increment `SAVE_VERSION` in `src/engine/config.mjs` (currently `6`).
      2. Add an ordered migration step in `src/engine/migrations.mjs` (`MIGRATIONS[prevVer]`).
      3. Update BOTH `createInitialState()` and `mergeWithDefaults()` in `src/engine/state.mjs`.
-     4. Preserve frozen legacy save fixture tests (`v1`, `v2`, `v3`, `v4`) in `test/engine.test.mjs` verifying migration & ticking.
-   - Keep cookie autosaving chunked (`af_save_0`, `af_save_1`, ...) under 4 KB per cookie, and preserve `AF<ver>:<checksum>:<base64url>` validation in `src/engine/save.mjs`.
-6. **Mandatory Wiki Maintenance (`src/wiki/wikiData.mjs`)**:
-   - The in-game Codex Wiki (`wiki.html`) is **single-source and phase-gated** across **Phases I–X** via `minPhase` tags on topics and sections (plus dynamic reference tables pulled directly from `config.mjs`), with free peeking across all 10 phases.
+     4. Preserve frozen legacy save fixture tests (`v1`, `v2`, `v3`, `v4`, `v5 → v6`) in `test/engine.test.mjs` verifying migration & ticking.
+   - Keep cookie autosaving chunked (`af_save_0`, `af_save_1`, ...) under 4 KB per cookie, keep heavy analytics/telemetry history in `localStorage` only (`telemetry.mjs`), and preserve `AF<ver>:<checksum>:<base64url>` validation in `src/engine/save.mjs`.
+7. **Mandatory Wiki Maintenance (`src/wiki/wikiData.mjs`)**:
+   - The in-game Codex Wiki (`wiki.html`) is **single-source and phase-gated** across **Phases I–XVIII** (`I–X` First Continuum + `XI–XVIII` Shattered Continuum) via `minPhase` tags on topics and sections (plus dynamic reference tables pulled directly from `config.mjs` and `u2Config.mjs`), with free peeking across all 18 phases.
    - **NEVER duplicate articles per phase.** Always add or update `minPhase`-tagged sections inside `src/wiki/wikiData.mjs`.
    - **MUST KEEP UP TO DATE**: Every feature, mechanic, balance shift, or strategy change MUST include a corresponding update to `src/wiki/wikiData.mjs` so the player-facing Wiki never goes stale.
-7. **Branch, Merge & Push Rule (NON-NEGOTIABLE)**:
-   - Perform all future development on `dev` or feature branches — keep `main` clean as the deployed GitHub Pages branch.
+8. **Branch, Merge & Push Rule (NON-NEGOTIABLE)**:
+   - Perform all development on `dev` or feature branches — keep `main` clean as the deployed GitHub Pages branch.
    - **NEVER merge into `main` or push to `origin` unless the user explicitly asks to merge or push.**
-8. **Version & CHANGELOG Rule**:
+9. **Version, Cache-Busting Importmap & CHANGELOG Release Checklist**:
    - Maintain `GAME_VERSION` in `src/engine/config.mjs` in sync with `"version"` in `package.json` (displayed in both the Game header and Wiki header).
-   - Maintain `CHANGELOG.md` in Keep a Changelog format: log ongoing work under `[Unreleased]`, and bump `GAME_VERSION`, `package.json`, and a dated release section in `CHANGELOG.md` whenever cutting a release.
+   - Maintain `CHANGELOG.md` in Keep a Changelog format: log ongoing work under `## [Unreleased]`, and cut a dated release section whenever bumping the version.
+   - **Importmap Cache-Busting (`?v=`)**: Whenever cutting a release, bump the `?v=<version>` query strings across **every** `<script type="importmap">` entry (and CSS/script links) in **both `index.html` and `wiki.html`** — including `telemetry.mjs`, `u2Config.mjs`, `u2Engine.mjs`, `u2Grid.mjs`, `u2Renderers.mjs`, `tutorials.mjs`, etc. — so GitHub Pages browsers never mix cached and new ESM modules.
 
 ---
 
 ## 2. Module Map (Where Code Belongs)
 
-- `src/engine/config.mjs` — Tunable balance data (`SAVE_VERSION = 5`), 14 tiers (`T1`–`T14`), 4 focus channels, 3 rift sectors, 16 grid nodes, 4 incubators, perks, 9 challenges/trials, and Convergence / Eternity / Transcendence upgrades & milestones.
-- `src/engine/state.mjs` — `v5` state shape (36-cell grids & loadouts, `transcendence`, `autoEnabled.relics`, `seenTutorials`), factory, deep-clone, and defaults merger.
-- `src/engine/migrations.mjs` — Ordered forward-only save migrations (`v1 → v2` 3×3→5×5 + loadouts/eternity, `v2 → v3` Thermal Flux, `v3 → v4` 5×5→6×6 + Transcendence + Auto-Relics, `v4 → v5` `seenTutorials` backfill from unlocked milestones).
-- `src/engine/grid.mjs` — Dynamic 3×3 / 4×4 / 5×5 / 6×6 Resonance Grid with Thermal Load & Tempering, Spatial Boss Hazards, Zone Flux Anomalies, Echo Mirrors, Loadouts, Parallel Timeline II (Idle at 35%/65%/80%), and Parallel Timeline III (Harvest at 60% alongside Push & Idle).
-- `src/engine/incubators.mjs` — Multi-hour/overnight Temporal Incubators (over-ripening up to 300% & Eternity auto-harvest).
-- `src/engine/multipliers.mjs` — Pure read-only derivation of all multipliers (`forgeMult`, `combatMult`, `essenceMult`, `coreMult`, `horizonBreakerLvl`, etc.), focus capacities, and Forge math.
-- `src/engine/rift.mjs` — Rift combat, branching Rift Sectors (`core`, `nebula`, `breach`), Construct stats, multi-phase walls (Z9, Z25, Z68, Z100 Cosmic, Z165 Omega), Stances, and Relic Shard upgrades.
-- `src/engine/prestige.mjs` — 4 Prestige layers: Collapse, Convergence, Eternity Horizon (+ Milestones), and Cosmic Transcendence (+ Milestones & Auto-Relics), plus 9 Challenges/Trials.
-- `src/engine/engine.mjs` — `tick()`, `applyOfflineProgress()` (up to 7 days), Forge/Focus/Grid/Loadout/Overdrive actions, and public re-exports.
-- `src/engine/save.mjs` — Checksummed `AF5:...` export/import encoding and chunked cookie persistence.
+### Core Engine (`src/engine/`)
+- `src/engine/config.mjs` — First Continuum balance data (`SAVE_VERSION = 6`, `GAME_VERSION`), 14 tiers (`T1`–`T14`), 4 focus channels, 3 rift sectors, 16 grid nodes, 4 incubators, perks, 9 challenges/trials, and Convergence / Eternity / Transcendence upgrades & milestones.
+- `src/engine/u2Config.mjs` — Shattered Continuum (Phases XI–XVIII) balance data: 8 Astral Tiers (`A1`–`A8`), 4 Void Armaments (`U2_ARMAMENTS`), `U2_AUTO_ARMAMENT_MODES`, 5 Chassis Evolutions (`Mk.I`–`Mk.V`), Astral Sentinel aura stances & milestones, 4 rotating Boss archetypes, 4 Astral Modulators (`U2_MODULATORS`), 16 geometric Astral Circuit nodes (`U2_GRID_NODES`, `VOID_HERMIT_ISOLATED_BONUS`), Void Collapse / Astral Fracture / Singularity Reckoning upgrades & milestones, 7 Walls (`Z15`–`Z200`), and Cosmic Trials.
+- `src/engine/state.mjs` — `v6` dual-continuum state shape (First Continuum 36-cell grids + `u2` Shattered Continuum 49-cell grids, loadouts, armaments, modulators, sentinel, prestiges, `activeUniverse`, `seenTutorials`), factory, deep-clone, and defaults merger.
+- `src/engine/migrations.mjs` — Ordered forward-only save migrations (`v1 → v2` 3×3→5×5 + loadouts/eternity, `v2 → v3` Thermal Flux, `v3 → v4` 5×5→6×6 + Transcendence + Auto-Relics, `v4 → v5` `seenTutorials` backfill, `v5 → v6` Shattered Continuum `u2` sub-state initialization).
+- `src/engine/grid.mjs` — First Continuum dynamic 3×3 / 4×4 / 5×5 / 6×6 Resonance Grid with Thermal Load & Tempering, Spatial Boss Hazards, Zone Flux Anomalies, Echo Mirrors, `AFG1:` blueprints, Loadouts, and Parallel Timelines II & III.
+- `src/engine/u2Grid.mjs` — Shattered Continuum 3×3 through 7×7 Astral Thermal Circuit with two-sided Thermal Load (Overheat penalty + Thermal Throttling at `Heat >= +6` vs Cryo-Superconductivity at `Heat <= -3` to `-6`), 16 geometric nodes (Cryo Sinks, Void Hermits, Diagonal Prisms, Line Resonators, Phase Inverters, Void Bridges, Sentinel Beacons, Entropy Hearts), `AFG2:` blueprints, and Parallel Astral Circuits II & III.
+- `src/engine/incubators.mjs` — First Continuum multi-hour/overnight Temporal Incubators (over-ripening up to 300% & Eternity auto-harvest).
+- `src/engine/multipliers.mjs` — Pure read-only derivation of First Continuum multipliers (`forgeMult`, `combatMult`, `essenceMult`, `coreMult`, etc.), focus capacities, and Forge math.
+- `src/engine/rift.mjs` — First Continuum Rift combat, branching Rift Sectors (`core`, `nebula` instant swap, `breach`), Construct stats, multi-phase walls (Z9, Z25, Z68, Z100, Z165), Stances, and Relic Shard upgrades.
+- `src/engine/prestige.mjs` — First Continuum 4 Prestige layers (Collapse, Convergence, Eternity Horizon, Cosmic Transcendence) and 9 Challenges/Trials.
+- `src/engine/u2Engine.mjs` — Shattered Continuum tick, Forge, Construct scaling (including post-45 scaling), wall-coupled Enemy HP & ATK scaling (`enemyAtkHpRatio`), 4 rotating Boss archetypes, Void Armaments & Auto-Armaments, Astral Modulators & Auto-Modulators, Astral Sentinel (first-Boss-clear XP gating), Void Collapse / Astral Fracture / Singularity Reckoning prestiges, and `computeU2Multipliers(state)` / `getU2EnemyStats(state)` breakdowns.
+- `src/engine/telemetry.mjs` — Unified Per-Layer Prestige Cycle Analytics (`localStorage`-only, 0 cookie bytes): tracks continuous `cycleSec`, `subCount`, `◆` sub-prestige markers, and up to 20 archived cycles per Prestige layer across both Continua.
+- `src/engine/format.mjs` — Shared number, duration, and rate formatting helpers.
+- `src/engine/engine.mjs` — Unified `tick()` dispatcher, `applyOfflineProgress()` (up to 7 days), Forge/Focus/Grid/Loadout/Overdrive actions, continuum switching, and public re-exports.
+- `src/engine/save.mjs` — Checksummed `AF6:...` export/import encoding and chunked cookie persistence.
+
+### UI & Codex Wiki (`src/ui/`, `src/wiki/`)
 - `src/ui/tooltip.mjs` — 0.5s delayed singleton tooltip with live `refreshTooltip()`.
-- `src/ui/renderers.mjs` — Persistent-DOM panel renderers (consolidated 5-tab layout + Rift/Prestige sub-tabs), progressive disclosure (unlocked + next 2 locked), Automation Status Strip, Buy Max controls, and live Rift Combat Breakdown Modal.
-- `src/ui/app.mjs` — App bootstrap, 20 FPS loop, cookie autosave timer, feature unlock tutorial modal (`#tutorial-modal` + `?` replay buttons), Escape/backdrop modal logic, `1–5` tab hotkeys, event delegation.
-- `src/wiki/wikiData.mjs` & `src/wiki/wikiApp.mjs` — Single-source 10-Phase Codex Wiki with free phase peeking and live `config.mjs` tables & thresholds.
-- `sim/simulate.mjs` — 100-day Human-Schedule simulator (active first 20m → hourly check-ins 16h/day + 8h sleep) asserting calm early onboarding, Zone 200 Omega Victory between Day 70–96, every phase ≤ 14 days, and 0 NaN/Infinity anomalies.
-- `test/engine.test.mjs` — Deterministic unit tests including frozen `v1`/`v2`/`v3`/`v4 → v5` legacy save fixtures.
+- `src/ui/tutorials.mjs` — Feature unlock tutorial definitions & replayable `?` modal content.
+- `src/ui/renderers.mjs` — First Continuum persistent-DOM renderers, unified Stats/Analytics SVG Graphs (`Cycle Time` ↔ `Zones / # Prestiges`, `Linear / Log`), grouped 2-column `ATK | HP` Combat Breakdown Modal, progressive disclosure, Automation Status Strip, and Zero-Jitter layout slots.
+- `src/ui/u2Renderers.mjs` — Shattered Continuum persistent-DOM renderers (Forge, Astral Rift, Armaments, Modulators, Sentinel, Astral Circuit, Prestiges, Trials, Combat Breakdown) deriving tooltips & numbers directly from `u2Config.mjs` / `u2Engine.mjs` / `u2Grid.mjs`.
+- `src/ui/app.mjs` — App bootstrap, 20 FPS loop, cookie autosave timer, tutorial modal, Escape/backdrop modal logic, `1–5` tab hotkeys, event delegation.
+- `src/wiki/wikiData.mjs` & `src/wiki/wikiApp.mjs` — Single-source 18-Phase Codex Wiki with free phase peeking, live `config.mjs` / `u2Config.mjs` tables, and interactive visual `AFG1:` / `AFG2:` blueprint mini-grids.
+
+### Simulation & Testing (`sim/`, `test/`)
+- `sim/simulate.mjs` — First Continuum 100-day Human-Schedule simulator (active first 20m → hourly check-ins 16h/day + 8h sleep) asserting calm early onboarding, Zone 200 Omega Victory between Day 70–96, every phase ≤ 14 days, and 0 NaN/Infinity anomalies.
+- `sim/u2_sim.mjs` — Shattered Continuum 6-profile multi-cadence benchmark (`5m`, `10m`, `15m`, `30m`, `Std 2h`, `Idle 4h`) verifying Phases XI–XVIII progression through Astral Zone 200, every phase ≤ 13–14 days, and 0 NaN/Infinity anomalies.
+- `test/engine.test.mjs` — Deterministic unit tests including frozen `v1`/`v2`/`v3`/`v4`/`v5 → v6` legacy save fixtures, dual-continuum mechanics, and automated Tooltip & Copy Guardrail tests.
 
 For full details, see `docs/ARCHITECTURE.md` and `docs/BALANCE_AND_SIMULATION.md`.
 
@@ -74,26 +97,27 @@ For full details, see `docs/ARCHITECTURE.md` and `docs/BALANCE_AND_SIMULATION.md
 
 Every non-trivial change MUST follow this loop before finishing:
 
-1. **Design & Scope**: Identify which domain module owns the logic (`config`, `multipliers`, `rift`, `prestige`, `grid`, `incubators`, `migrations`, `engine`, `ui`, or `wiki`). Avoid bloating `engine.mjs` or `app.mjs` — extract a new focused module if a domain grows past ~300 lines.
-2. **Implement**:
-   - Update `config.mjs`, `state.mjs`, and `migrations.mjs` first if adding new content or state fields.
-   - Implement pure engine logic and export any needed selectors from `engine.mjs`.
-   - Wire persistent-DOM UI rendering in `renderers.mjs` and event handling in `app.mjs`.
-   - Update `src/wiki/wikiData.mjs` / `src/wiki/wikiApp.mjs` in the same change.
-3. **Run Unit Tests**:
-   ```bash
+1. **Design & Scope**: Identify which domain module owns the logic (`config`, `u2Config`, `multipliers`, `rift`, `prestige`, `grid`, `u2Grid`, `incubators`, `u2Engine`, `telemetry`, `migrations`, `engine`, `ui`, or `wiki`). Avoid bloating `engine.mjs` or `app.mjs` — extract a focused module if a domain grows past ~300 lines.
+2. **Implement (Co-Located)**:
+   - Update `config.mjs` / `u2Config.mjs`, `state.mjs`, and `migrations.mjs` first if adding new content or state fields.
+   - Implement pure engine logic and export any shared constants/selectors needed by UI tooltips.
+   - Wire persistent-DOM, zero-jitter UI rendering in `renderers.mjs` / `u2Renderers.mjs` and event handling in `app.mjs`.
+   - Update `src/wiki/wikiData.mjs` / `src/wiki/wikiApp.mjs` and `CHANGELOG.md` `[Unreleased]` in the same change.
+3. **Run Unit & Guardrail Tests**:
+   ```powershell
    node --test test/engine.test.mjs
    ```
-   Add new test cases for every new mechanic, edge case, or migration step.
-4. **Run 100-Day Balance & Pacing Simulation**:
-   ```bash
+   Add new test cases for every new mechanic, edge case, tooltip constant, or migration step.
+4. **Run Balance & Pacing Simulations** (whenever touching balance or progression):
+   ```powershell
    node sim/simulate.mjs
+   node sim/u2_sim.mjs
    ```
    - Verify **zero `NaN`/`Infinity` anomalies**.
-   - Verify Zone 200 Omega Victory lands in the **Day 70–96 (~3-month)** window and **every individual phase is ≤ 14 days**.
-   - If you added a major new mechanic or phase, update the bot strategy and assertions in `sim/simulate.mjs` so it exercises the new content!
+   - First Continuum: Zone 200 Omega Victory lands in Day 70–96 and every phase ≤ 14 days.
+   - Shattered Continuum: Astral Zone 200 clears cleanly across cadences (`5m`–`4h`) with every phase ≤ 14 days.
 5. **Visual / Browser Sanity Check** (for UI / Wiki changes):
-   - Serve via `node server.mjs` (`http://127.0.0.1:4173`) and verify live rendering, persistent-DOM click holds, tooltips, cookie persistence, and Wiki phase peeking.
+   - Serve via `node server.mjs` (`http://127.0.0.1:4173`) and verify live rendering, `Δ0px` layout stability across Boss/Hazard transitions, persistent-DOM click holds, live tooltips, 0 horizontal overflow at `480×800`, cookie + `localStorage` persistence, Wiki phase peeking, and 0 console/page/HTTP errors.
 6. **Keep Docs & This Skill Current**:
    - Update `docs/ARCHITECTURE.md`, `docs/BALANCE_AND_SIMULATION.md`, `README.md`, or this `SKILL.md` whenever module boundaries, prestige layers, or pacing targets change.
 
@@ -101,8 +125,10 @@ Every non-trivial change MUST follow this loop before finishing:
 
 ## 4. Common Pitfalls to Avoid
 
-- **Cascading Generator `Infinity` Explosions**: Never apply full `forgeMult` equally to all cascading tiers (`T1..T14`), and ensure higher tiers have steeper `costScale` than their per-10 `milestoneMult` gain. Always verify with a full 100-day `sim/simulate.mjs` run.
+- **Hardcoded UI Tooltips**: Never hardcode balance numbers, bonus percentages, or armament lists in `renderers.mjs` / `u2Renderers.mjs`; derive them from `config.mjs` / `u2Config.mjs` constants and engine selectors so tooltips cannot drift.
+- **Layout Jitter (`display: none` Toggling)**: Never toggle `.hidden` (`display: none`) on transient Rift/Grid banners (Boss hazards, Boss archetype previews, respawn notices) inside an active Continuum — reserve height with `.slot-empty` (`visibility: hidden`) and fixed `min-height`.
+- **Cascading Generator `Infinity` Explosions**: Never apply full `forgeMult` equally to all cascading tiers, and ensure higher tiers have steeper `costScale` than their per-10 `milestoneMult` gain. Always verify with `sim/simulate.mjs` and `sim/u2_sim.mjs`.
 - **50ms `.innerHTML` Thrashing**: Never rebuild interactive button containers via `.innerHTML` inside the tick loop; use persistent DOM nodes.
-- **Stale UI Numbers**: Never hardcode multiplier previews in `renderers.mjs`; always call `computeMultipliers(state)` and engine cost/reward helpers.
-- **Breaking Cookie Limits**: Never store the entire save in a single unchunked cookie; always route through `saveToCookies()` in `src/engine/save.mjs`.
-- **Breaking Old Saves**: Never assume a newly added field exists on a loaded save; always bump `SAVE_VERSION`, add a migration in `migrations.mjs`, and default it in `mergeWithDefaults()`.
+- **Breaking Cookie Limits**: Never store telemetry/analytics history in cookies (keep `telemetry.mjs` `localStorage`-only), and always route saves through chunked `saveToCookies()` in `src/engine/save.mjs`.
+- **Stale Importmap Cache-Busters**: Never cut a release without bumping `?v=` across all `<script type="importmap">` entries in both `index.html` and `wiki.html`.
+- **Breaking Old Saves**: Never assume a newly added field exists on a loaded save; always bump `SAVE_VERSION`, add a migration in `migrations.mjs`, default it in `mergeWithDefaults()`, and keep frozen legacy fixture tests green.

@@ -147,7 +147,7 @@ export function getBossCircuitHazard(zone) {
   }
   return {
     id: 'phase_storm',
-    name: 'Phase Storm (Zone Flux Surge doubled to +90%!)',
+    name: 'Phase Storm (Zone Flux Surge boosted to +90%!)',
     ambientHeat: 0,
     anomalyMult: 1.9,
     freezesBottomRow: false,

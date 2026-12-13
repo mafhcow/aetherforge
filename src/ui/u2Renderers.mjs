@@ -10,9 +10,12 @@ import {
   U2_BALANCE,
   U2_FORGE_TIERS,
   U2_ARMAMENTS,
+  U2_AUTO_ARMAMENT_MODES,
   U2_MODULATORS,
   U2_CHASSIS_EVOLUTIONS,
   U2_GRID_NODES,
+  VOID_HERMIT_ISOLATED_BONUS,
+  U2_PARALLEL_CIRCUIT_WEIGHTS,
   U2_SENTINEL_STANCES,
   U2_SENTINEL_MILESTONES,
   U2_VOID_UPGRADES,
@@ -174,6 +177,7 @@ const u2Dom = {
   gridSummaryBuilt: false,
   gridSummaryNodes: null,
   gridLegendSet: false,
+  loadoutTipsSet: false,
   paletteBuilt: false,
   paletteNodes: {},
   voidUpBuilt: false,
@@ -212,6 +216,7 @@ export function resetU2DomCaches() {
   u2Dom.gridDimBuilt = 0;
   u2Dom.gridSummaryBuilt = false;
   u2Dom.gridLegendSet = false;
+  u2Dom.loadoutTipsSet = false;
   u2Dom.paletteBuilt = false;
   u2Dom.statsBuilt = false;
   u2Dom.lastLogSig = '';
@@ -781,17 +786,21 @@ export function renderU2Rift(state) {
     if (host) {
       host.innerHTML = '';
       u2Dom.autoArmModeNodes = {};
-      const modes = [
-        { id: 'balanced', label: 'Balanced', desc: 'Automatically forges the cheapest affordable Armament across all 5 gear types.' },
-        { id: 'offense', label: 'Offense', desc: 'Prioritizes Astral Edge, Rift Lance & Entropy Siphon to shred Juggernauts and DPS walls.' },
-        { id: 'defense', label: 'Defense', desc: 'Prioritizes Obsidian Aegis & Void Core to tank Void Reapers and Entropy Leeches.' },
-      ];
-      for (const m of modes) {
+      const armNameMap = Object.fromEntries(U2_ARMAMENTS.map((a) => [a.id, a.name]));
+      const fmtArmList = (ids) => {
+        const names = ids.map((id) => armNameMap[id] || id);
+        return names.length > 1 ? `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}` : names[0] || '';
+      };
+      for (const m of Object.values(U2_AUTO_ARMAMENT_MODES)) {
         const btn = document.createElement('button');
         btn.className = 'chip';
         btn.dataset.u2ArmMode = m.id;
         btn.textContent = m.label;
-        setTip(btn, `Auto-Armament Priority: ${m.label}`, m.desc, 'Applies when Auto-Armaments is enabled in Void Collapse.');
+        const desc =
+          m.strategy === 'cheapest'
+            ? `Automatically forges the cheapest affordable Armament across all ${m.armamentIds.length} Void Armaments (${fmtArmList(m.armamentIds)}).`
+            : `Prioritizes ${fmtArmList(m.armamentIds)} in order whenever affordable.`;
+        setTip(btn, `Auto-Armament Priority: ${m.label}`, desc, 'Applies when Auto-Armaments is enabled in Void Collapse.');
         host.appendChild(btn);
         u2Dom.autoArmModeNodes[m.id] = btn;
       }
@@ -918,6 +927,24 @@ export function renderU2Rift(state) {
   $('auto-nebula-status').textContent = autoNeb > 0 ? `Active: Z${autoNeb}` : 'Off';
   $('auto-nebula-status').className = `badge ${autoNeb > 0 ? '' : 'amber'}`;
   $('btn-auto-nebula-clear').disabled = autoNeb <= 0;
+  setTip(
+    $('auto-nebula-row'),
+    'Auto-Nebula Target Zone',
+    'Automatically switches to Relic Nebula upon reaching this Zone (persists across prestiges). Manual switches to Relic Nebula apply immediately and refresh the current enemy.',
+    autoNeb > 0 ? `Currently set to Zone ${autoNeb}` : 'Currently Off (enter a Zone number and click Set)'
+  );
+  setTip(
+    $('rift-construct-card'),
+    'Construct Squad Combat Stats',
+    'Click for full Shattered Continuum Combat Breakdown (ATK/HP sources, Armaments, Modulators, Chassis & Mitigation).',
+    `ATK: ${fmt(state, cStats.attack)} · HP: ${fmt(state, cStats.maxHp)} · Speed: ${(mults.attackSpeed || 1).toFixed(2)}/s`
+  );
+  setTip(
+    $('rift-enemy-card'),
+    'Enemy Combat Stats',
+    'Click for full Shattered Continuum Combat Breakdown (Wall-Coupled Enemy ATK, Phase Walls & Boss Archetype).',
+    `HP: ${fmt(state, eStats.maxHp)} · ATK: ${fmt(state, eStats.attack)}`
+  );
 
   for (const st of RIFT_STANCES) {
     u2Dom.stanceNodes[st.id].classList.toggle('active', st.id === u2.rift.stance);
@@ -934,6 +961,43 @@ export function renderU2Rift(state) {
   $('construct-cost').textContent = fmt(state, cCost);
   $('btn-build-construct').disabled = u2.aether < cCost;
   $('btn-build-construct-max').disabled = u2.aether < cCost;
+
+  // Deploy Construct (+1 & Max) hover tooltips with live Squad / ATK / HP preview
+  const curN = u2.rift.constructs || 0;
+  const synPer = U2_BALANCE.constructSynergyPerUnit;
+  const lateStart = U2_BALANCE.constructLateStart;
+  const lateScale = U2_BALANCE.constructLateScale;
+  const u2SquadFactor = (k) => k * (1 + synPer * k) * Math.pow(lateScale, Math.max(0, k - lateStart));
+  const curFactor = u2SquadFactor(curN);
+  const next1Factor = u2SquadFactor(curN + 1);
+  const perFactorAtk = curFactor > 0 ? cStats.attack / curFactor : U2_BALANCE.constructBaseAtk * mults.atkMult * (RIFT_STANCES.find((s) => s.id === u2.rift.stance)?.atkMult || 1) * (U2_SENTINEL_STANCES.find((s) => s.id === (u2.sentinel?.stance || 'balanced'))?.atkMult || 1);
+  const perFactorHp = curFactor > 0 ? cStats.maxHp / curFactor : U2_BALANCE.constructBaseHp * mults.hpMult * (RIFT_STANCES.find((s) => s.id === u2.rift.stance)?.defMult || 1) * (U2_SENTINEL_STANCES.find((s) => s.id === (u2.sentinel?.stance || 'balanced'))?.hpMult || 1);
+  const nxt1Atk = perFactorAtk * next1Factor;
+  const nxt1Hp = perFactorHp * next1Factor;
+  const pct1 = curFactor > 0 ? ((next1Factor / curFactor - 1) * 100).toFixed(1) : '∞';
+  const synPctLbl = Math.round(synPer * 100);
+  const latePctLbl = ((lateScale - 1) * 100).toFixed(1);
+  const deployDesc = `Deploys +1 Construct to your Rift squad. Squad power scales super-linearly via n × (1 + ${synPer} × n) (+${synPctLbl}% per unit), and Constructs past ${lateStart} also grant an extra ${lateScale}× (+${latePctLbl}% multiplicative) squad power per unit!`;
+  const deploy1Formula = `Squad: ${curN} → ${curN + 1} · ATK: ${fmt(state, cStats.attack)} → ${fmt(state, nxt1Atk)} (+${pct1}%) · HP: ${fmt(state, cStats.maxHp)} → ${fmt(state, nxt1Hp)} (+${pct1}%) · Cost: ${fmt(state, cCost)} Aether`;
+  setTip($('btn-build-construct'), 'Deploy Construct (+1)', deployDesc, deploy1Formula);
+
+  let maxK = 0;
+  let maxCostTotal = 0;
+  let remA = u2.aether;
+  let simCost = cCost;
+  while (maxK < 200 && remA >= simCost && Number.isFinite(simCost) && simCost > 0) {
+    remA -= simCost;
+    maxCostTotal += simCost;
+    maxK++;
+    simCost *= U2_BALANCE.constructCostScale;
+  }
+  const nxtMaxFactor = u2SquadFactor(curN + maxK);
+  const deployMaxFormula =
+    maxK > 0
+      ? `Squad: ${curN} → ${curN + maxK} (+${maxK}) · ATK: ${fmt(state, cStats.attack)} → ${fmt(state, perFactorAtk * nxtMaxFactor)} · HP: ${fmt(state, cStats.maxHp)} → ${fmt(state, perFactorHp * nxtMaxFactor)} · Total: ${fmt(state, maxCostTotal)} Aether`
+      : `Need ${fmt(state, cCost)} Aether for next Construct (Have: ${fmt(state, u2.aether)})`;
+  setTip($('btn-build-construct-max'), 'Deploy Max Constructs', deployDesc, deployMaxFormula);
+  setTip($('btn-build-construct').closest('.construct-actions'), 'Deploy Constructs', deployDesc, deploy1Formula);
 
   // Relics
   $('relic-shard-count').textContent = `${fmt(state, u2.rift.relicShards, 0)} Shards`;
@@ -1435,6 +1499,23 @@ export function renderU2Grid(state, selectedNodeId, hoveredCell = null) {
     u2Dom.gridLegendSet = true;
   }
 
+  if (!u2Dom.loadoutTipsSet) {
+    const loadoutBar = $('loadout-bar');
+    if (loadoutBar) {
+      setTip(loadoutBar.querySelector('[data-loadout-load="push"]'), 'Load "Push" Circuit', 'Instantly swaps your Astral Circuit to your saved Push preset.');
+      setTip(loadoutBar.querySelector('[data-loadout-save="push"]'), 'Save "Push" Circuit', 'Saves your current Astral Circuit into the Push slot.');
+      setTip(loadoutBar.querySelector('[data-loadout-load="idle"]'), 'Load "Idle" Circuit', 'Instantly swaps your Astral Circuit to your saved Idle preset.');
+      const idlePct = Math.round(U2_PARALLEL_CIRCUIT_WEIGHTS.idle * 100);
+      const harvPct = Math.round(U2_PARALLEL_CIRCUIT_WEIGHTS.harvest * 100);
+      setTip(loadoutBar.querySelector('[data-loadout-save="idle"]'), 'Save "Idle" Circuit', `Saves your current Astral Circuit into the Idle slot. Also powers Parallel Astral Circuits II (${idlePct}% weight) passively!`);
+      setTip(loadoutBar.querySelector('[data-loadout-load="harvest"]'), 'Load "Harvest" Circuit', 'Instantly swaps your Astral Circuit to your saved Harvest preset (great for Pre-Prestige Entropy Heart swaps!).');
+      setTip(loadoutBar.querySelector('[data-loadout-save="harvest"]'), 'Save "Harvest" Circuit', `Saves your current Astral Circuit into the Harvest slot. Also powers Parallel Astral Circuits III (${harvPct}% weight) passively!`);
+      setTip($('btn-grid-copy-bp'), 'Copy Astral Blueprint (AFG2)', 'Copies your active Astral Circuit as a compact, shareable AFG2 blueprint string to your clipboard.');
+      setTip($('btn-grid-paste-bp'), 'Paste Astral Blueprint (AFG2)', 'Open a dialog to paste and apply an AFG2 Astral Circuit blueprint from the Codex Wiki or another player.');
+    }
+    u2Dom.loadoutTipsSet = true;
+  }
+
   const gridTraces = state.settings.gridTraces === 'hover' ? 'hover' : 'subtle';
   $('btn-grid-traces').textContent = gridTraces === 'subtle' ? 'Traces: Subtle' : 'Traces: Hover';
   $('btn-grid-traces').classList.toggle('active', gridTraces === 'subtle');
@@ -1502,7 +1583,9 @@ export function renderU2Grid(state, selectedNodeId, hoveredCell = null) {
         const dynPct = activeDyn ? Math.round((g.rawHeat ?? 0) * 25 * pwr) : 0;
         cellExtra = `${activeDyn ? `ACTIVE: +${dynPct}% Forge/ATK/HP (+25% × RawHeat ${g.rawHeat ?? 0})` : 'OFFLINE (Net Heat > 0!)'} · ${cellExtra}`;
       } else if (id === 'void_hermit') {
-        cellExtra = `${g.hermitIsolated[i] ? 'ISOLATED ★ (Full 2.2× Bonus)' : 'BLOCKED ✗ (Orthogonal neighbor present)'} · ${cellExtra}`;
+        const hCombPct = Math.round(VOID_HERMIT_ISOLATED_BONUS.combatBonus * 100);
+        const hFgePct = Math.round(VOID_HERMIT_ISOLATED_BONUS.forgeBonus * 100);
+        cellExtra = `${g.hermitIsolated[i] ? `ISOLATED ★ (+${hCombPct}% ATK & HP, +${hFgePct}% Forge)` : 'BLOCKED ✗ (Orthogonal neighbor present)'} · ${cellExtra}`;
       } else if (id === 'phase_inverter') {
         cellExtra = `Ortho Cryo Sink → +55% Forge/Combat; else absorbs -1 Heat/ortho hot neighbor (+2 self Heat). · ${cellExtra}`;
       } else if (id === 'void_bridge') {
@@ -1668,6 +1751,12 @@ export function renderU2Void(state) {
     }
     $('u2-auto-void-pct-status').textContent = on ? `<= ${pct}%` : 'Paused';
     $('u2-auto-void-pct-status').className = `badge ${on ? 'purple' : 'rose'}`;
+    setTip(
+      $('u2-auto-void-pct-row'),
+      'Auto-Void Max Spend Threshold',
+      `Auto-Void only buys Void Collapse Upgrades costing <= ${pct}% of your current Void Shards.`,
+      `Current Limit: <= ${pct}% of Void Shards (${on ? 'ON' : 'Paused'})`
+    );
   }
 
   for (const up of U2_VOID_UPGRADES) {
@@ -1797,6 +1886,12 @@ export function renderU2Fracture(state) {
     }
     $('u2-auto-prism-pct-status').textContent = on ? `<= ${pct}%` : 'Paused';
     $('u2-auto-prism-pct-status').className = `badge ${on ? 'cosmic' : 'rose'}`;
+    setTip(
+      $('u2-auto-prism-pct-row'),
+      'Auto-Prisms Max Spend Threshold',
+      `Auto-Prisms only buys Astral Fracture Upgrades costing <= ${pct}% of your current Astral Prisms.`,
+      `Current Limit: <= ${pct}% of Astral Prisms (${on ? 'ON' : 'Paused'})`
+    );
   }
 
   for (const up of U2_PRISM_UPGRADES) {
@@ -1922,6 +2017,12 @@ export function renderU2Reckoning(state) {
       }
       $('u2-auto-pearl-pct-status').textContent = on ? `<= ${pct}%` : 'Paused';
       $('u2-auto-pearl-pct-status').className = `badge ${on ? 'amber' : 'rose'}`;
+      setTip(
+        pearlPctRow,
+        'Auto-Pearls Max Spend Threshold',
+        `Auto-Pearls only buys Singularity Reckoning Upgrades costing <= ${pct}% of your current Entropy Pearls.`,
+        `Current Limit: <= ${pct}% of Entropy Pearls (${on ? 'ON' : 'Paused'})`
+      );
     }
   }
 
@@ -2059,9 +2160,13 @@ export function renderU2CombatBreakdown(state) {
   lastU2CbSig = sig;
 
   const bdRow = (label, val, cls = '') =>
-    `<div class="cb-row"><span class="cb-label">${label}</span><span class="cb-val ${cls}">${val}</span></div>`;
+    `<div class="breakdown-row"><span class="bd-label">${label}</span><span class="bd-val ${cls}">${val}</span></div>`;
   const bdTotal = (label, val, cls = '') =>
-    `<div class="cb-row total"><span class="cb-label">${label}</span><span class="cb-val ${cls}">${val}</span></div>`;
+    `<div class="breakdown-row total"><span class="bd-label">${label}</span><span class="bd-val ${cls}">${val}</span></div>`;
+  const bdGroup = (title) => `<div class="bd-group-hdr">${title}</div>`;
+  const bdPair = (label, atkVal, hpVal, atkCls = 'atk-col', hpCls = 'hp-col') =>
+    `<div class="breakdown-row bd-pair"><span class="bd-label">${label}</span><span class="bd-val ${atkCls}">${atkVal}</span><span class="bd-val ${hpCls}">${hpVal}</span></div>`;
+  const fmtX = (v) => `×${fmt(state, v, 2)}`;
 
   const arch = eStats.archetype;
   const cTitle = $('cb-construct-title');
@@ -2073,21 +2178,61 @@ export function renderU2CombatBreakdown(state) {
       : `Astral Zone ${zone} · Cell ${cell}/${U2_BALANCE.cellsPerZone} (${sector.name})`;
   }
 
+  const b = mults.breakdown || {};
+  const synPer = U2_BALANCE.constructSynergyPerUnit;
+  const lateStart = U2_BALANCE.constructLateStart;
+  const lateScale = U2_BALANCE.constructLateScale;
+  const countFactor = n * (1 + synPer * n) * Math.pow(lateScale, Math.max(0, n - lateStart));
+  const squadSynLabel = n > lateStart ? `Squad Synergy (${n} · ×${lateScale}^${n - lateStart})` : `Squad Synergy (${n} × (1+${synPer}n))`;
   const mitPct = ((1 - (mults.armDmgMitigation ?? 1)) * 100).toFixed(1);
   const critPct = ((mults.critChance || 0) * 100).toFixed(1);
   const cRowsEl = $('cb-construct-rows');
   if (cRowsEl) {
-    cRowsEl.innerHTML = [
-      bdRow(`Construct Squad (${n} units)`, `Base ${U2_BALANCE.constructBaseAtk} ATK / ${U2_BALANCE.constructBaseHp} HP`),
-      bdRow('Astral Circuit (ATK / HP)', `×${fmt(state, mults.grid.atkMult, 2)} / ×${fmt(state, mults.grid.hpMult, 2)}`),
-      bdRow(`Astral Sentinel (Lv.${mults.sentinel.level})`, `×${fmt(state, mults.sentinel.powerMult, 2)}`),
-      bdRow(`Chassis (${mults.chassis.name})`, `Mk.${mults.mark}`),
-      bdRow(`Squad Stance (${stance.name})`, `ATK ×${stance.atkMult.toFixed(2)} / HP ×${stance.defMult.toFixed(2)}`),
-      bdRow(`Sentinel Aura (${aura.name})`, `ATK ×${aura.atkMult.toFixed(2)} / HP ×${aura.hpMult.toFixed(2)}`),
-      bdRow('Obsidian Aegis Mitigation', `-${mitPct}% incoming enemy damage`),
-      bdTotal('Final Squad ATK', `${fmt(state, cStats.attack)} ATK`, 'accent'),
-      bdTotal('Final Squad Max HP', `${fmt(state, cStats.maxHp)} HP`, 'accent'),
-    ].join('');
+    const cRows = [
+      `<div class="bd-cols-hdr"><span>Source</span><span>ATK</span><span>HP</span></div>`,
+      bdGroup('Base & Squad'),
+      bdPair('Base per Construct', String(U2_BALANCE.constructBaseAtk), String(U2_BALANCE.constructBaseHp)),
+      bdPair(squadSynLabel, fmtX(countFactor), fmtX(countFactor)),
+      bdPair("Veteran's Echo", `×${(b.veteranEcho || 1).toFixed(2)}`, `×${(b.veteranEcho || 1).toFixed(2)}`),
+    ];
+
+    // Mid-Run Systems
+    const midRows = [];
+    if ((b.focusCombat || 1) > 1.001) midRows.push(bdPair(`Refining Focus (Lv.${u2.focus.levels.refining || 0})`, fmtX(b.focusCombat), fmtX(b.focusCombat)));
+    if ((b.relicCombat || 1) > 1.001) midRows.push(bdPair(`Relic Plating (Lv.${u2.rift.relicCombatLvl || 0})`, fmtX(b.relicCombat), fmtX(b.relicCombat)));
+    if ((b.armAtk || 1) > 1.001 || (b.armHp || 1) > 1.001) midRows.push(bdPair('Void Armaments (Edge / Aegis)', fmtX(b.armAtk || 1), fmtX(b.armHp || 1)));
+    if ((b.critMult || 1) > 1.001) midRows.push(bdPair(`Chrono Thrusters Crit (${critPct}%)`, `×${b.critMult.toFixed(2)}`, '—'));
+    if ((b.modAtk || 1) > 1.001 || (b.modHp || 1) > 1.001) midRows.push(bdPair('Astral Modulators', fmtX(b.modAtk || 1), fmtX(b.modHp || 1)));
+    if ((b.chassisAtk || 1) > 1.001 || (b.chassisHp || 1) > 1.001) midRows.push(bdPair(`Chassis (${mults.chassis.name})`, fmtX(b.chassisAtk || 1), fmtX(b.chassisHp || 1)));
+    if ((b.zoneMastery || 1) > 1.001) midRows.push(bdPair(`Tactical Zone Mastery (Z${u2.rift.maxZoneRun})`, fmtX(b.zoneMastery), fmtX(b.zoneMastery)));
+    const thermalNote = b.thermalHpMult && Math.abs(b.thermalHpMult - 1) > 0.005 ? ` (Therm ×${b.thermalHpMult.toFixed(2)})` : '';
+    midRows.push(bdPair(`Astral Circuit${thermalNote}`, fmtX(b.gridAtk || 1), fmtX(b.gridHp || 1)));
+    if (midRows.length > 0) cRows.push(bdGroup('Mid-Run Systems'), ...midRows);
+
+    // Permanent & Prestige
+    const permRows = [];
+    if ((b.sentinelPower || 1) > 1.001 || (b.sentinelLv12 || 1) > 1.001) {
+      const sTot = (b.sentinelPower || 1) * (b.sentinelLv12 || 1);
+      permRows.push(bdPair(`Astral Sentinel (Lv.${mults.sentinel.level}${b.sentinelLv12 > 1 ? ' +Lv12' : ''})`, fmtX(sTot), fmtX(sTot)));
+    }
+    if ((b.voidCombat || 1) > 1.001) permRows.push(bdPair('Void Collapse (Astral Alloy)', fmtX(b.voidCombat), fmtX(b.voidCombat)));
+    if ((b.prismCombat || 1) > 1.001) permRows.push(bdPair('Astral Fracture Upgrades', fmtX(b.prismCombat), fmtX(b.prismCombat)));
+    if ((b.pearlCombat || 1) > 1.001) permRows.push(bdPair('Singularity Reckoning Upgrades', fmtX(b.pearlCombat), fmtX(b.pearlCombat)));
+    if (Math.abs((b.chalCombat || 1) - 1) > 0.001 || Math.abs((b.chalHp || 1) - 1) > 0.001) {
+      permRows.push(bdPair('Shattered Trials', fmtX(b.chalCombat || 1), fmtX((b.chalCombat || 1) * (b.chalHp || 1))));
+    }
+    if (permRows.length > 0) cRows.push(bdGroup('Permanent & Prestige'), ...permRows);
+
+    // Stance & Defense
+    cRows.push(
+      bdGroup('Stance & Defense'),
+      bdPair(`Squad Stance (${stance.name})`, `×${stance.atkMult.toFixed(2)}`, `×${stance.defMult.toFixed(2)}`),
+      bdPair(`Sentinel Aura (${aura.name})`, `×${aura.atkMult.toFixed(2)}`, `×${aura.hpMult.toFixed(2)}`),
+      bdRow('Obsidian Aegis Mitigation', `-${mitPct}% incoming damage`, 'good'),
+      bdTotal('Final Squad ATK', `${fmt(state, cStats.attack)} ATK`, 'good'),
+      bdTotal('Final Squad Max HP', `${fmt(state, cStats.maxHp)} HP`, 'good')
+    );
+    cRowsEl.innerHTML = cRows.join('');
   }
 
   const spdEl = $('cb-speed-rows');
@@ -2100,19 +2245,27 @@ export function renderU2CombatBreakdown(state) {
     ].join('');
   }
 
-  const lateAtkRamp =
-    (zone >= U2_BALANCE.enemyAtkLateRampZone1 ? U2_BALANCE.enemyAtkLateRampMult1 : 1) *
-    (zone >= U2_BALANCE.enemyAtkLateRampZone2 ? U2_BALANCE.enemyAtkLateRampMult2 : 1);
+  const w = eStats.walls || {};
+  const cellMult = 1 + (cell - 1) * 0.08;
   const baseRatioPct = (U2_BALANCE.enemyAtkHpRatio * 100).toFixed(2);
   const eRows = [
-    bdRow(`Zone ${zone} Base HP Growth`, `${U2_BALANCE.enemyHpBase} × ${U2_BALANCE.enemyHpZoneGrowth}^${zone - 1}`),
-    bdRow('Wall-Coupled Enemy ATK', `HP Wall Product × ${baseRatioPct}% Base Ratio`),
+    bdRow(`Zone ${zone} Base HP`, `${fmt(state, w.baseZoneHp || U2_BALANCE.enemyHpBase, 1)} HP`),
+    bdRow(`Cell ${cell}/${U2_BALANCE.cellsPerZone} Scaling`, `×${cellMult.toFixed(2)} HP`),
   ];
-  if (lateAtkRamp > 1) {
+  if ((w.earlyArmor || 1) > 1.001) eRows.push(bdRow('Early Armor (Z1–14)', `×${fmt(state, w.earlyArmor, 2)}`, 'warn'));
+  if ((w.w1 || 1) > 1.001) eRows.push(bdRow('Wall 1 · Phase XII (Z15+)', `×${fmt(state, w.w1, 2)}`, 'warn'));
+  if ((w.w2 || 1) > 1.001) eRows.push(bdRow('Wall 2 · Phase XIII (Z45+)', `×${fmt(state, w.w2, 2)}`, 'warn'));
+  if ((w.w3 || 1) > 1.001) eRows.push(bdRow('Wall 3 · Phase XIV (Z80+)', `×${fmt(state, w.w3, 2)}`, 'warn'));
+  if ((w.w4 || 1) > 1.001) eRows.push(bdRow('Wall 4 · Phase XV (Z110+)', `×${fmt(state, w.w4, 2)}`, 'warn'));
+  if ((w.w5 || 1) > 1.001) eRows.push(bdRow('Wall 5 · Phase XVI (Z140+)', `×${fmt(state, w.w5, 2)}`, 'warn'));
+  if ((w.w6 || 1) > 1.001) eRows.push(bdRow('Wall 6 · Phase XVII (Z165+)', `×${fmt(state, w.w6, 2)}`, 'warn'));
+  if ((w.w7 || 1) > 1.001) eRows.push(bdRow('Wall 7 · Phase XVIII (Z185+)', `×${fmt(state, w.w7, 2)}`, 'warn'));
+  eRows.push(bdRow('Wall-Coupled Enemy ATK', `HP Wall Product × ${baseRatioPct}%`));
+  if ((w.lateAtkRamp || 1) > 1.001) {
     eRows.push(
       bdRow(
-        `Late-Game ATK Ramp (Z${U2_BALANCE.enemyAtkLateRampZone1}+ / Z${U2_BALANCE.enemyAtkLateRampZone2}+)`,
-        `×${lateAtkRamp.toFixed(2)} ATK`,
+        `Late ATK Ramp (Z${U2_BALANCE.enemyAtkLateRampZone1}+ / Z${U2_BALANCE.enemyAtkLateRampZone2}+)`,
+        `×${w.lateAtkRamp.toFixed(2)} ATK`,
         'warn'
       )
     );
@@ -2120,26 +2273,30 @@ export function renderU2CombatBreakdown(state) {
   if (eStats.isBoss && arch) {
     eRows.push(
       bdRow(
-        `Boss Archetype (${arch.symbol} ${arch.name})`,
-        `HP ×${(U2_BALANCE.bossHpMult * arch.hpMult).toFixed(2)} / ATK ×${(U2_BALANCE.bossAtkMult * arch.atkMult).toFixed(2)}${arch.regenPct > 0 ? ` · +${(arch.regenPct * 100).toFixed(1)}% HP/s` : ''}`,
+        `Boss (${arch.symbol} ${arch.name})`,
+        `HP ×${(U2_BALANCE.bossHpMult * arch.hpMult).toFixed(2)} / ATK ×${(U2_BALANCE.bossAtkMult * arch.atkMult).toFixed(2)}${arch.regenPct > 0 ? ` · +${(arch.regenPct * 100).toFixed(1)}%/s` : ''}`,
         'warn'
       )
     );
   }
   if (u2.challenges.active) {
-    eRows.push(bdRow(`Active Shattered Trial`, u2.challenges.active, 'warn'));
+    eRows.push(bdRow('Active Shattered Trial', u2.challenges.active, 'warn'));
   }
   eRows.push(
     bdRow(`Rift Sector (${sector.name})`, `HP ×${sector.hpMult} / ATK ×${sector.atkMult}`),
     bdTotal('Final Enemy Max HP', `${fmt(state, eStats.maxHp)} HP`, 'warn'),
     bdTotal('Final Enemy ATK', `${fmt(state, eStats.attack)} ATK`, 'warn')
   );
-  $('cb-enemy-rows').innerHTML = eRows.join('');
+  const eRowsEl = $('cb-enemy-rows');
+  if (eRowsEl) eRowsEl.innerHTML = eRows.join('');
 
-  $('cb-loot-rows').innerHTML = [
-    bdRow('Void Dust Multiplier', `×${fmt(state, mults.dustMult, 2)}`),
-    bdRow('Relic Shard Loot Multiplier', `×${fmt(state, mults.lootMult, 2)}`),
-    bdRow('Astral Sentinel XP Mult', `×${fmt(state, mults.sentinelXpMult, 2)}${eStats.isBoss && arch?.xpMult > 1 ? ` (×${arch.xpMult} Warden)` : ''}`),
-    bdTotal('Sector Loot Bonus', `×${sector.lootMult.toFixed(2)} (${sector.name})`, 'accent'),
-  ].join('');
+  const lRowsEl = $('cb-loot-rows');
+  if (lRowsEl) {
+    lRowsEl.innerHTML = [
+      bdRow('Void Dust Multiplier', `×${fmt(state, mults.dustMult, 2)}`),
+      bdRow('Relic Shard Loot Multiplier', `×${fmt(state, mults.lootMult, 2)}`),
+      bdRow('Astral Sentinel XP Mult', `×${fmt(state, mults.sentinelXpMult, 2)}${eStats.isBoss && arch?.xpMult > 1 ? ` (×${arch.xpMult} Warden)` : ''}`),
+      bdTotal('Sector Loot Bonus', `×${sector.lootMult.toFixed(2)} (${sector.name})`, 'accent'),
+    ].join('');
+  }
 }
