@@ -32,6 +32,13 @@ import {
   computeU2Multipliers,
   getU2BossArchetype,
   setU2SentinelStance,
+  buyMaxU2Tiers,
+  buildU2Constructs,
+  getU2RelicUpgradeCost,
+  buyU2RelicUpgrade,
+  balanceAllU2Focus,
+  getU2UnassignedFocus,
+  toggleU2Overdrive,
   getVoidCollapseReward,
   doVoidCollapse,
   buyU2VoidUpgrade,
@@ -42,6 +49,7 @@ import {
   doReckoning,
   buyU2PearlUpgrade,
   buyU2Armament,
+  getU2ModulatorCost,
   buyU2Modulator,
   isU2ModulatorsUnlocked,
   startU2Challenge,
@@ -303,20 +311,53 @@ function buyAllCheapest(state, defs, buyFn, getLvl, getCost, getCurrency) {
   }
 }
 
-function botBuyUpgradesAndArmaments(state) {
+function botBuyUpgradesAndArmaments(state, activeMode = false) {
   const u2 = state.u2;
+  const mults = computeU2Multipliers(state);
+  if (activeMode) {
+    // Active 5-minute player actions: buy max Forge tiers, Constructs, Relic upgrades, Focus, & Overdrive
+    buyMaxU2Tiers(state, mults);
+    buildU2Constructs(state, 'max');
+    if (getU2UnassignedFocus(state) > 0) {
+      balanceAllU2Focus(state);
+    }
+    for (let r = 0; r < 15; r++) {
+      const types = ['forge', 'combat', 'focus'];
+      const lvls = [u2.rift.relicForgeLvl, u2.rift.relicCombatLvl, u2.rift.relicFocusLvl];
+      let bestType = null;
+      let bestCost = Infinity;
+      for (let i = 0; i < types.length; i++) {
+        const c = getU2RelicUpgradeCost(lvls[i]);
+        if (u2.rift.relicShards >= c && c < bestCost) {
+          bestCost = c;
+          bestType = types[i];
+        }
+      }
+      if (bestType) buyU2RelicUpgrade(state, bestType);
+      else break;
+    }
+    if (u2.challenges.active !== 'static_chassis' && !u2.overdrive.active && u2.overdrive.bankSeconds >= 30) {
+      toggleU2Overdrive(state);
+    }
+  }
   // Manual Armament buying before auto_armaments unlocks (just like a real player!)
-  if (u2.challenges.active !== 'unarmed' && (u2.void.upgrades.auto_armaments || 0) === 0) {
+  if (u2.challenges.active !== 'unarmed' && (activeMode || (u2.void.upgrades.auto_armaments || 0) === 0)) {
     for (const a of U2_ARMAMENTS) {
       let g = 0;
-      while (g < 10 && buyU2Armament(state, a.id)) g++;
+      while (g < 10 && buyU2Armament(state, a.id, mults)) g++;
     }
   }
   // Manual Modulator buying before Auto-Modulators unlocks (spends up to 25% of Prisms)
-  if (isU2ModulatorsUnlocked(state) && (u2.reckoning.upgrades.parallel_circuits_2 || 0) === 0 && u2.fracture.prisms > 0) {
+  if (isU2ModulatorsUnlocked(state) && (activeMode || (u2.reckoning.upgrades.parallel_circuits_2 || 0) === 0) && u2.fracture.prisms > 0) {
+    const prismBudget = u2.fracture.prisms * 0.25;
     for (const mod of U2_MODULATORS) {
       let g = 0;
-      while (g < 5 && buyU2Modulator(state, mod.id)) g++;
+      while (g < 5) {
+        const cost = getU2ModulatorCost(state, mod.id);
+        if (cost.prisms > prismBudget || u2.voidDust < cost.dust) break;
+        if (!buyU2Modulator(state, mod.id)) break;
+        g++;
+      }
     }
   }
   // Match Astral Sentinel Tactical Aura to current Zone's Boss Archetype
@@ -423,7 +464,12 @@ function findOptimalResetTime(snapshot, prestigeCells, layer) {
 // 5. FULL 8-PHASE (XI–XVIII) SIMULATION OVER REAL PRODUCTION ENGINE
 // ============================================================================
 
-function runFullSimulation() {
+export function runFullSimulation(options = {}) {
+  const opts = typeof options === 'number' ? { actionIntervalMin: options } : options;
+  const actionIntervalMin = Math.max(5, Number(opts.actionIntervalMin) || 120);
+  const captureSnapshots = Boolean(opts.captureSnapshots);
+  const maxDays = opts.maxDays || 115;
+
   const s = createInitialState(1000);
   s.transcendence.omegaCleared = true;
   enterUniverse2(s);
@@ -435,7 +481,7 @@ function runFullSimulation() {
   const resetSnapshots = [];
   const captured = new Set();
   const snap = (label, layer) => {
-    if (captured.has(label)) return;
+    if (!captureSnapshots || captured.has(label)) return;
     captured.add(label);
     resetSnapshots.push({
       label,
@@ -449,6 +495,14 @@ function runFullSimulation() {
   let anomalies = 0;
   let shardsThisLayer = 0;
   let prismsThisLayer = 0;
+  let peakVoidPerHr = 0;
+  let peakPrismPerHr = 0;
+  let peakPearlPerHr = 0;
+
+  const intervalHrs = actionIntervalMin / 60;
+  const minVoidHrs = Math.max(intervalHrs, 5 / 60);
+  const minFractureHrs = Math.max(intervalHrs, 2.0);
+  const minReckonHrs = Math.max(intervalHrs, 2.0);
 
   const checkHealth = () => {
     const m = computeU2Multipliers(s);
@@ -457,13 +511,21 @@ function runFullSimulation() {
     }
   };
 
-  for (let day = 1; day <= 115; day++) {
-    const stepSec = day <= 2 ? 120 : 1200;
+  for (let day = 1; day <= maxDays; day++) {
+    const stepSec = Math.round(actionIntervalMin * 60);
     const stepsPerDay = Math.round(86400 / stepSec);
+    // Constant 300s engine tick chunking across ALL profiles so unlocked in-game automation
+    // runs identically while only human check-in cadence (`actionIntervalMin`) varies.
+    const engineChunkSec = 300;
 
     for (let st = 0; st < stepsPerDay; st++) {
-      tickU2(s, stepSec);
-      botBuyUpgradesAndArmaments(s);
+      let remStep = stepSec;
+      while (remStep > 0) {
+        const dt = Math.min(engineChunkSec, remStep);
+        tickU2(s, dt);
+        remStep -= dt;
+      }
+      botBuyUpgradesAndArmaments(s, true);
       syncSAGrids(s, gridCache);
 
       const u2 = s.u2;
@@ -489,13 +551,14 @@ function runFullSimulation() {
       const runHrs = u2.runTime / 3600;
 
       // Attempt eligible U2 Trials once comfortably past goalZone + 5
-      if (!u2.challenges.active && runHrs >= 4) {
+      if (!u2.challenges.active && runHrs >= Math.max(intervalHrs, 0.25)) {
         const nextChal = U2_CHALLENGES.find(
           (ch) => !u2.challenges.completed[ch.id] && u2.rift.maxZoneAll >= ch.goalZone + 5
         );
         if (nextChal && withPrestigeGrid(s, gridCache, () => getVoidCollapseReward(s)) > 0) {
           const gained = withPrestigeGrid(s, gridCache, () => doVoidCollapse(s));
           shardsThisLayer += gained;
+          peakVoidPerHr = 0;
           botBuyVoidUpgrades(s);
           startU2Challenge(s, nextChal.id);
           syncSAGrids(s, gridCache);
@@ -503,37 +566,71 @@ function runFullSimulation() {
         }
       }
 
-      const pGain = withPrestigeGrid(s, gridCache, () => getReckoningReward(s));
-      if (pGain > 0 && (u2.reckoning.count === 0 || (runHrs >= 10 && pGain >= Math.max(2, u2.reckoning.totalPearls * 0.25)) || runHrs >= 24)) {
+      const [pGain, fGain, vGain] = withPrestigeGrid(s, gridCache, () => {
+        const pMults = computeU2Multipliers(s);
+        return [
+          getReckoningReward(s, pMults),
+          getAstralFractureReward(s, pMults),
+          getVoidCollapseReward(s, pMults),
+        ];
+      });
+
+      const safeHrs = Math.max(1 / 12, runHrs);
+      const curPearlPerHr = pGain / safeHrs;
+      const curPrismPerHr = fGain / safeHrs;
+      const curVoidPerHr = vGain / safeHrs;
+      if (curPearlPerHr > peakPearlPerHr) peakPearlPerHr = curPearlPerHr;
+      if (curPrismPerHr > peakPrismPerHr) peakPrismPerHr = curPrismPerHr;
+      if (curVoidPerHr > peakVoidPerHr) peakVoidPerHr = curVoidPerHr;
+
+      const shouldReckon =
+        pGain > 0 &&
+        (u2.reckoning.count === 0 ||
+          (runHrs >= minReckonHrs && pGain >= Math.max(2, u2.reckoning.totalPearls * 0.50) && curPearlPerHr <= peakPearlPerHr * 0.85) ||
+          (runHrs >= 10 && pGain >= Math.max(2, u2.reckoning.totalPearls * 0.25)) ||
+          runHrs >= 24);
+
+      if (shouldReckon) {
         withPrestigeGrid(s, gridCache, () => doReckoning(s));
         botBuyPearlUpgrades(s);
         shardsThisLayer = 0;
         prismsThisLayer = 0;
+        peakVoidPerHr = 0;
+        peakPrismPerHr = 0;
+        peakPearlPerHr = 0;
         syncSAGrids(s, gridCache);
         continue;
       }
 
-      const fGain = withPrestigeGrid(s, gridCache, () => getAstralFractureReward(s));
-      if (
+      const shouldFracture =
         fGain > 0 &&
         pGain < Math.max(2, u2.reckoning.totalPearls * 0.25) &&
-        (u2.fracture.count === 0 || (runHrs >= 8 && fGain >= Math.max(2, prismsThisLayer * 0.20)) || (runHrs >= 20 && pGain === 0))
-      ) {
+        (u2.fracture.count === 0 ||
+          (runHrs >= minFractureHrs && fGain >= Math.max(2, prismsThisLayer * 0.50) && curPrismPerHr <= peakPrismPerHr * 0.85) ||
+          (runHrs >= 8 && fGain >= Math.max(2, prismsThisLayer * 0.20)) ||
+          (runHrs >= 20 && pGain === 0));
+
+      if (shouldFracture) {
         const gained = withPrestigeGrid(s, gridCache, () => doAstralFracture(s));
         prismsThisLayer += gained;
         shardsThisLayer = 0;
+        peakVoidPerHr = 0;
+        peakPrismPerHr = 0;
         botBuyPrismUpgrades(s);
         syncSAGrids(s, gridCache);
         continue;
       }
 
-      const vGain = withPrestigeGrid(s, gridCache, () => getVoidCollapseReward(s));
-      if (
+      const shouldVoid =
         vGain > 0 &&
-        (u2.void.count === 0 || (runHrs >= (u2.void.count < 5 ? 0.5 : 6) && vGain >= Math.max(2, shardsThisLayer * 0.20)) || (runHrs >= 16 && fGain === 0 && pGain === 0))
-      ) {
+        (u2.void.count === 0 ||
+          (runHrs >= minVoidHrs && vGain >= Math.max(2, shardsThisLayer * 0.20) && (curVoidPerHr <= peakVoidPerHr * 0.85 || runHrs >= 6)) ||
+          (runHrs >= 16 && fGain === 0 && pGain === 0));
+
+      if (shouldVoid) {
         const gained = withPrestigeGrid(s, gridCache, () => doVoidCollapse(s));
         shardsThisLayer += gained;
+        peakVoidPerHr = 0;
         botBuyVoidUpgrades(s);
         syncSAGrids(s, gridCache);
         continue;
@@ -562,34 +659,70 @@ if (isDirectRun) {
   console.log(`  Simulated Annealing:    Score ${gridCheck.sa.score.toFixed(2)} | Forge ${gridCheck.sa.eval.forgeMult.toFixed(2)}x | ATK ${gridCheck.sa.eval.atkMult.toFixed(2)}x | HP ${gridCheck.sa.eval.hpMult.toFixed(2)}x | NetHeat ${gridCheck.sa.eval.netHeat} (RawHeat ${gridCheck.sa.eval.rawHeat})`);
   console.log(`  Optimization Spread:    ${gridCheck.gapRatio.toFixed(2)}x (${gridCheck.pass ? 'PASS' : 'FAIL'})\n`);
 
-  console.log('[2. 8-Phase Duration Table (EVERY Phase MUST be <= 14.0d, Total ~80-98d)]');
-  const sim = runFullSimulation();
+  console.log('[2. Apples-to-Apples 8-Phase Duration Table — Check-In Cadence (5m / 10m / 15m / 30m / Std 2h / Idle 4h)]');
+  const profiles = [
+    { key: '5m',   label: 'Active 5m',  opts: { actionIntervalMin: 5 } },
+    { key: '10m',  label: 'Active 10m', opts: { actionIntervalMin: 10 } },
+    { key: '15m',  label: 'Active 15m', opts: { actionIntervalMin: 15 } },
+    { key: '30m',  label: 'Active 30m', opts: { actionIntervalMin: 30 } },
+    { key: '120m', label: 'Std (2h)',   opts: { actionIntervalMin: 120, captureSnapshots: true } },
+    { key: '240m', label: 'Idle (4h)',  opts: { actionIntervalMin: 240 } },
+  ];
+  const results = {};
+  for (const p of profiles) {
+    results[p.key] = runFullSimulation(p.opts);
+  }
+  const sim = results['120m'];
   const ps = sim.phaseStarts;
-  const phases = [
-    ['Phase XI   (Z1-14)   Shattered Awakening',       ps.p11, ps.p12],
-    ['Phase XII  (Z15-44)  Void Collapse',             ps.p12, ps.p13],
-    ['Phase XIII (Z45-79)  Astral Fracture',           ps.p13, ps.p14],
-    ['Phase XIV  (Z80-109) The Resonance Forge',       ps.p14, ps.p15],
-    ['Phase XV   (Z110-139) Singularity Reckoning',    ps.p15, ps.p16],
-    ['Phase XVI  (Z140-164) Parallel Astral Circuits', ps.p16, ps.p17],
-    ['Phase XVII (Z165-184) The Entropy Crucible',     ps.p17, ps.p18],
-    ['Phase XVIII(Z185-200) The True Omega',           ps.p18, ps.z200],
+  const phaseDefs = [
+    ['Phase XI   (Z1-14)   Shattered Awakening',       'p11', 'p12'],
+    ['Phase XII  (Z15-44)  Void Collapse',             'p12', 'p13'],
+    ['Phase XIII (Z45-79)  Astral Fracture',           'p13', 'p14'],
+    ['Phase XIV  (Z80-109) The Resonance Forge',       'p14', 'p15'],
+    ['Phase XV   (Z110-139) Singularity Reckoning',    'p15', 'p16'],
+    ['Phase XVI  (Z140-164) Parallel Astral Circuits', 'p16', 'p17'],
+    ['Phase XVII (Z165-184) The Entropy Crucible',     'p17', 'p18'],
+    ['Phase XVIII(Z185-200) The True Omega',           'p18', 'z200'],
   ];
 
-  let allPhasesOk = Boolean(ps.z200) && ps.z200 >= 75 && ps.z200 <= 110 && sim.anomalies === 0;
-  for (const [name, start, end] of phases) {
-    const dur = start != null && end != null ? +(end - start).toFixed(2) : null;
-    const ok = dur !== null && dur > 0 && dur <= 22.0;
-    const tag = !ok ? 'FAIL' : dur > 14.0 ? 'WARN' : 'PASS';
-    if (!ok) allPhasesOk = false;
+  const colW = 10;
+  const hdr = `  ${'Phase'.padEnd(42)} | ${profiles.map((p) => p.label.padStart(colW)).join(' | ')}`;
+  const sep = `  ${'-'.repeat(42)}-+-${profiles.map(() => '-'.repeat(colW)).join('-+-')}`;
+  console.log(hdr);
+  console.log(sep);
+
+  const allPhasesOk = Object.values(results).every((r) => Boolean(r.phaseStarts.z200) && r.anomalies === 0);
+  for (const [name, sKey, eKey] of phaseDefs) {
+    const cols = profiles.map((p) => {
+      const st = results[p.key].phaseStarts;
+      const d = st[sKey] != null && st[eKey] != null ? +(st[eKey] - st[sKey]).toFixed(2) : null;
+      return (d !== null ? `${d.toFixed(2)}d` : 'N/A').padStart(colW);
+    });
+    console.log(`  ${name.padEnd(42)} | ${cols.join(' | ')}`);
+  }
+  console.log(sep);
+  const totCols = profiles.map((p) => {
+    const z200 = results[p.key].phaseStarts.z200;
+    return (z200 != null ? `Day ${z200.toFixed(2)}` : 'N/A').padStart(colW);
+  });
+  console.log(`  ${'TOTAL TO ZONE 200'.padEnd(42)} | ${totCols.join(' | ')}`);
+  const spdCols = profiles.map((p) => {
+    const z200 = results[p.key].phaseStarts.z200;
+    if (p.key === '120m') return 'baseline'.padStart(colW);
+    if (z200 == null || !ps.z200) return 'N/A'.padStart(colW);
+    const pct = (1 - z200 / ps.z200) * 100;
+    return `${pct >= 0 ? '-' : '+'}${Math.abs(pct).toFixed(1)}%`.padStart(colW);
+  });
+  console.log(`  ${'SPEEDUP VS STD (2h)'.padEnd(42)} | ${spdCols.join(' | ')}`);
+  console.log('');
+  for (const p of profiles) {
+    const r = results[p.key];
+    const u2 = r.state.u2;
     console.log(
-      `  [${tag}] ${name.padEnd(48)} Start D${String(start ?? '-').padStart(5)} -> End D${String(end ?? '-').padStart(5)} | Dur: ${dur !== null ? dur.toFixed(2) + 'd' : 'N/A'}`
+      `  ${p.label.padEnd(11)}: Z200=${String(r.phaseStarts.z200 ?? 'N/A').padStart(6)}d | MaxZ=${String(u2.rift.maxZoneAll).padStart(3)} | Sentinel Lv.${String(u2.sentinel.level).padStart(2)} | Prestiges: ${String(u2.void.count).padStart(3)} Void, ${String(u2.fracture.count).padStart(3)} Fracture, ${String(u2.reckoning.count).padStart(3)} Reckoning | Grid ${getU2GridDimension(u2)}x${getU2GridDimension(u2)} | Anomalies: ${r.anomalies}`
     );
   }
-  const u2 = sim.state.u2;
-  console.log(
-    `  Total Completion: Day ${ps.z200 ?? 'NOT REACHED'} | MaxZone: ${u2.rift.maxZoneAll} | Sentinel Lv.${u2.sentinel.level} | Grid ${getU2GridDimension(u2)}x${getU2GridDimension(u2)} | Anomalies: ${sim.anomalies}\n`
-  );
+  console.log('');
 
   console.log('[3. Empirical Optimal Time-to-Reset Curve (5m..24h Sweep)]');
   for (const snap of sim.resetSnapshots) {

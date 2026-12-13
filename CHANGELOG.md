@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - _No unreleased changes yet._
 
+## [2.3.0] - 2026-12-12
+
+### Changed
+- **Endgame Shattered Continuum Pacing (Phases XVI–XVIII, Walls 5–7)**: Surgically tuned Walls 5–7 (`Z140+`, `Z165+`, `Z185+`) in `src/engine/u2Config.mjs` so Phases XVI–XVIII provide a rich, multi-week endgame arc (`~29.4 days` on Standard 2h check-ins, `~22–28.5 days` on Active 5m–30m, every phase ≤ 13 days, 0 NaN/Infinity) while leaving Phases XI–XV (`Z1–139`), all Prestige upgrade costs, and the First Continuum 100% untouched. Also generalized `sim/u2_sim.mjs` into an apples-to-apples 6-profile multi-cadence benchmark (`5m`, `10m`, `15m`, `30m`, `Std 2h`, `Idle 4h`).
+
 ## [2.2.0] - 2026-12-12
 
 ### Added
@@ -217,7 +222,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v2.2.0...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v2.3.0...HEAD
+[2.3.0]: https://github.com/mafhcow/aetherforge/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/mafhcow/aetherforge/compare/v2.1.2...v2.2.0
 [2.1.2]: https://github.com/mafhcow/aetherforge/compare/v2.1.1...v2.1.2
 [2.1.1]: https://github.com/mafhcow/aetherforge/compare/v2.1.0...v2.1.1
