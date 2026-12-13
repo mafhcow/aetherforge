@@ -82,12 +82,17 @@ import {
   allocateU2Focus,
   startU2Challenge,
   chooseAxisScale,
+  tickTelemetryCycles,
   recordZoneClear,
   recordPrestigeRun,
-  extractRunSeries,
+  extractCycleSeries,
   getActivePrestigeMetric,
   getUnlockedTelemetryLayers,
   getPrestigeMetricForLayer,
+  getCycleMetricForLayer,
+  TELEMETRY_LAYERS,
+  TELEMETRY_MAX_CYCLE_POINTS,
+  TELEMETRY_MAX_PAST_CYCLES,
 } from '../src/engine/engine.mjs';
 import { evaluateGrid } from '../src/engine/grid.mjs';
 import { ETERNITY_MILESTONES } from '../src/engine/config.mjs';
@@ -2144,84 +2149,229 @@ test('Differential Live-vs-Offline Parity: 300s live 1s ticks match applyOffline
   }
 });
 
-test('Per-Zone Multi-Run Telemetry: deduplicated zones, pastRuns (<=20), extractRunSeries (6 metrics), chooseAxisScale, & localStorage-only persistence', () => {
+test('Unified Per-Layer Prestige Cycle Telemetry: Fracture->3 Collapses->Fracture, time/sub axes, thinning, & localStorage-only persistence', () => {
   // 1. Dynamic Axis Scale Selector
   assert.equal(chooseAxisScale([1e6, 1e9, 1e14, 1e20], 'auto'), 'log', 'Auto mode must choose log for >=100x span');
   assert.equal(chooseAxisScale([5, 12, 24, 45], 'auto'), 'linear', 'Auto mode must choose linear for <100x span');
   assert.equal(chooseAxisScale([1e6, 1e20], 'linear'), 'linear', 'Manual linear override must be respected');
   assert.equal(chooseAxisScale([5, 15], 'log'), 'log', 'Manual log override must be respected');
 
-  // 2. Per-zone recording deduplicates repeated Relic Nebula clears & tracks peakPrestigePerHr
+  // 2. Layer 1 deduplication (Relic Nebula repeat clears ignored) & extractCycleSeries across all 6 metrics
   const s = createInitialState(1000);
-  assert.equal(recordZoneClear(s, 1, { universe: 1, layer: 'shards', runSec: 15, pendingPrestige: 0, aether: 1e4, dustOrRelics: 50 }), true);
-  assert.equal(recordZoneClear(s, 2, { universe: 1, layer: 'shards', runSec: 35, pendingPrestige: 0, aether: 5e4, dustOrRelics: 120 }), true);
-  assert.equal(recordZoneClear(s, 2, { universe: 1, layer: 'shards', runSec: 60, pendingPrestige: 0, aether: 6e4, dustOrRelics: 180 }), false, 'Duplicate zone clear (e.g. Relic Nebula) must be ignored');
-  assert.equal(recordZoneClear(s, 10, { universe: 1, layer: 'shards', runSec: 360, pendingPrestige: 100, aether: 1e8, dustOrRelics: 900 }), true);
-  assert.equal(s.telemetry.currentRun.zones.length, 3);
-  assert.equal(s.telemetry.peakPrestigePerHr, 1000, '100 shards in 0.1h = 1000/hr');
+  tickTelemetryCycles(s, 15);
+  assert.equal(recordZoneClear(s, 1, { universe: 1, pendingByLayer: [0, 0, 0, 0], aether: 1e4, dustOrRelics: 50 }), true);
+  tickTelemetryCycles(s, 20);
+  assert.equal(recordZoneClear(s, 2, { universe: 1, pendingByLayer: [0, 0, 0, 0], aether: 5e4, dustOrRelics: 120 }), true);
+  tickTelemetryCycles(s, 25);
+  assert.equal(recordZoneClear(s, 2, { universe: 1, pendingByLayer: [0, 0, 0, 0], aether: 6e4, dustOrRelics: 180 }), false, 'Duplicate zone clear (Relic Nebula) must be ignored');
+  tickTelemetryCycles(s, 300); // total cycleSec = 360s = 0.1h
+  assert.equal(recordZoneClear(s, 10, { universe: 1, pendingByLayer: [100, 0, 0, 0], aether: 1e8, dustOrRelics: 900 }), true);
+  assert.equal(s.telemetry.currentCycles.shards.points.length, 3);
+  assert.equal(s.telemetry.currentCycles.shards.subCount, 10);
+  assert.equal(s.telemetry.currentCycles.shards.peakPerHr, 1000, '100 shards in 0.1h = 1000/hr');
 
-  // 3. extractRunSeries computes all 6 metrics accurately on the fly
-  const sHr = extractRunSeries(s.telemetry.currentRun, 'prestige_hr');
-  assert.equal(sHr.length, 3);
-  assert.equal(sHr[2].x, 10);
-  assert.equal(sHr[2].y, 1000);
+  const sHrSub = extractCycleSeries(s.telemetry.currentCycles.shards, 'prestige_hr', 'sub', true);
+  assert.equal(sHrSub.length, 3);
+  assert.equal(sHrSub[2].x, 10);
+  assert.equal(sHrSub[2].y, 1000);
 
-  const sRaw = extractRunSeries(s.telemetry.currentRun, 'prestige');
-  assert.equal(sRaw[2].y, 100);
+  const sHrTime = extractCycleSeries(s.telemetry.currentCycles.shards, 'prestige_hr', 'time', true);
+  assert.equal(sHrTime[2].x, 6, '360s = 6 min');
+  assert.equal(sHrTime[2].y, 1000);
 
-  const sZt = extractRunSeries(s.telemetry.currentRun, 'zone_time');
+  assert.equal(extractCycleSeries(s.telemetry.currentCycles.shards, 'prestige', 'sub', true)[2].y, 100);
+  const sZt = extractCycleSeries(s.telemetry.currentCycles.shards, 'step_time', 'sub', true);
   assert.equal(sZt[0].y, 15);
   assert.equal(sZt[1].y, 20);
   assert.equal(sZt[2].y, 325);
+  assert.equal(extractCycleSeries(s.telemetry.currentCycles.shards, 'total_time', 'sub', true)[2].y, 6);
+  assert.equal(extractCycleSeries(s.telemetry.currentCycles.shards, 'aether', 'sub', true)[2].y, 1e8);
+  assert.equal(extractCycleSeries(s.telemetry.currentCycles.shards, 'dust', 'sub', true)[2].y, 900);
 
-  const sCum = extractRunSeries(s.telemetry.currentRun, 'cum_time');
-  assert.equal(sCum[2].y, 6);
+  // 3. Full Fracture -> 3 Void Collapses -> Fracture cycle in Shattered Continuum
+  const u2s = createInitialState(1000);
+  u2s.transcendence.omegaCleared = true;
+  enterUniverse2(u2s);
+  u2s.u2.rift.maxZoneAll = 115;
 
-  const sAe = extractRunSeries(s.telemetry.currentRun, 'aether');
-  assert.equal(sAe[2].y, 1e8);
+  // Collapse 1 (600s, Z25)
+  tickTelemetryCycles(u2s, 300);
+  recordZoneClear(u2s, 15, { universe: 2, pendingByLayer: [20, 0, 0], aether: 1e8, dustOrRelics: 1e4 });
+  tickTelemetryCycles(u2s, 300);
+  recordZoneClear(u2s, 25, { universe: 2, pendingByLayer: [120, 2, 0], aether: 1e12, dustOrRelics: 5e4 });
+  recordPrestigeRun(u2s, {
+    universe: 2,
+    layer: 'void_shards',
+    runSec: 600,
+    maxZone: 25,
+    reward: 120,
+    pendingByLayer: [120, 2, 0],
+    aether: 1e12,
+    dustOrRelics: 5e4,
+  });
 
-  const sDust = extractRunSeries(s.telemetry.currentRun, 'dust');
-  assert.equal(sDust[2].y, 900);
+  // Collapse 2 (900s, Z45 -> total prisms cycleSec = 1500s)
+  tickTelemetryCycles(u2s, 450);
+  recordZoneClear(u2s, 30, { universe: 2, pendingByLayer: [400, 10, 0], aether: 1e15, dustOrRelics: 2e5 });
+  tickTelemetryCycles(u2s, 450);
+  recordZoneClear(u2s, 45, { universe: 2, pendingByLayer: [2000, 30, 0], aether: 1e20, dustOrRelics: 1e6 });
+  recordPrestigeRun(u2s, {
+    universe: 2,
+    layer: 'void_shards',
+    runSec: 900,
+    maxZone: 45,
+    reward: 2000,
+    pendingByLayer: [2000, 30, 0],
+    aether: 1e20,
+    dustOrRelics: 1e6,
+  });
 
-  // 4. recordPrestigeRun archives full zone curve into pastRuns (capped at 20) & resets currentRun
-  for (let i = 1; i <= 25; i++) {
-    recordZoneClear(s, 10 + i, { universe: 1, layer: 'shards', runSec: 600, pendingPrestige: 50 * i, aether: 1e9, dustOrRelics: 500 });
-    recordPrestigeRun(s, { universe: 1, layer: 'shards', runSec: 1800, maxZone: 10 + i, reward: 50 * i });
+  // Collapse 3 (1500s, Z60 -> total prisms cycleSec = 3000s)
+  tickTelemetryCycles(u2s, 1500);
+  recordZoneClear(u2s, 60, { universe: 2, pendingByLayer: [15000, 90, 0], aether: 1e26, dustOrRelics: 1e7 });
+  recordPrestigeRun(u2s, {
+    universe: 2,
+    layer: 'void_shards',
+    runSec: 1500,
+    maxZone: 60,
+    reward: 15000,
+    pendingByLayer: [15000, 90, 0],
+    aether: 1e26,
+    dustOrRelics: 1e7,
+  });
+
+  // Verify prisms cycle accumulated across all 3 Void Collapses
+  const prismsCyc = u2s.telemetry.currentCycles.prisms;
+  assert.equal(prismsCyc.cycleSec, 3000, 'Prisms cycleSec must accumulate across all 3 Void Collapses');
+  assert.equal(prismsCyc.subCount, 3, 'Prisms subCount must equal 3 after 3 Void Collapses');
+  assert.equal(prismsCyc.points.filter((p) => p[6] === 1).length, 3, 'Prisms cycle must record 3 isSubReset markers');
+  assert.equal(u2s.telemetry.pastCycles.void_shards.length, 3, 'Each Void Collapse archives into pastCycles.void_shards');
+  assert.equal(u2s.telemetry.currentCycles.void_shards.points.length, 0, 'Void Shards current cycle resets after each Collapse');
+
+  // Verify extractCycleSeries on Layer 2+ for BOTH xAxis='time' and xAxis='sub'
+  const prismsTime = extractCycleSeries(prismsCyc, 'prestige', 'time', false);
+  assert.equal(prismsTime.filter((p) => p.isSubReset === 1).length, 3, 'Time axis must preserve all 3 sub-prestige markers');
+  const prismsSub = extractCycleSeries(prismsCyc, 'prestige', 'sub', false);
+  assert.deepEqual(
+    prismsSub.map((p) => p.x),
+    [0, 1, 2, 3],
+    'Sub-prestige axis must collapse multiple points at the same subCount into one step per Collapse'
+  );
+  assert.equal(prismsSub[3].y, 90);
+
+  // Final push (600s -> total prisms cycleSec = 3600s = 1.0h) then Astral Fracture for 120 Prisms!
+  tickTelemetryCycles(u2s, 600);
+  recordZoneClear(u2s, 65, { universe: 2, pendingByLayer: [30000, 120, 4], aether: 1e28, dustOrRelics: 2e7 });
+  recordPrestigeRun(u2s, {
+    universe: 2,
+    layer: 'prisms',
+    runSec: 600,
+    maxZone: 65,
+    reward: 120,
+    pendingByLayer: [30000, 120, 4],
+    aether: 1e28,
+    dustOrRelics: 2e7,
+  });
+
+  assert.equal(u2s.telemetry.pastCycles.prisms.length, 1);
+  const archivedPrism = u2s.telemetry.pastCycles.prisms[0];
+  assert.equal(archivedPrism.cycleSec, 3600, 'Archived Prism cycle must have true total cycleSec = 3600s');
+  assert.equal(archivedPrism.subCount, 3, 'Archived Prism cycle must have subCount = 3');
+  assert.equal(archivedPrism.perHr, 120, 'True Prisms/hr = 120 / 1.0h = 120/hr');
+  assert.equal(u2s.telemetry.currentCycles.prisms.cycleSec, 0, 'Prisms current cycle resets on Fracture');
+  assert.equal(u2s.telemetry.currentCycles.void_shards.cycleSec, 0, 'Lower layer (void_shards) resets on Fracture');
+  assert.equal(u2s.telemetry.currentCycles.pearls.cycleSec, 3600, 'Higher layer (pearls) keeps accumulating across Fracture');
+  assert.equal(u2s.telemetry.currentCycles.pearls.subCount, 1, 'Higher layer (pearls) increments subCount on Fracture');
+  assert.equal(u2s.telemetry.currentCycles.pearls.points.filter((p) => p[6] === 1).length, 1, 'Pearls records Fracture marker');
+
+  // 4. getCycleMetricForLayer returns true cycle metrics & layer metadata
+  u2s.u2.runTime = 600;
+  u2s.u2.rift.maxZoneRun = 115;
+  u2s.u2.totalAetherRun = 1e48;
+  const pearlMetric = getCycleMetricForLayer(u2s, 'pearls');
+  assert.equal(pearlMetric.layer, 'pearls');
+  assert.equal(pearlMetric.tierIndex, 2);
+  assert.equal(pearlMetric.isLayer1, false);
+  assert.equal(pearlMetric.subLabel, 'Astral Fractures');
+  assert.equal(pearlMetric.stepMetricLabel, 'Time / Fracture');
+  assert.equal(pearlMetric.cycleSec, 3600);
+  assert.equal(pearlMetric.subCount, 1);
+  assert.equal(pearlMetric.maxZone, 65);
+  assert.equal(pearlMetric.currentCycle, u2s.telemetry.currentCycles.pearls);
+  assert.deepEqual(pearlMetric.pastCycles, []);
+  assert.ok(pearlMetric.pending > 0 && pearlMetric.perHr > 0);
+  const prismMetric = getCycleMetricForLayer(u2s, 'prisms');
+  assert.equal(prismMetric.tierIndex, 1);
+  assert.equal(prismMetric.pastCycles.length, 1);
+  assert.equal(getCycleMetricForLayer(u2s, 'auto').layer, 'pearls');
+
+  // 5. Thinning (<= 120 points) preserves points[0] & ALL isSubReset === 1 markers; pastCycles capped at 20
+  const thinState = createInitialState(1000);
+  thinState.transcendence.omegaCleared = true;
+  enterUniverse2(thinState);
+  for (let c = 1; c <= 10; c++) {
+    for (let z = 1; z <= 25; z++) {
+      tickTelemetryCycles(thinState, 10);
+      recordZoneClear(thinState, z, { universe: 2, pendingByLayer: [z * 10, c * 10 + z, 0], aether: 1e10, dustOrRelics: 1e4 });
+    }
+    recordPrestigeRun(thinState, {
+      universe: 2,
+      layer: 'void_shards',
+      runSec: 250,
+      maxZone: 25,
+      reward: 250,
+      pendingByLayer: [250, c * 10 + 25, 0],
+      aether: 1e10,
+      dustOrRelics: 1e4,
+    });
   }
-  assert.equal(s.telemetry.pastRuns.length, 20, 'pastRuns must be capped at 20 entries');
-  assert.equal(s.telemetry.pastRuns[19].maxZone, 35);
-  assert.equal(s.telemetry.pastRuns[19].zones.length, 1, 'Archived run must keep its per-zone curve');
-  assert.equal(s.telemetry.currentRun.zones.length, 0, 'recordPrestigeRun must reset currentRun.zones');
-  assert.equal(s.telemetry.peakPrestigePerHr, 0, 'recordPrestigeRun must reset peakPrestigePerHr');
+  const thinnedPts = thinState.telemetry.currentCycles.prisms.points;
+  assert.ok(thinnedPts.length <= TELEMETRY_MAX_CYCLE_POINTS, `Points must thin to <= ${TELEMETRY_MAX_CYCLE_POINTS}, got ${thinnedPts.length}`);
+  assert.equal(thinnedPts[0][0], 10, 'Thinning must always preserve points[0]');
+  assert.equal(thinnedPts.filter((p) => p[6] === 1).length, 10, 'Thinning must preserve ALL 10 isSubReset === 1 markers');
 
-  // 5. getActivePrestigeMetric works for both First Continuum and Shattered Continuum
+  for (let i = 1; i <= 25; i++) {
+    tickTelemetryCycles(s, 600);
+    recordZoneClear(s, 10 + i, { universe: 1, pendingByLayer: [50 * i, 0, 0, 0], aether: 1e9, dustOrRelics: 500 });
+    recordPrestigeRun(s, { universe: 1, layer: 'shards', runSec: 600, maxZone: 10 + i, reward: 50 * i });
+  }
+  assert.equal(s.telemetry.pastCycles.shards.length, TELEMETRY_MAX_PAST_CYCLES, 'pastCycles[layer] must be capped at 20');
+  assert.equal(s.telemetry.pastCycles.shards[19].maxZone, 35);
+
+  // 6. getActivePrestigeMetric & getUnlockedTelemetryLayers work across both Continua
   assert.equal(getActivePrestigeMetric(s).layer, 'shards');
   s.transcendence.omegaCleared = true;
   enterUniverse2(s);
   assert.equal(getActivePrestigeMetric(s).layer, 'void_shards');
+  assert.deepEqual(getUnlockedTelemetryLayers(s).map((l) => l.key), ['void_shards']);
   s.u2.rift.maxZoneAll = 50;
   assert.equal(getActivePrestigeMetric(s).layer, 'prisms');
+  assert.deepEqual(getUnlockedTelemetryLayers(s).map((l) => l.key), ['void_shards', 'prisms']);
   s.u2.rift.maxZoneAll = 115;
   assert.equal(getActivePrestigeMetric(s).layer, 'pearls');
+  assert.deepEqual(getUnlockedTelemetryLayers(s).map((l) => l.key), ['void_shards', 'prisms', 'pearls']);
+  assert.equal(getPrestigeMetricForLayer(u2s, 'void_shards').layer, 'void_shards');
 
-  // 6. encodeSave strips telemetry completely (< 9,000 bytes for maxed Phase XVIII),
-  //    while saveToCookies + loadFromCookies persists full per-zone multi-run telemetry via localStorage only
+  // 7. encodeSave strips telemetry completely (< 9,000 bytes for maxed Phase XVIII),
+  //    while saveToCookies + loadFromCookies persists full per-layer telemetry via localStorage only
   const nodeIds = Object.keys(U2_GRID_NODES);
   for (const k of ['push', 'idle', 'harvest']) {
-    s.u2.grid.loadouts[k] = Array.from({ length: 49 }, (_, i) => nodeIds[i % nodeIds.length]);
+    u2s.u2.grid.loadouts[k] = Array.from({ length: 49 }, (_, i) => nodeIds[i % nodeIds.length]);
   }
-  s.u2.grid.cells = s.u2.grid.loadouts.push.slice();
-  s.u2.grid.unlockedNodes = nodeIds.slice();
+  u2s.u2.grid.cells = u2s.u2.grid.loadouts.push.slice();
+  u2s.u2.grid.unlockedNodes = nodeIds.slice();
   for (let z = 1; z <= 50; z++) {
-    recordZoneClear(s, z, { universe: 2, layer: 'pearls', runSec: z * 20, pendingPrestige: z * 10, aether: 1e30, dustOrRelics: z * 1e6 });
+    tickTelemetryCycles(u2s, 20);
+    recordZoneClear(u2s, z, { universe: 2, pendingByLayer: [z * 100, z * 10, z], aether: 1e30, dustOrRelics: z * 1e6 });
   }
-  const encodedFull = encodeSave(s);
+  const encodedFull = encodeSave(u2s);
   assert.ok(
     encodedFull.length < 9000,
     `Telemetry-stripped maxed Phase XVIII save must stay < 9000 bytes, got ${encodedFull.length}`
   );
   const decodedExport = decodeSave(encodedFull);
-  assert.equal(decodedExport.telemetry.currentRun.zones.length, 0, 'Manual export string must NOT carry telemetry bloat');
+  assert.equal(decodedExport.telemetry.currentCycles.void_shards.points.length, 0, 'Manual export string must NOT carry telemetry bloat');
+  assert.equal(decodedExport.telemetry.pastCycles.prisms.length, 0, 'Manual export string must NOT carry pastCycles');
 
   const doc = createMockDocument();
   const lsMap = new Map();
@@ -2232,11 +2382,11 @@ test('Per-Zone Multi-Run Telemetry: deduplicated zones, pastRuns (<=20), extract
     removeItem: (k) => lsMap.delete(k),
   };
   try {
-    assert.equal(saveToCookies(s, doc).ok, true);
+    assert.equal(saveToCookies(u2s, doc).ok, true);
     assert.ok(lsMap.has('aetherforge_telemetry_v1'), 'saveToCookies must persist telemetry to localStorage');
     const loaded = loadFromCookies(doc);
-    assert.equal(loaded.state.telemetry.currentRun.zones.length, 50, 'loadFromCookies must hydrate currentRun.zones from localStorage');
-    assert.equal(loaded.state.telemetry.pastRuns.length, 20, 'loadFromCookies must hydrate all 20 pastRuns from localStorage');
+    assert.equal(loaded.state.telemetry.currentCycles.void_shards.points.length, 50, 'loadFromCookies must hydrate currentCycles from localStorage');
+    assert.equal(loaded.state.telemetry.pastCycles.prisms.length, 1, 'loadFromCookies must hydrate pastCycles from localStorage');
     clearSavedData(doc);
     assert.equal(lsMap.has('aetherforge_telemetry_v1'), false, 'clearSavedData must clear localStorage telemetry');
   } finally {
@@ -2244,8 +2394,8 @@ test('Per-Zone Multi-Run Telemetry: deduplicated zones, pastRuns (<=20), extract
     else globalThis.localStorage = prevLS;
   }
 
-  // Backward-compatible migration from older telemetry/settings shapes (including scalar index 2 tuples)
-  const legacy = structuredClone(s);
+  // 8. Backward-compatible migration from legacy currentRun/pastRuns telemetry & settings shapes
+  const legacy = structuredClone(u2s);
   legacy.telemetry = {
     currentRun: { u: 2, layer: 'void_shards', zones: [[15, 180, 12, 1e6, 500]] },
     pastRuns: [],
@@ -2254,45 +2404,17 @@ test('Per-Zone Multi-Run Telemetry: deduplicated zones, pastRuns (<=20), extract
   delete legacy.settings.graphScale;
   delete legacy.settings.graphCompare;
   delete legacy.settings.graphLayer;
+  delete legacy.settings.graphXAxis;
   const migrated = migrateSaveState(legacy);
-  assert.deepEqual(migrated.telemetry.currentRun.zones[0][2], [12, 0, 0], 'Scalar legacy tuple must upgrade to [voidShards, prisms, pearls]');
+  assert.equal(migrated.telemetry.currentCycles.void_shards.points.length, 0, 'Legacy currentRun/pastRuns safely initializes fresh per-layer cycles');
+  assert.equal(Array.isArray(migrated.telemetry.pastCycles.prisms), true);
   assert.equal(migrated.settings.graphMetric, 'prestige_hr');
   assert.equal(migrated.settings.graphScale, 'auto');
   assert.equal(migrated.settings.graphCompare, 'prev_best');
   assert.equal(migrated.settings.graphLayer, 'auto');
-
-  // 7. Multi-layer simultaneous tracking across Z15 -> Z45 -> Z110 (zero mid-run discontinuities!)
-  const ml = createInitialState(1000);
-  ml.transcendence.omegaCleared = true;
-  enterUniverse2(ml);
-  assert.deepEqual(getUnlockedTelemetryLayers(ml).map((l) => l.key), ['void_shards']);
-  recordZoneClear(ml, 15, { universe: 2, layer: 'void_shards', runSec: 180, pendingByLayer: [10, 0, 0], aether: 1e8, dustOrRelics: 1e4 });
-  ml.u2.rift.maxZoneAll = 45;
-  assert.deepEqual(getUnlockedTelemetryLayers(ml).map((l) => l.key), ['void_shards', 'prisms']);
-  recordZoneClear(ml, 45, { universe: 2, layer: 'prisms', runSec: 900, pendingByLayer: [5000, 12, 0], aether: 1e20, dustOrRelics: 1e7 });
-  ml.u2.rift.maxZoneAll = 110;
-  assert.deepEqual(getUnlockedTelemetryLayers(ml).map((l) => l.key), ['void_shards', 'prisms', 'pearls']);
-  recordZoneClear(ml, 110, { universe: 2, layer: 'pearls', runSec: 3600, pendingByLayer: [2e9, 4e5, 8], aether: 1e48, dustOrRelics: 1e14 });
-
-  const vsCurve = extractRunSeries(ml.telemetry.currentRun, 'prestige_hr', 'void_shards');
-  const prCurve = extractRunSeries(ml.telemetry.currentRun, 'prestige_hr', 'prisms');
-  const peCurve = extractRunSeries(ml.telemetry.currentRun, 'prestige_hr', 'pearls');
-  assert.ok(vsCurve[0].y > 0 && vsCurve[1].y > vsCurve[0].y && vsCurve[2].y > vsCurve[1].y, 'Void Shards/hr curve must stay smooth & monotonic across Z15 -> Z45 -> Z110');
-  assert.equal(prCurve[0].y, 0);
-  assert.ok(prCurve[1].y > 0 && prCurve[2].y > prCurve[1].y, 'Astral Prisms/hr curve must start at Z45 and climb smoothly to Z110');
-  assert.equal(peCurve[1].y, 0);
-  assert.equal(peCurve[2].y, 8, '8 Pearls in 1h = 8/hr at Z110');
-  assert.ok(ml.telemetry.peakByLayer.void_shards > 0 && ml.telemetry.peakByLayer.prisms > 0 && ml.telemetry.peakByLayer.pearls === 8);
-
-  // getPrestigeMetricForLayer works for explicit layers & 'auto'
-  ml.u2.runTime = 3600;
-  ml.u2.rift.maxZoneRun = 110;
-  ml.u2.totalAetherRun = 1e48;
-  assert.equal(getPrestigeMetricForLayer(ml, 'void_shards').layer, 'void_shards');
-  assert.ok(getPrestigeMetricForLayer(ml, 'void_shards').pending > 0);
-  assert.equal(getPrestigeMetricForLayer(ml, 'prisms').layer, 'prisms');
-  assert.ok(getPrestigeMetricForLayer(ml, 'prisms').pending > 0);
-  assert.equal(getPrestigeMetricForLayer(ml, 'auto').layer, 'pearls');
+  assert.equal(migrated.settings.graphXAxis, 'time');
+  assert.equal(TELEMETRY_LAYERS[1].length, 4);
+  assert.equal(TELEMETRY_LAYERS[2].length, 3);
 });
 
 test('Shattered Continuum wall-coupled Enemy ATK stays strictly proportional to HP across Z15..Z200 and scales with Reaper & Wall Breakers', () => {

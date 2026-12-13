@@ -193,6 +193,14 @@ export function doCollapse(state) {
     runSec: state.runTime || 0,
     maxZone: state.rift?.maxZoneRun || 0,
     reward,
+    pendingByLayer: [
+      reward,
+      getConvergenceReward(state),
+      getEternityReward(state),
+      getTranscendenceReward(state),
+    ],
+    aether: state.aether || 0,
+    dustOrRelics: state.rift?.relicShards || 0,
   });
   state.collapse.count += 1;
   state.collapse.shards += reward;
@@ -264,6 +272,14 @@ export function doConverge(state) {
     runSec: state.runTime || 0,
     maxZone: state.rift?.maxZoneRun || 0,
     reward,
+    pendingByLayer: [
+      getCollapseReward(state),
+      reward,
+      getEternityReward(state),
+      getTranscendenceReward(state),
+    ],
+    aether: state.aether || 0,
+    dustOrRelics: state.rift?.relicShards || 0,
   });
   state.convergence.count += 1;
   state.convergence.chronons += reward;
@@ -310,6 +326,14 @@ export function doEternity(state) {
     runSec: state.runTime || 0,
     maxZone: state.rift?.maxZoneRun || 0,
     reward,
+    pendingByLayer: [
+      getCollapseReward(state),
+      getConvergenceReward(state),
+      reward,
+      getTranscendenceReward(state),
+    ],
+    aether: state.aether || 0,
+    dustOrRelics: state.rift?.relicShards || 0,
   });
   state.eternity.count += 1;
   state.eternity.essence += reward;
@@ -363,6 +387,14 @@ export function doTranscend(state) {
     runSec: state.runTime || 0,
     maxZone: state.rift?.maxZoneRun || 0,
     reward,
+    pendingByLayer: [
+      getCollapseReward(state),
+      getConvergenceReward(state),
+      getEternityReward(state),
+      reward,
+    ],
+    aether: state.aether || 0,
+    dustOrRelics: state.rift?.relicShards || 0,
   });
   state.transcendence.count += 1;
   state.transcendence.cores += reward;

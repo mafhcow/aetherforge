@@ -3034,6 +3034,20 @@ body.universe-2 .kpi-val {
   cursor: crosshair;
 }
 
+.sg-xaxis-bar {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 4px 6px 6px;
+}
+
+.sg-co-reset-tag {
+  font-size: 10px;
+  font-weight: 700;
+  color: #fbbf24;
+  margin-top: 2px;
+}
+
 .sg-active-ring {
   filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.65));
 }

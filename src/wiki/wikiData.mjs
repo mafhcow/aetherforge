@@ -50,7 +50,7 @@ export const WIKI_TOPICS = [
           'Overdrive (◷) charges passively and faster while offline — activate it during active check-ins for a 3.5× speed burst.',
           'Hover any stat, upgrade, or button for 0.5s to view live-updating tooltips, or click the <strong>?</strong> button on any panel header to replay its Feature Guide.',
           'Navigate the 5 main tabs with keys <strong>1–5</strong> (<code>Rift</code> holds Expeditions &amp; Incubators; <code>Prestige</code> holds Collapse, Convergence, Eternity &amp; Transcendence sub-tabs).',
-          'Open the <strong>Stats</strong> tab to inspect live <strong>Per-Zone Multi-Run Analytics Graphs</strong> (<code>Prestige/hr</code>, <code>Prestige</code>, <code>Time / Zone</code>, <code>Cum. Time</code>, <code>Run Aether</code>, and <code>Dust / Relics</code>) comparing your Current Run against Previous, Best, or Last 5 archived runs — switching freely between any unlocked Prestige layer (tracked simultaneously per Zone in <code>localStorage</code> with 0 cookie overhead) with automatic <strong>Linear / Log</strong> Y-axis scaling.',
+          'Open the <strong>Stats</strong> tab to inspect live <strong>Per-Layer Prestige Cycle Analytics Graphs</strong> — every unlocked Prestige layer tracks its own continuous cycle clock across lower-tier prestiges (with <code>◆</code> sub-prestige markers, a centered <code>Cycle Time</code> ↔ <code>Zones / # Collapses / # Fractures / # Eternities</code> X-axis toggle, 6 metrics, up to 20 archived cycles per layer in <code>localStorage</code> with 0 cookie overhead, and automatic <strong>Linear / Log</strong> Y-axis scaling).',
         ],
       },
       {

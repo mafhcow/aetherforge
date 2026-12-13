@@ -1209,6 +1209,13 @@ function bindEvents() {
     renderStatsAnalytics(state);
   });
 
+  $('stats-xaxis-group')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-graph-x]');
+    if (!btn) return;
+    state.settings.graphXAxis = btn.dataset.graphX;
+    renderStatsAnalytics(state);
+  });
+
   $('stats-layer-group')?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-graph-layer]');
     if (!btn) return;

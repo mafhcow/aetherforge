@@ -184,6 +184,7 @@ export function createInitialState(now = Date.now()) {
       graphScale: 'auto',
       graphCompare: 'prev_best',
       graphLayer: 'auto',
+      graphXAxis: 'time',
     },
 
     telemetry: createInitialTelemetry(),

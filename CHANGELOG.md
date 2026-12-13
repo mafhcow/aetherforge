@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - _No unreleased changes yet._
 
+## [2.2.0] - 2026-12-12
+
+### Added
+- **Unified Per-Layer Prestige Cycle Analytics**: Upgraded the Stats Analytics engine and SVG Graphs so every Prestige layer (`Shards`, `Chronons`, `Essence`, `Cores` / `Void Shards`, `Astral Prisms`, `Entropy Pearls`) tracks its own continuous cycle clock (`cycleSec`) and sub-prestige counter (`subCount`) across lower-tier prestiges, featuring `◆` diamond sub-prestige markers, a centered `Cycle Time` ↔ `Zones / # Collapses / # Fractures / # Eternities` X-axis toggle, up to 20 archived cycles per layer (`localStorage`-only, 0 cookie bytes), and dynamic `Linear / Log` Y-axis scaling.
+
 ## [2.1.2] - 2026-12-11
 
 ### Changed
@@ -212,7 +217,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v2.1.2...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v2.2.0...HEAD
+[2.2.0]: https://github.com/mafhcow/aetherforge/compare/v2.1.2...v2.2.0
 [2.1.2]: https://github.com/mafhcow/aetherforge/compare/v2.1.1...v2.1.2
 [2.1.1]: https://github.com/mafhcow/aetherforge/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/mafhcow/aetherforge/compare/v2.0.3...v2.1.0

@@ -63,10 +63,9 @@ import {
   hasTranscendenceMilestone,
   canEnterUniverse2,
   chooseAxisScale,
-  getActivePrestigeMetric,
   getUnlockedTelemetryLayers,
-  getPrestigeMetricForLayer,
-  extractRunSeries,
+  getCycleMetricForLayer,
+  extractCycleSeries,
 } from '../engine/engine.mjs';
 import { countPlacedNode } from '../engine/grid.mjs';
 import { formatNumber, formatDuration } from '../engine/format.mjs';
@@ -2760,10 +2759,11 @@ export function updateStatsGraphHover(clientX, clientY) {
   callout.innerHTML = `
     <div class="sg-co-head">
       <span class="sg-co-run"><span class="legend-swatch" style="background:${best.color};"></span>${escSvgAttr(best.label)}</span>
-      <span class="sg-co-zone">Z${best.zone}</span>
+      <span class="sg-co-zone">${escSvgAttr(best.badgeText)}</span>
     </div>
     <div class="sg-co-val" style="color:${best.color};">${escSvgAttr(best.valStr)}</div>
     <div class="sg-co-meta">${escSvgAttr(best.metricName)} · ${escSvgAttr(best.elapsedStr)}${best.pendingStr ? ` · +${escSvgAttr(best.pendingStr)}` : ''}</div>
+    ${best.resetTag ? `<div class="sg-co-reset-tag">${escSvgAttr(best.resetTag)}</div>` : ''}
   `;
   callout.classList.remove('hidden');
 
@@ -2816,13 +2816,10 @@ export function renderStatsAnalytics(state) {
   const svg = $('stats-graph-svg');
   if (!svg) return;
 
-  const tel = state.telemetry || {};
-  const curRun = tel.currentRun && Array.isArray(tel.currentRun.zones) ? tel.currentRun : { u: state.universe || 1, zones: [] };
-  const pastRuns = Array.isArray(tel.pastRuns) ? tel.pastRuns : [];
-  const samePast = pastRuns.filter((r) => (r.u || 1) === (state.universe || 1));
   const metric = state.settings?.graphMetric || 'prestige_hr';
   const scaleMode = state.settings?.graphScale || 'auto';
   const compareMode = state.settings?.graphCompare || 'prev_best';
+  const xAxis = state.settings?.graphXAxis === 'sub' ? 'sub' : 'time';
   const isU2 = state.universe === 2;
 
   // 0. Unlocked Prestige Layer Selector (persistent DOM, shown when 2+ layers unlocked)
@@ -2847,7 +2844,7 @@ export function renderStatsAnalytics(state) {
         btn.className = 'chip';
         btn.dataset.graphLayer = l.key;
         btn.textContent = l.shortLabel || l.label;
-        setTip(btn, `Prestige Layer: ${l.label}`, `Plot ${l.label} and ${l.label}/hr across zones and past runs.`);
+        setTip(btn, `Prestige Cycle: ${l.label}`, `Track true cycle time, ${l.subLabel.toLowerCase()}, and ${l.label}/hr across prestiges.`);
         layerGroup.appendChild(btn);
       }
     }
@@ -2856,50 +2853,50 @@ export function renderStatsAnalytics(state) {
     }
   }
 
-  // 1. Live KPI Pills (always updated in-place, synced to activeLayer!)
-  const activePr = getPrestigeMetricForLayer(state, activeLayer);
-  const layerPeak = tel.peakByLayer?.[activeLayer] ?? (activeLayer === getActivePrestigeMetric(state).layer ? tel.peakPrestigePerHr || 0 : 0);
-  const peakRate = Math.max(layerPeak, activePr.perHr || 0);
-  $('kpi-cur-rate-label').textContent = `Current ${activePr.label}/hr`;
-  $('kpi-cur-rate').textContent = `${fmt(state, activePr.perHr || 0, 1)}/hr`;
-  $('kpi-peak-rate-label').textContent = `Peak ${activePr.label}/hr`;
+  // 1. Unified Per-Layer Cycle Metrics & Live KPI Pills
+  const cm = getCycleMetricForLayer(state, activeLayer);
+  const isLayer1 = (cm.tierIndex || 0) === 0;
+  const curCycle = cm.currentCycle || { cycleSec: 0, subCount: 0, maxZone: 0, peakPerHr: 0, points: [] };
+  const pastCycles = Array.isArray(cm.pastCycles) ? cm.pastCycles : [];
+
+  const peakRate = Math.max(cm.peakPerHr || 0, cm.perHr || 0);
+  $('kpi-cur-rate-label').textContent = `Current ${cm.shortLabel || cm.label}/hr`;
+  $('kpi-cur-rate').textContent = `${fmt(state, cm.perHr || 0, 1)}/hr`;
+  setTip(
+    $('kpi-cur-rate').closest('.kpi-pill'),
+    `Current ${cm.label} Cycle`,
+    `Cycle elapsed: ${formatDuration(cm.cycleSec || 0)} · ${cm.subCount || 0} ${cm.subLabel} · Max Z${cm.maxZone || 0}.`,
+    `Pending: +${fmt(state, cm.pending || 0, 0)} (${fmt(state, cm.perHr || 0, 1)}/hr)`
+  );
+  $('kpi-peak-rate-label').textContent = `Peak This Cycle`;
   $('kpi-peak-rate').textContent = `${fmt(state, peakRate, 1)}/hr`;
 
-  const curZoneTimes = extractRunSeries(curRun, 'zone_time', activeLayer);
-  if (curZoneTimes.length > 0) {
-    const avgSec = curZoneTimes.reduce((acc, pt) => acc + (pt.y || 0), 0) / curZoneTimes.length;
+  const kpi3Lbl = $('kpi-avg-zone-label');
+  if (kpi3Lbl) kpi3Lbl.textContent = `Avg Time / ${cm.subSingular || 'Zone'}`;
+  const curStepTimes = extractCycleSeries(curCycle, 'zone_time', 'sub', isLayer1);
+  if (curStepTimes.length > 0) {
+    const avgSec = curStepTimes.reduce((acc, pt) => acc + (pt.y || 0), 0) / curStepTimes.length;
     $('kpi-avg-zone').textContent = avgSec >= 60 ? formatDuration(avgSec) : `${avgSec.toFixed(1)}s`;
   } else {
     $('kpi-avg-zone').textContent = '—';
   }
 
-  // Best run in same Continuum ranked apples-to-apples by peak currency/hr in activeLayer
-  let bestRun = null;
-  let bestRunRate = 0;
-  for (const r of samePast) {
-    const pts = extractRunSeries(r, 'prestige_hr', activeLayer);
-    let peak = 0;
-    for (const pt of pts) {
-      if ((pt.y || 0) > peak) peak = pt.y;
-    }
-    if (peak <= 0 && r.layer === activeLayer) peak = r.perHr || 0;
-    if (peak > bestRunRate) {
-      bestRunRate = peak;
-      bestRun = r;
-    }
+  let bestCycle = null;
+  for (const c of pastCycles) {
+    if (!bestCycle || (c.perHr || 0) > (bestCycle.perHr || 0)) bestCycle = c;
   }
   const bestEl = $('kpi-best-run');
-  if (bestRun && bestRunRate > 0) {
-    bestEl.textContent = `${fmt(state, bestRunRate, 1)}/hr`;
+  if (bestCycle && (bestCycle.perHr || 0) > 0) {
+    bestEl.textContent = `${fmt(state, bestCycle.perHr || 0, 1)}/hr`;
     setTip(
       bestEl.closest('.kpi-pill'),
-      `Best Recent Run (${activePr.label})`,
-      `Cleared Zone ${bestRun.maxZone} in ${formatDuration(bestRun.runSec || 0)}.`,
-      `Peak ${activePr.label}/hr: ${fmt(state, bestRunRate, 1)}/hr`
+      `Best ${cm.label} Cycle`,
+      `Earned +${fmt(state, bestCycle.reward || 0, 0)} in ${formatDuration(bestCycle.cycleSec || 0)} (${bestCycle.subCount || 0} ${cm.subLabel}, Max Z${bestCycle.maxZone || 0}).`,
+      `True Cycle Rate: ${fmt(state, bestCycle.perHr || 0, 1)}/hr`
     );
   } else {
     bestEl.textContent = '—';
-    setTip(bestEl.closest('.kpi-pill'), 'Best Run (Last 20)', `Complete a Prestige run to track your best ${activePr.label}/hr efficiency.`);
+    setTip(bestEl.closest('.kpi-pill'), `Best ${cm.label} Cycle (Last 20)`, `Complete a ${cm.label} prestige to archive its cycle curve.`);
   }
 
   // 2. Toggle active pills & contextual labels (persistent DOM)
@@ -2907,6 +2904,8 @@ export function renderStatsAnalytics(state) {
     btn.classList.toggle('active', btn.dataset.graphMetric === metric);
     if (btn.dataset.graphMetric === 'dust') {
       btn.textContent = isU2 ? 'Void Dust' : 'Relic Shards';
+    } else if (btn.dataset.graphMetric === 'zone_time') {
+      btn.textContent = cm.stepMetricLabel || 'Time / Zone';
     }
   }
   for (const btn of document.querySelectorAll('#stats-scale-group [data-graph-scale]')) {
@@ -2915,97 +2914,117 @@ export function renderStatsAnalytics(state) {
   for (const btn of document.querySelectorAll('#stats-compare-group [data-graph-compare]')) {
     btn.classList.toggle('active', btn.dataset.graphCompare === compareMode);
   }
+  for (const btn of document.querySelectorAll('#stats-xaxis-group [data-graph-x]')) {
+    btn.classList.toggle('active', btn.dataset.graphX === xAxis);
+  }
+  const subAxisBtn = $('btn-xaxis-sub');
+  if (subAxisBtn) subAxisBtn.textContent = isLayer1 ? (cm.subLabel || 'Zones') : `# ${cm.subLabel || 'Steps'}`;
+  const capEl = $('stats-chart-caption');
+  if (capEl) {
+    capEl.textContent =
+      xAxis === 'time'
+        ? `X-Axis: ${cm.shortLabel || cm.label} Cycle Time${!isLayer1 ? ` (dashed verticals = ${cm.subLabel})` : ''} · Hover any point for exact values.`
+        : `X-Axis: ${cm.subLabel || 'Zones'} · Hover any point to compare Current vs Past Cycles.`;
+  }
 
   // 3. Memoization check before rebuilding SVG
-  const lastCurZ = curRun.zones.length > 0 ? curRun.zones[curRun.zones.length - 1] : null;
-  const lastPast = samePast.length > 0 ? samePast[samePast.length - 1] : null;
-  const lastCurPend = lastCurZ ? (Array.isArray(lastCurZ[2]) ? lastCurZ[2].join(',') : lastCurZ[2]) : '-';
+  const curPtsArr = Array.isArray(curCycle.points) ? curCycle.points : [];
+  const lastCurPt = curPtsArr.length > 0 ? curPtsArr[curPtsArr.length - 1] : null;
+  const lastPastC = pastCycles.length > 0 ? pastCycles[pastCycles.length - 1] : null;
   const sig = [
     state.universe,
     metric,
     scaleMode,
     compareMode,
+    xAxis,
     activeLayer,
     state.settings?.notation || 'standard',
-    curRun.zones.length,
-    lastCurZ ? `${lastCurZ[0]}:${Math.round(lastCurZ[1])}:${lastCurPend}` : '-',
-    samePast.length,
-    lastPast ? `${lastPast.id || lastPast.at}:${lastPast.zones?.length || 0}` : '-',
+    curPtsArr.length,
+    curCycle.subCount || 0,
+    lastCurPt ? `${Math.round(lastCurPt[0])}:${lastCurPt[1]}:${lastCurPt[2]}:${Number(lastCurPt[3] || 0).toPrecision(4)}` : '-',
+    pastCycles.length,
+    lastPastC ? `${lastPastC.id || lastPastC.at}:${lastPastC.points?.length || 0}` : '-',
   ].join('|');
   if (sig === lastAnalyticsSig) return;
   lastAnalyticsSig = sig;
 
-  // 4. Assemble overlaid curves (draw comparison curves first, Current Run on top!)
+  // 4. Assemble overlaid cycle curves (comparison curves first, Current Cycle on top!)
   const curColor = isU2 ? '#e879f9' : '#38bdf8';
   const curves = [];
+  const cycleTag = (c, prefix) =>
+    isLayer1 ? `${prefix} (Z${c.maxZone || 0})` : `${prefix} (${c.subCount || 0} ${cm.subLabel})`;
+
   if (compareMode === 'prev_best') {
-    const prev = samePast.length > 0 ? samePast[samePast.length - 1] : null;
-    if (bestRun && bestRun !== prev && Array.isArray(bestRun.zones) && bestRun.zones.length > 0) {
+    const prev = pastCycles.length > 0 ? pastCycles[pastCycles.length - 1] : null;
+    if (bestCycle && bestCycle !== prev && Array.isArray(bestCycle.points) && bestCycle.points.length > 0) {
       curves.push({
-        label: `Best (Z${bestRun.maxZone})`,
+        label: cycleTag(bestCycle, 'Best'),
         color: '#10b981',
         dash: '2.5,3.5',
         width: 1.8,
         opacity: 0.85,
         isCurrent: false,
-        pts: extractRunSeries(bestRun, metric, activeLayer),
+        pts: extractCycleSeries(bestCycle, metric, xAxis, isLayer1),
       });
     }
-    if (prev && Array.isArray(prev.zones) && prev.zones.length > 0) {
-      const tag = prev === bestRun ? `Prev / Best (Z${prev.maxZone})` : `Prev (Z${prev.maxZone})`;
+    if (prev && Array.isArray(prev.points) && prev.points.length > 0) {
+      const pfx = prev === bestCycle ? 'Prev / Best' : 'Prev';
       curves.push({
-        label: tag,
+        label: cycleTag(prev, pfx),
         color: '#f59e0b',
         dash: '6,4',
         width: 1.9,
         opacity: 0.85,
         isCurrent: false,
-        pts: extractRunSeries(prev, metric, activeLayer),
+        pts: extractCycleSeries(prev, metric, xAxis, isLayer1),
       });
     }
   } else if (compareMode === 'last5') {
-    const recent = samePast.slice(-4);
+    const recent = pastCycles.slice(-4);
     const palette = ['#60a5fa', '#fb7185', '#10b981', '#f59e0b'];
     for (let i = 0; i < recent.length; i++) {
-      const r = recent[i];
-      if (!Array.isArray(r.zones) || r.zones.length === 0) continue;
+      const c = recent[i];
+      if (!Array.isArray(c.points) || c.points.length === 0) continue;
       const ago = recent.length - i;
       curves.push({
-        label: `Run -${ago} (Z${r.maxZone})`,
+        label: cycleTag(c, `Cycle -${ago}`),
         color: palette[palette.length - recent.length + i] || '#94a3b8',
         dash: '5,3',
         width: 1.7,
         opacity: 0.5 + (i / Math.max(1, recent.length)) * 0.35,
         isCurrent: false,
-        pts: extractRunSeries(r, metric, activeLayer),
+        pts: extractCycleSeries(c, metric, xAxis, isLayer1),
       });
     }
   }
-  const curPts = extractRunSeries(curRun, metric, activeLayer);
+  const curSeries = extractCycleSeries(curCycle, metric, xAxis, isLayer1);
   curves.push({
-    label: 'Current Run',
+    label: 'Current Cycle',
     color: curColor,
     dash: '',
     width: 2.5,
     opacity: 1,
     isCurrent: true,
-    pts: curPts,
+    pts: curSeries,
   });
 
   // Update dynamic legend
   const legendEl = $('stats-run-legend');
   if (legendEl) {
-    legendEl.innerHTML = curves
+    const items = curves
       .filter((c) => c.pts.length > 0)
       .reverse()
       .map(
         (c) =>
           `<span class="legend-item"><span class="legend-swatch" style="background:${c.color};${c.dash ? 'opacity:0.8;' : ''}"></span>${escSvgAttr(c.label)}</span>`
-      )
-      .join('');
+      );
+    if (xAxis === 'time' && !isLayer1 && curSeries.some((p) => p.isSubReset)) {
+      items.push(`<span class="legend-item" style="color:#fbbf24;">◆ ${escSvgAttr(cm.subSingular || 'Sub')} Reset</span>`);
+    }
+    legendEl.innerHTML = items.join('');
   }
 
-  // 5. Collect all plotted points for shared Zone X-axis & Dynamic Y-axis
+  // 5. Shared X-Axis & Dynamic Linear/Log Y-Axis
   const W = 640;
   const H = 240;
   const L = 62;
@@ -3028,7 +3047,7 @@ export function renderStatsAnalytics(state) {
     }
   }
 
-  const unit = metric === 'zone_time' ? 'sec' : metric === 'cum_time' ? 'min' : 'num';
+  const unit = metric === 'zone_time' || metric === 'step_time' ? 'sec' : metric === 'cum_time' || metric === 'total_time' ? 'min' : 'num';
   const effScale = chooseAxisScale(allY, scaleMode);
   const scaleBadge = $('stats-scale-badge');
   if (scaleBadge) {
@@ -3046,12 +3065,12 @@ export function renderStatsAnalytics(state) {
   if (totalPts === 0) {
     lastGraphHoverData = null;
     clearStatsGraphHover();
-    svg.innerHTML = `<rect x="${L}" y="${T}" width="${plotW}" height="${plotH}" rx="8" fill="rgba(15,23,42,0.45)" stroke="rgba(148,163,184,0.18)" /><text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="#94a3b8" font-size="13">Clear Rift Zones to plot per-zone curves (Current vs Past Runs).</text>`;
+    svg.innerHTML = `<rect x="${L}" y="${T}" width="${plotW}" height="${plotH}" rx="8" fill="rgba(15,23,42,0.45)" stroke="rgba(148,163,184,0.18)" /><text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="#94a3b8" font-size="13">Clear Rift Zones to plot ${escSvgAttr(cm.label)} Cycle curves (Current vs Past Cycles).</text>`;
     return;
   }
 
   if (maxX <= minX) maxX = minX + 1;
-  const xToPx = (z) => L + ((z - minX) / (maxX - minX)) * plotW;
+  const xToPx = (x) => L + ((x - minX) / (maxX - minX)) * plotW;
 
   let maxVal = 0;
   let minPos = Infinity;
@@ -3090,10 +3109,10 @@ export function renderStatsAnalytics(state) {
   }
 
   const metricName =
-    metric === 'prestige_hr' ? `${activePr.label}/hr` :
-    metric === 'prestige' ? activePr.label :
-    metric === 'zone_time' ? 'Time / Zone' :
-    metric === 'cum_time' ? 'Elapsed Time' :
+    metric === 'prestige_hr' ? `${cm.shortLabel || cm.label}/hr` :
+    metric === 'prestige' ? cm.label :
+    metric === 'zone_time' || metric === 'step_time' ? (cm.stepMetricLabel || 'Time / Zone') :
+    metric === 'cum_time' || metric === 'total_time' ? 'Cycle Time' :
     metric === 'aether' ? 'Run Aether' :
     isU2 ? 'Void Dust' : 'Relic Shards';
 
@@ -3112,13 +3131,30 @@ export function renderStatsAnalytics(state) {
   }
   parts.push(`<line x1="${L}" y1="${B}" x2="${R}" y2="${B}" stroke="rgba(148,163,184,0.35)" />`);
 
-  // Zone X-axis labels
-  const midX = Math.round((minX + maxX) / 2);
-  parts.push(`<text x="${L}" y="${H - 8}" text-anchor="start" fill="#94a3b8" font-size="10.5">Zone ${minX}</text>`);
-  if (midX > minX && midX < maxX) {
-    parts.push(`<text x="${xToPx(midX).toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#94a3b8" font-size="10.5">Zone ${midX}</text>`);
+  // Vertical Sub-Prestige Markers (isSubReset === 1) on Time X-Axis for Layer 2+
+  if (xAxis === 'time' && !isLayer1) {
+    for (const pt of curSeries) {
+      if (pt.isSubReset) {
+        const mx = xToPx(pt.x).toFixed(1);
+        parts.push(
+          `<line class="sg-sub-marker" x1="${mx}" y1="${T}" x2="${mx}" y2="${B}" stroke="rgba(251,191,36,0.28)" stroke-dasharray="2,3" stroke-width="1.2" />`
+        );
+      }
+    }
   }
-  parts.push(`<text x="${R}" y="${H - 8}" text-anchor="end" fill="#94a3b8" font-size="10.5">Zone ${maxX}</text>`);
+
+  // X-Axis ticks (Time in min/hr OR Zones / Sub-Prestiges)
+  const fmtXLabel = (xv) => {
+    if (xAxis === 'time') return fmtAxisTick(state, xv, 'min');
+    if (isLayer1) return `Zone ${Math.round(xv)}`;
+    return `${cm.subSingular || 'Step'} #${Math.round(xv)}`;
+  };
+  const midX = (minX + maxX) / 2;
+  parts.push(`<text x="${L}" y="${H - 8}" text-anchor="start" fill="#94a3b8" font-size="10.5">${escSvgAttr(fmtXLabel(minX))}</text>`);
+  if (maxX - minX >= 2 || xAxis === 'time') {
+    parts.push(`<text x="${xToPx(midX).toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#94a3b8" font-size="10.5">${escSvgAttr(fmtXLabel(midX))}</text>`);
+  }
+  parts.push(`<text x="${R}" y="${H - 8}" text-anchor="end" fill="#94a3b8" font-size="10.5">${escSvgAttr(fmtXLabel(maxX))}</text>`);
 
   // Draw curves + interactive hover points + collect instant crosshair metadata
   const hoverPts = [];
@@ -3150,24 +3186,37 @@ export function renderStatsAnalytics(state) {
           : metric === 'prestige_hr'
           ? `${fmt(state, pt.y, 1)}/hr`
           : fmt(state, pt.y, 2);
-      const elapsedStr = formatDuration(pt.runSec || 0);
+      const elapsedStr = formatDuration(pt.cycleSec || 0);
       const pendingStr = pt.pending > 0 ? fmt(state, pt.pending, 0) : '';
+      const badgeText = isLayer1
+        ? `Z${pt.zone}`
+        : `${cm.subSingular || 'Sub'} #${pt.subCount || 0} · Z${pt.zone}`;
+      const resetTag =
+        !isLayer1 && pt.isSubReset ? `◆ ${cm.subSingular || 'Sub'} #${pt.subCount || 0} Reset` : '';
       hoverPts.push({
         px,
         py,
         color: c.color,
         label: c.label,
-        zone: pt.x,
+        badgeText,
+        resetTag,
         valStr,
         metricName,
         elapsedStr,
         pendingStr,
       });
-      if (i !== 0 && i !== coords.length - 1 && i % stride !== 0) continue;
-      const r = c.isCurrent ? 3.5 : 2.8;
-      parts.push(
-        `<circle class="graph-pt" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${r}" fill="${c.color}" fill-opacity="${c.opacity}" pointer-events="none" />`
-      );
+      if (i !== 0 && i !== coords.length - 1 && !pt.isSubReset && i % stride !== 0) continue;
+      if (xAxis === 'time' && !isLayer1 && pt.isSubReset) {
+        const d = 5.2;
+        parts.push(
+          `<polygon class="sg-diamond" points="${px.toFixed(1)},${(py - d).toFixed(1)} ${(px + d).toFixed(1)},${py.toFixed(1)} ${px.toFixed(1)},${(py + d).toFixed(1)} ${(px - d).toFixed(1)},${py.toFixed(1)}" fill="#fbbf24" stroke="#0f172a" stroke-width="1.2" pointer-events="none" />`
+        );
+      } else {
+        const r = c.isCurrent ? 3.5 : 2.8;
+        parts.push(
+          `<circle class="graph-pt" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${r}" fill="${c.color}" fill-opacity="${c.opacity}" pointer-events="none" />`
+        );
+      }
       parts.push(
         `<circle class="sg-hit" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="10" fill="transparent" />`
       );

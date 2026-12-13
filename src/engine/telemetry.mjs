@@ -1,31 +1,85 @@
 /**
- * True AutoTrimps-inspired Multi-Layer Per-Zone Multi-Run Telemetry & Dynamic-Scale Graph engine.
+ * Unified Per-Layer Prestige Cycle Telemetry & Dynamic-Scale Graph engine.
  * Stored in `localStorage`-only (`aetherforge_telemetry_v1`) — 0 bytes in cookies & export strings!
  *
- * Data Model:
- *  - `currentRun`: { u, layer, zones: [ [zone, runSec, pendingByLayer, aether, dustOrRelics], ... ] }
- *      where `pendingByLayer` is:
- *        * First Continuum (u === 1):     [shards, chronons, essence, cores]
- *        * Shattered Continuum (u === 2): [voidShards, prisms, pearls]
- *  - `pastRuns`:   Array (max 20, newest last) of { id, u, layer, runSec, maxZone, reward, perHr, at, zones }
- *  - `peakByLayer`: { [layerKey]: peakCurrencyPerHr } for the current run.
- *  - `peakPrestigePerHr`: Legacy peak currency/hr across active layers in the current run.
+ * Every prestige layer tracks its own independent Cycle Clock (`cycleSec`) and
+ * Sub-Prestige Counter (`subCount`) across all lower-tier prestiges:
+ *  - `currentCycles`: { [layerKey]: { cycleSec, subCount, maxZone, lastSubZone, peakPerHr, points } }
+ *      where each point is a compact 7-tuple:
+ *        [cycleSec, subCount, zone, pending, aether, dustOrRelics, isSubReset]
+ *  - `pastCycles`:    { [layerKey]: [ { id, u, layer, cycleSec, subCount, maxZone, reward, perHr, at, points }, ... ] }
  */
 
-export const TELEMETRY_MAX_PAST_RUNS = 20;
-export const TELEMETRY_MAX_ZONES_PER_RUN = 250;
+export const TELEMETRY_MAX_CYCLE_POINTS = 120;
+export const TELEMETRY_MAX_PAST_CYCLES = 20;
 
 export const TELEMETRY_LAYERS = {
   1: [
-    { key: 'shards',   label: 'Singularity Shards', shortLabel: 'Shards' },
-    { key: 'chronons', label: 'Chronons',           shortLabel: 'Chronons' },
-    { key: 'essence',  label: 'Eternity Essence',   shortLabel: 'Essence' },
-    { key: 'cores',    label: 'Cosmic Cores',       shortLabel: 'Cores' },
+    {
+      key: 'shards',
+      label: 'Singularity Shards',
+      shortLabel: 'Shards',
+      subLabel: 'Zones',
+      subSingular: 'Zone',
+      stepMetricLabel: 'Time / Zone',
+      tierIndex: 0,
+    },
+    {
+      key: 'chronons',
+      label: 'Chronons',
+      shortLabel: 'Chronons',
+      subLabel: 'Collapses',
+      subSingular: 'Collapse',
+      stepMetricLabel: 'Time / Collapse',
+      tierIndex: 1,
+    },
+    {
+      key: 'essence',
+      label: 'Eternity Essence',
+      shortLabel: 'Essence',
+      subLabel: 'Convergences',
+      subSingular: 'Convergence',
+      stepMetricLabel: 'Time / Convergence',
+      tierIndex: 2,
+    },
+    {
+      key: 'cores',
+      label: 'Cosmic Cores',
+      shortLabel: 'Cores',
+      subLabel: 'Eternities',
+      subSingular: 'Eternity',
+      stepMetricLabel: 'Time / Eternity',
+      tierIndex: 3,
+    },
   ],
   2: [
-    { key: 'void_shards', label: 'Void Shards',    shortLabel: 'Void Shards' },
-    { key: 'prisms',      label: 'Astral Prisms',  shortLabel: 'Prisms' },
-    { key: 'pearls',      label: 'Entropy Pearls', shortLabel: 'Pearls' },
+    {
+      key: 'void_shards',
+      label: 'Void Shards',
+      shortLabel: 'Void Shards',
+      subLabel: 'Zones',
+      subSingular: 'Zone',
+      stepMetricLabel: 'Time / Zone',
+      tierIndex: 0,
+    },
+    {
+      key: 'prisms',
+      label: 'Astral Prisms',
+      shortLabel: 'Prisms',
+      subLabel: 'Void Collapses',
+      subSingular: 'Collapse',
+      stepMetricLabel: 'Time / Collapse',
+      tierIndex: 1,
+    },
+    {
+      key: 'pearls',
+      label: 'Entropy Pearls',
+      shortLabel: 'Pearls',
+      subLabel: 'Astral Fractures',
+      subSingular: 'Fracture',
+      stepMetricLabel: 'Time / Fracture',
+      tierIndex: 2,
+    },
   ],
 };
 
@@ -35,265 +89,402 @@ export function getLayerIndex(u, layerKey) {
   return idx >= 0 ? idx : 0;
 }
 
+export function getLayerMeta(u, layerKey) {
+  const list = TELEMETRY_LAYERS[u === 2 ? 2 : 1];
+  return list.find((l) => l.key === layerKey) || list[0];
+}
+
 function roundCompact(n) {
   if (!Number.isFinite(n) || n === 0) return 0;
   if (Math.abs(n) < 1e6) return Math.round(n * 100) / 100;
   return Number(n.toPrecision(4));
 }
 
-export function createInitialTelemetry(universe = 1) {
-  const u = universe === 2 ? 2 : 1;
+function createEmptyCycle() {
   return {
-    currentRun: {
-      u,
-      layer: u === 2 ? 'void_shards' : 'shards',
-      zones: [],
-    },
-    pastRuns: [],
-    peakByLayer: {},
-    peakPrestigePerHr: 0,
+    cycleSec: 0,
+    subCount: 0,
+    maxZone: 0,
+    lastSubZone: 0,
+    peakPerHr: 0,
+    points: [],
   };
 }
 
-function normalizePendingArray(rawPending, u, fallbackLayer) {
-  const list = TELEMETRY_LAYERS[u === 2 ? 2 : 1];
-  if (Array.isArray(rawPending)) {
-    return list.map((_, idx) => roundCompact(Math.max(0, Number(rawPending[idx]) || 0)));
+export function createInitialTelemetry() {
+  const currentCycles = {};
+  const pastCycles = {};
+  for (const list of [TELEMETRY_LAYERS[1], TELEMETRY_LAYERS[2]]) {
+    for (const l of list) {
+      currentCycles[l.key] = createEmptyCycle();
+      pastCycles[l.key] = [];
+    }
   }
-  // Backward compatibility: older scalar pendingPrestige placed into fallbackLayer slot
-  const out = list.map(() => 0);
-  const val = Math.max(0, Number(rawPending) || 0);
-  if (val > 0) {
-    out[getLayerIndex(u, fallbackLayer)] = roundCompact(val);
-  }
-  return out;
+  return {
+    currentCycles,
+    pastCycles,
+  };
 }
 
-function sanitizeZoneTuples(arr, u = 1, fallbackLayer = null) {
+function sanitizePoints(arr) {
   if (!Array.isArray(arr)) return [];
   const out = [];
-  let lastZ = 0;
-  for (let i = 0; i < arr.length && out.length < TELEMETRY_MAX_ZONES_PER_RUN; i++) {
-    const r = arr[i];
-    if (!Array.isArray(r) || r.length < 5) continue;
-    const z = Math.floor(Number(r[0]) || 0);
-    if (z <= lastZ) continue;
-    lastZ = z;
+  for (let i = 0; i < arr.length; i++) {
+    const p = arr[i];
+    if (!Array.isArray(p) || p.length < 7) continue;
     out.push([
-      z,
-      Math.max(0, Math.round((Number(r[1]) || 0) * 10) / 10),
-      normalizePendingArray(r[2], u, fallbackLayer),
-      Math.max(0, Number(r[3]) || 0),
-      Math.max(0, Number(r[4]) || 0),
+      Math.max(0, Math.round((Number(p[0]) || 0) * 10) / 10),
+      Math.max(0, Math.floor(Number(p[1]) || 0)),
+      Math.max(0, Math.floor(Number(p[2]) || 0)),
+      roundCompact(Math.max(0, Number(p[3]) || 0)),
+      roundCompact(Math.max(0, Number(p[4]) || 0)),
+      roundCompact(Math.max(0, Number(p[5]) || 0)),
+      p[6] ? 1 : 0,
     ]);
   }
-  return out;
+  return thinCyclePoints(out);
+}
+
+/**
+ * Thins a cycle's points to <= TELEMETRY_MAX_CYCLE_POINTS while ALWAYS preserving:
+ *  - points[0]
+ *  - ALL sub-prestige reset markers (isSubReset === 1)
+ *  - the newest points
+ */
+function thinCyclePoints(points) {
+  if (points.length <= TELEMETRY_MAX_CYCLE_POINTS) return points;
+  let pts = points.slice();
+  while (pts.length > TELEMETRY_MAX_CYCLE_POINTS) {
+    const half = Math.floor(pts.length / 2);
+    const kept = [pts[0]];
+    let droppedAny = false;
+    for (let i = 1; i < half; i++) {
+      if (pts[i][6] === 1 || i % 2 === 0) {
+        kept.push(pts[i]);
+      } else {
+        droppedAny = true;
+      }
+    }
+    for (let i = half; i < pts.length; i++) {
+      kept.push(pts[i]);
+    }
+    if (!droppedAny) {
+      // Fallback if older half was all sub-reset markers: drop oldest non-0 non-marker in whole array
+      const dropIdx = kept.findIndex((p, idx) => idx > 0 && idx < kept.length - 1 && p[6] !== 1);
+      if (dropIdx > 0) {
+        kept.splice(dropIdx, 1);
+      } else {
+        kept.splice(1, 1);
+      }
+    }
+    pts = kept;
+  }
+  return pts;
+}
+
+function ensureTelemetryShape(state) {
+  if (!state.telemetry || !state.telemetry.currentCycles || !state.telemetry.pastCycles) {
+    state.telemetry = createInitialTelemetry();
+    return state.telemetry;
+  }
+  for (const list of [TELEMETRY_LAYERS[1], TELEMETRY_LAYERS[2]]) {
+    for (const l of list) {
+      if (!state.telemetry.currentCycles[l.key]) {
+        state.telemetry.currentCycles[l.key] = createEmptyCycle();
+      }
+      if (!Array.isArray(state.telemetry.pastCycles[l.key])) {
+        state.telemetry.pastCycles[l.key] = [];
+      }
+    }
+  }
+  return state.telemetry;
 }
 
 export function mergeTelemetryWithDefaults(raw) {
   const base = createInitialTelemetry();
   if (!raw || typeof raw !== 'object') return base;
 
-  const rawCur = raw.currentRun && typeof raw.currentRun === 'object' ? raw.currentRun : null;
-  const curU = rawCur?.u === 2 ? 2 : 1;
-  const curLayer = String(rawCur?.layer || (curU === 2 ? 'void_shards' : 'shards'));
-  const currentRun = rawCur
-    ? {
-        u: curU,
-        layer: curLayer,
-        zones: sanitizeZoneTuples(rawCur.zones, curU, curLayer),
-      }
-    : base.currentRun;
-
-  const pastRuns = Array.isArray(raw.pastRuns)
-    ? raw.pastRuns
-        .slice(-TELEMETRY_MAX_PAST_RUNS)
-        .filter((p) => p && typeof p === 'object')
-        .map((p, idx) => {
-          const pu = p.u === 2 ? 2 : 1;
-          const pl = String(p.layer || (pu === 2 ? 'void_shards' : 'shards'));
-          return {
-            id: Number(p.id) || idx + 1,
-            u: pu,
-            layer: pl,
-            runSec: Math.max(0, Number(p.runSec) || 0),
-            maxZone: Math.max(0, Math.floor(Number(p.maxZone) || 0)),
-            reward: Math.max(0, Number(p.reward) || 0),
-            perHr: Math.max(0, Number(p.perHr) || 0),
-            at: Number(p.at) || 0,
-            zones: sanitizeZoneTuples(p.zones, pu, pl),
-          };
-        })
-    : [];
-
-  const peakByLayer = {};
-  if (raw.peakByLayer && typeof raw.peakByLayer === 'object') {
-    for (const [k, v] of Object.entries(raw.peakByLayer)) {
-      const n = Number(v);
-      if (Number.isFinite(n) && n > 0) peakByLayer[k] = n;
+  // Backward-compatible: gracefully handles older runSamples/currentRun shapes by returning fresh cycles
+  if (raw.currentCycles && typeof raw.currentCycles === 'object') {
+    for (const key of Object.keys(base.currentCycles)) {
+      const rc = raw.currentCycles[key];
+      if (!rc || typeof rc !== 'object') continue;
+      base.currentCycles[key] = {
+        cycleSec: Math.max(0, Number(rc.cycleSec) || 0),
+        subCount: Math.max(0, Math.floor(Number(rc.subCount) || 0)),
+        maxZone: Math.max(0, Math.floor(Number(rc.maxZone) || 0)),
+        lastSubZone: Math.max(0, Math.floor(Number(rc.lastSubZone) || 0)),
+        peakPerHr: Math.max(0, Number(rc.peakPerHr) || 0),
+        points: sanitizePoints(rc.points),
+      };
     }
   }
 
-  return {
-    currentRun,
-    pastRuns,
-    peakByLayer,
-    peakPrestigePerHr: Math.max(0, Number(raw.peakPrestigePerHr) || 0),
-  };
+  if (raw.pastCycles && typeof raw.pastCycles === 'object') {
+    for (const key of Object.keys(base.pastCycles)) {
+      const rp = raw.pastCycles[key];
+      if (!Array.isArray(rp)) continue;
+      base.pastCycles[key] = rp
+        .slice(-TELEMETRY_MAX_PAST_CYCLES)
+        .filter((c) => c && typeof c === 'object')
+        .map((c, idx) => ({
+          id: Number(c.id) || idx + 1,
+          u: c.u === 2 ? 2 : 1,
+          layer: String(c.layer || key),
+          cycleSec: Math.max(1, Number(c.cycleSec) || 1),
+          subCount: Math.max(0, Math.floor(Number(c.subCount) || 0)),
+          maxZone: Math.max(0, Math.floor(Number(c.maxZone) || 0)),
+          reward: Math.max(0, Number(c.reward) || 0),
+          perHr: Math.max(0, Number(c.perHr) || 0),
+          at: Number(c.at) || 0,
+          points: sanitizePoints(c.points),
+        }));
+    }
+  }
+
+  return base;
 }
 
 export function resetRunTelemetry(state) {
   if (!state) return;
+  const tel = ensureTelemetryShape(state);
   const u = state.universe === 2 ? 2 : 1;
-  if (!state.telemetry) state.telemetry = createInitialTelemetry(u);
-  state.telemetry.currentRun = {
-    u,
-    layer: u === 2 ? 'void_shards' : 'shards',
-    zones: [],
-  };
-  state.telemetry.peakByLayer = {};
-  state.telemetry.peakPrestigePerHr = 0;
+  for (const l of TELEMETRY_LAYERS[u]) {
+    tel.currentCycles[l.key] = createEmptyCycle();
+  }
 }
 
 /**
- * Records a compact 5-tuple [zone, runSec, pendingByLayer, aether, dustOrRelics]
- * on the FIRST clear of each Zone in the current run.
- * Strictly deduplicated by zone (Relic Nebula loops never spam duplicate entries!).
+ * Advances `cycleSec += dt` on every prestige layer in the active Continuum.
+ * Called inside `tick()`, `tickU2()`, and offline progress stepping.
+ */
+export function tickTelemetryCycles(state, dt) {
+  if (!state || !Number.isFinite(dt) || dt <= 0) return;
+  const tel = ensureTelemetryShape(state);
+  const u = state.universe === 2 ? 2 : 1;
+  for (const l of TELEMETRY_LAYERS[u]) {
+    tel.currentCycles[l.key].cycleSec += dt;
+  }
+}
+
+/**
+ * Records a newly cleared Zone across all prestige layers of the active Continuum:
+ *  - Layer 1: sets subCount = clearedZone, deduplicated by zone (Relic Nebula loops ignored!)
+ *  - Layer 2+: appends progress point within the current sub-run, updates maxZone & peakPerHr
  */
 export function recordZoneClear(state, clearedZone, snapshotOrRunSec) {
   if (!state) return false;
-  const u = state.universe === 2 ? 2 : 1;
-  if (!state.telemetry || !state.telemetry.currentRun) {
-    state.telemetry = createInitialTelemetry(u);
-  }
-  const tel = state.telemetry;
-  if (!tel.peakByLayer) tel.peakByLayer = {};
-  const cur = tel.currentRun;
+  const tel = ensureTelemetryShape(state);
   const z = Math.floor(Number(clearedZone) || 0);
   if (z <= 0) return false;
-
-  // Deduplicate by zone: ignore if already recorded this run (e.g. Relic Nebula repeat clears)
-  const last = cur.zones.length > 0 ? cur.zones[cur.zones.length - 1] : null;
-  if (last && z <= last[0]) return false;
-  if (cur.zones.length >= TELEMETRY_MAX_ZONES_PER_RUN) return false;
 
   const snap =
     snapshotOrRunSec && typeof snapshotOrRunSec === 'object'
       ? snapshotOrRunSec
       : { runSec: Number(snapshotOrRunSec) || 0 };
 
-  const runU = snap.universe === 2 ? 2 : u;
-  const layers = TELEMETRY_LAYERS[runU];
-  const runSec = Math.max(0, Math.round((Number(snap.runSec) || 0) * 10) / 10);
-  const aether = Math.max(0, Number(snap.aether) || 0);
-  const dustOrRelics = Math.max(0, Number(snap.dustOrRelics) || 0);
+  const u = snap.universe === 2 ? 2 : state.universe === 2 ? 2 : 1;
+  const layers = TELEMETRY_LAYERS[u];
+  const aether = roundCompact(Math.max(0, Number(snap.aether) || 0));
+  const dust = roundCompact(Math.max(0, Number(snap.dustOrRelics) || 0));
+  const pendingArr = Array.isArray(snap.pendingByLayer)
+    ? layers.map((_, idx) => roundCompact(Math.max(0, Number(snap.pendingByLayer[idx]) || 0)))
+    : layers.map((l) => (l.key === snap.layer ? roundCompact(Math.max(0, Number(snap.pendingPrestige) || 0)) : 0));
 
-  const pendingByLayer = Array.isArray(snap.pendingByLayer)
-    ? normalizePendingArray(snap.pendingByLayer, runU, snap.layer)
-    : normalizePendingArray(snap.pendingPrestige || 0, runU, snap.layer || cur.layer);
+  let recordedAny = false;
 
-  cur.u = runU;
-  if (snap.layer) cur.layer = String(snap.layer);
+  for (let i = 0; i < layers.length; i++) {
+    const meta = layers[i];
+    const cyc = tel.currentCycles[meta.key];
+    // Deduplicate within the current sub-run (Relic Nebula repeat clears never spam!)
+    if (z <= cyc.lastSubZone) continue;
 
-  cur.zones.push([
-    z,
-    runSec,
-    pendingByLayer,
-    roundCompact(aether),
-    roundCompact(dustOrRelics),
-  ]);
-
-  if (runSec >= 10) {
-    const hrs = runSec / 3600;
-    for (let i = 0; i < layers.length; i++) {
-      const val = pendingByLayer[i] || 0;
-      if (val > 0) {
-        const perHr = roundCompact(val / hrs);
-        const key = layers[i].key;
-        if (perHr > (tel.peakByLayer[key] || 0)) {
-          tel.peakByLayer[key] = perHr;
-        }
-        if (perHr > tel.peakPrestigePerHr) {
-          tel.peakPrestigePerHr = perHr;
-        }
-      }
+    // Fallback sync if caller invoked recordZoneClear in a unit test without ticking cycleSec
+    const snapRunSec = Math.max(0, Number(snap.runSec) || 0);
+    if (cyc.cycleSec === 0 && snapRunSec > 0) {
+      cyc.cycleSec = snapRunSec;
     }
+
+    cyc.lastSubZone = z;
+    if (z > cyc.maxZone) cyc.maxZone = z;
+    if (meta.tierIndex === 0) {
+      cyc.subCount = z;
+    }
+
+    const sec = Math.max(0, Math.round(cyc.cycleSec * 10) / 10);
+    const pending = pendingArr[i] || 0;
+    if (sec >= 10 && pending > 0) {
+      const perHr = roundCompact(pending / (sec / 3600));
+      if (perHr > cyc.peakPerHr) cyc.peakPerHr = perHr;
+    }
+
+    cyc.points.push([sec, cyc.subCount, z, pending, aether, dust, 0]);
+    if (cyc.points.length > TELEMETRY_MAX_CYCLE_POINTS) {
+      cyc.points = thinCyclePoints(cyc.points);
+    }
+    recordedAny = true;
   }
-  return true;
+
+  return recordedAny;
 }
 
 /**
- * Archives the completed run (with its full multi-layer per-zone curve) into `pastRuns` (max 20)
- * and resets `currentRun` for the next run.
+ * Archives `currentCycles[layer]` into `pastCycles[layer]` (max 20),
+ * resets `layer` and all lower layers (`tierIndex <= targetIdx`),
+ * resets `lastSubZone = 0` on all higher layers, and on `L + 1` increments
+ * `subCount += 1` + appends an `isSubReset = 1` marker point!
  */
-export function recordPrestigeRun(state, { universe, layer, runSec, maxZone, reward }) {
+export function recordPrestigeRun(state, { universe, layer, runSec, maxZone, reward, pendingByLayer, aether, dustOrRelics }) {
   if (!state) return;
+  const tel = ensureTelemetryShape(state);
   const u = universe === 2 ? 2 : state.universe === 2 ? 2 : 1;
-  if (!state.telemetry || !state.telemetry.currentRun) {
-    state.telemetry = createInitialTelemetry(u);
-  }
-  const tel = state.telemetry;
-  const sec = Math.max(1, Math.round(Number(runSec) || 0));
-  const rew = Math.max(0, Number(reward) || 0);
-  const perHr = rew > 0 ? roundCompact(rew / (sec / 3600)) : 0;
-  const prevMaxId = tel.pastRuns.length > 0 ? tel.pastRuns[tel.pastRuns.length - 1].id || tel.pastRuns.length : 0;
+  const layers = TELEMETRY_LAYERS[u];
+  const targetIdx = getLayerIndex(u, layer);
+  const targetMeta = layers[targetIdx];
+  const targetCyc = tel.currentCycles[targetMeta.key];
 
-  tel.pastRuns.push({
+  const cycleSec = Math.max(1, Math.round(targetCyc.cycleSec || Number(runSec) || 1));
+  const finalMaxZone = Math.max(targetCyc.maxZone, Math.floor(Number(maxZone) || 0));
+  const rew = Math.max(0, Number(reward) || 0);
+  const perHr = rew > 0 ? roundCompact(rew / (cycleSec / 3600)) : 0;
+
+  const list = tel.pastCycles[targetMeta.key];
+  const prevMaxId = list.length > 0 ? list[list.length - 1].id || list.length : 0;
+
+  list.push({
     id: prevMaxId + 1,
     u,
-    layer: String(layer || (u === 2 ? 'void_shards' : 'shards')),
-    runSec: sec,
-    maxZone: Math.max(0, Math.floor(Number(maxZone) || 0)),
+    layer: targetMeta.key,
+    cycleSec,
+    subCount: targetCyc.subCount,
+    maxZone: finalMaxZone,
     reward: roundCompact(rew),
     perHr,
     at: Date.now(),
-    zones: tel.currentRun.zones.slice(),
+    points: targetCyc.points.slice(),
   });
-
-  if (tel.pastRuns.length > TELEMETRY_MAX_PAST_RUNS) {
-    tel.pastRuns.splice(0, tel.pastRuns.length - TELEMETRY_MAX_PAST_RUNS);
+  if (list.length > TELEMETRY_MAX_PAST_CYCLES) {
+    list.splice(0, list.length - TELEMETRY_MAX_PAST_CYCLES);
   }
 
-  resetRunTelemetry(state);
+  // Reset this layer and all lower layers
+  for (let i = 0; i <= targetIdx; i++) {
+    tel.currentCycles[layers[i].key] = createEmptyCycle();
+  }
+
+  // Reset lastSubZone on all higher layers, and append a sub-prestige marker on L + 1
+  for (let i = targetIdx + 1; i < layers.length; i++) {
+    const hiMeta = layers[i];
+    const hiCyc = tel.currentCycles[hiMeta.key];
+    hiCyc.lastSubZone = 0;
+    if (finalMaxZone > hiCyc.maxZone) hiCyc.maxZone = finalMaxZone;
+
+    if (i === targetIdx + 1) {
+      hiCyc.subCount += 1;
+      const hiSec = Math.max(0, Math.round(hiCyc.cycleSec * 10) / 10);
+      const hiPending = Array.isArray(pendingByLayer)
+        ? roundCompact(Math.max(0, Number(pendingByLayer[i]) || 0))
+        : 0;
+      const ae = roundCompact(Math.max(0, Number(aether) || 0));
+      const du = roundCompact(Math.max(0, Number(dustOrRelics) || 0));
+      if (hiSec >= 10 && hiPending > 0) {
+        const hiPerHr = roundCompact(hiPending / (hiSec / 3600));
+        if (hiPerHr > hiCyc.peakPerHr) hiCyc.peakPerHr = hiPerHr;
+      }
+      hiCyc.points.push([hiSec, hiCyc.subCount, finalMaxZone, hiPending, ae, du, 1]);
+      if (hiCyc.points.length > TELEMETRY_MAX_CYCLE_POINTS) {
+        hiCyc.points = thinCyclePoints(hiCyc.points);
+      }
+    }
+  }
 }
 
 /**
- * On-the-fly per-zone series extractor for AutoTrimps-style multi-run overlays.
- * Returns Array<{ x: number, y: number, runSec: number, pending: number }> from `run.zones`.
- * Supported metrics: 'prestige_hr' | 'prestige' | 'zone_time' | 'cum_time' | 'aether' | 'dust'
- * When `layerKey` is specified, reads `pendingByLayer[layerIdx]` (zero mid-run discontinuities!).
+ * Extracts plot points from a cycle for either X-axis mode:
+ *  - `xAxis === 'time'`: x = cycleSec / 60 (minutes), preserving `isSubReset` markers
+ *  - `xAxis === 'sub'`:  x = subCount; for Layer 2+ (`!isLayer1`), collapses multiple points
+ *    at the same `subCount` to the peak Y value achieved at that sub-prestige step!
+ * Supported metrics: 'prestige_hr' | 'prestige' | 'zone_time' | 'step_time' | 'cum_time' | 'total_time' | 'aether' | 'dust'
  */
-export function extractRunSeries(run, metric = 'prestige_hr', layerKey = null) {
-  const zones = Array.isArray(run?.zones) ? run.zones : [];
-  const u = run?.u === 2 ? 2 : 1;
-  const targetLayer = layerKey || run?.layer || (u === 2 ? 'void_shards' : 'shards');
-  const layerIdx = getLayerIndex(u, targetLayer);
-  const pts = [];
+export function extractCycleSeries(cycle, metric = 'prestige_hr', xAxis = 'time', isLayer1 = false) {
+  const rawPoints = Array.isArray(cycle?.points) ? cycle.points : [];
+  if (rawPoints.length === 0) return [];
 
-  for (let i = 0; i < zones.length; i++) {
-    const [z, runSec, pendingRaw, aether, dust] = zones[i];
-    const pending = Array.isArray(pendingRaw)
-      ? Math.max(0, Number(pendingRaw[layerIdx]) || 0)
-      : Math.max(0, Number(pendingRaw) || 0);
+  const isStepTime = metric === 'zone_time' || metric === 'step_time';
+  const isTotalTime = metric === 'cum_time' || metric === 'total_time';
 
-    let y = 0;
+  const evalMetric = (p, prevSec) => {
+    const [cycleSec, , , pending, aether, dust] = p;
     if (metric === 'prestige_hr') {
-      y = runSec > 0 && pending > 0 ? pending / (runSec / 3600) : 0;
-    } else if (metric === 'prestige') {
-      y = pending;
-    } else if (metric === 'zone_time') {
-      const prevSec = i > 0 ? zones[i - 1][1] : 0;
-      y = Math.max(0.1, Math.round((runSec - prevSec) * 10) / 10);
-    } else if (metric === 'cum_time') {
-      y = Math.round((runSec / 60) * 100) / 100;
-    } else if (metric === 'aether') {
-      y = aether;
-    } else if (metric === 'dust') {
-      y = dust;
+      return cycleSec > 0 && pending > 0 ? pending / (cycleSec / 3600) : 0;
     }
-    pts.push({ x: z, y, runSec, pending });
+    if (metric === 'prestige') return pending;
+    if (isStepTime) return Math.max(0.1, Math.round((cycleSec - prevSec) * 10) / 10);
+    if (isTotalTime) return Math.round((cycleSec / 60) * 100) / 100;
+    if (metric === 'aether') return aether;
+    if (metric === 'dust') return dust;
+    return 0;
+  };
+
+  if (xAxis === 'sub' && !isLayer1) {
+    // Collapse multiple points at the same subCount into one step point (peak Y at that subCount)
+    const groups = new Map();
+    for (let i = 0; i < rawPoints.length; i++) {
+      const p = rawPoints[i];
+      const sub = p[1];
+      if (!groups.has(sub)) groups.set(sub, []);
+      groups.get(sub).push(p);
+    }
+    const sortedSubs = [...groups.keys()].sort((a, b) => a - b);
+    const out = [];
+    let prevStepEndSec = 0;
+    for (const sub of sortedSubs) {
+      const grp = groups.get(sub);
+      const lastP = grp[grp.length - 1];
+      const stepEndSec = lastP[0];
+      let bestY = -1;
+      let bestP = lastP;
+      if (isStepTime) {
+        bestY = Math.max(0.1, Math.round((stepEndSec - prevStepEndSec) * 10) / 10);
+      } else {
+        for (const p of grp) {
+          const y = evalMetric(p, prevStepEndSec);
+          if (y >= bestY) {
+            bestY = y;
+            bestP = p;
+          }
+        }
+      }
+      out.push({
+        x: sub,
+        y: Math.max(0, bestY),
+        cycleSec: bestP[0],
+        subCount: sub,
+        zone: bestP[2],
+        pending: bestP[3],
+        isSubReset: grp.some((p) => p[6] === 1) ? 1 : 0,
+      });
+      prevStepEndSec = stepEndSec;
+    }
+    return out;
   }
-  return pts;
+
+  const out = [];
+  for (let i = 0; i < rawPoints.length; i++) {
+    const p = rawPoints[i];
+    const prevSec = i > 0 ? rawPoints[i - 1][0] : 0;
+    const x = xAxis === 'sub' ? p[1] : Math.round((p[0] / 60) * 100) / 100;
+    out.push({
+      x,
+      y: evalMetric(p, prevSec),
+      cycleSec: p[0],
+      subCount: p[1],
+      zone: p[2],
+      pending: p[3],
+      isSubReset: p[6] ? 1 : 0,
+    });
+  }
+  return out;
 }
 
 /**

@@ -171,16 +171,18 @@ import {
   applyU2OfflineProgress,
 } from './u2Engine.mjs';
 import {
-  TELEMETRY_MAX_PAST_RUNS,
-  TELEMETRY_MAX_ZONES_PER_RUN,
+  TELEMETRY_MAX_CYCLE_POINTS,
+  TELEMETRY_MAX_PAST_CYCLES,
   TELEMETRY_LAYERS,
   getLayerIndex,
+  getLayerMeta,
   createInitialTelemetry,
   mergeTelemetryWithDefaults,
   resetRunTelemetry,
+  tickTelemetryCycles,
   recordZoneClear,
   recordPrestigeRun,
-  extractRunSeries,
+  extractCycleSeries,
   chooseAxisScale,
 } from './telemetry.mjs';
 
@@ -251,6 +253,44 @@ export function getPrestigeMetricForLayer(state, layerKey = 'auto') {
   }
   const p = getCollapseReward(state);
   return { layer: 'shards', label: 'Singularity Shards', pending: p, perHr: p / runHrs };
+}
+
+export function getCycleMetricForLayer(state, layerKey = 'auto') {
+  const u = state?.universe === 2 ? 2 : 1;
+  const unlocked = getUnlockedTelemetryLayers(state);
+  const resolvedKey =
+    layerKey && layerKey !== 'auto' && unlocked.some((l) => l.key === layerKey)
+      ? layerKey
+      : unlocked[unlocked.length - 1].key;
+  const meta = getLayerMeta(u, resolvedKey);
+  const base = getPrestigeMetricForLayer(state, resolvedKey);
+  const cyc = state?.telemetry?.currentCycles?.[resolvedKey] || null;
+  const pastCycles = Array.isArray(state?.telemetry?.pastCycles?.[resolvedKey])
+    ? state.telemetry.pastCycles[resolvedKey]
+    : [];
+  const cycleSec = Math.max(0, Number(cyc?.cycleSec) || (u === 2 ? state?.u2?.runTime || 0 : state?.runTime || 0));
+  const subCount = Math.max(0, Number(cyc?.subCount) || 0);
+  const maxZone = Math.max(0, Number(cyc?.maxZone) || 0);
+  const perHr = base.pending > 0 ? base.pending / Math.max(10 / 3600, cycleSec / 3600) : 0;
+  const peakPerHr = Math.max(Number(cyc?.peakPerHr) || 0, perHr);
+  return {
+    layer: meta.key,
+    label: meta.label,
+    shortLabel: meta.shortLabel,
+    subLabel: meta.subLabel,
+    subSingular: meta.subSingular,
+    stepMetricLabel: meta.stepMetricLabel,
+    tierIndex: meta.tierIndex,
+    isLayer1: meta.tierIndex === 0,
+    pending: base.pending,
+    cycleSec,
+    subCount,
+    maxZone,
+    perHr,
+    peakPerHr,
+    currentCycle: cyc,
+    pastCycles,
+  };
 }
 
 export function getActivePrestigeMetric(state) {
@@ -458,16 +498,18 @@ export {
   tickU2,
   applyU2OfflineProgress,
   // Telemetry & Dynamic-Scale Graph re-exports
-  TELEMETRY_MAX_PAST_RUNS,
-  TELEMETRY_MAX_ZONES_PER_RUN,
+  TELEMETRY_MAX_CYCLE_POINTS,
+  TELEMETRY_MAX_PAST_CYCLES,
   TELEMETRY_LAYERS,
   getLayerIndex,
+  getLayerMeta,
   createInitialTelemetry,
   mergeTelemetryWithDefaults,
   resetRunTelemetry,
+  tickTelemetryCycles,
   recordZoneClear,
   recordPrestigeRun,
-  extractRunSeries,
+  extractCycleSeries,
   chooseAxisScale,
 };
 
@@ -704,6 +746,7 @@ function tickSingleStep(state, rawDt) {
 
   state.totalPlayTime += rawDt;
   state.runTime += rawDt;
+  tickTelemetryCycles(state, rawDt);
 
   // 1. Cascading Forge Tiers (top-down)
   for (let i = FORGE_TIERS.length - 1; i >= 1; i--) {

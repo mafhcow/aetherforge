@@ -35,6 +35,7 @@ import {
 } from './u2Grid.mjs';
 import { addLog } from './prestige.mjs';
 import {
+  tickTelemetryCycles,
   recordZoneClear,
   recordPrestigeRun,
   resetRunTelemetry,
@@ -1418,6 +1419,9 @@ export function doVoidCollapse(state) {
     runSec: u2.runTime || 0,
     maxZone: u2.rift?.maxZoneRun || 0,
     reward,
+    pendingByLayer: [reward, getAstralFractureReward(state), getReckoningReward(state)],
+    aether: u2.aether || 0,
+    dustOrRelics: u2.voidDust || 0,
   });
   u2.void.count += 1;
   u2.void.shards += reward;
@@ -1455,6 +1459,9 @@ export function doAstralFracture(state) {
     runSec: u2.runTime || 0,
     maxZone: u2.rift?.maxZoneRun || 0,
     reward,
+    pendingByLayer: [getVoidCollapseReward(state), reward, getReckoningReward(state)],
+    aether: u2.aether || 0,
+    dustOrRelics: u2.voidDust || 0,
   });
   u2.fracture.count += 1;
   u2.fracture.prisms += reward;
@@ -1504,6 +1511,9 @@ export function doReckoning(state) {
     runSec: u2.runTime || 0,
     maxZone: u2.rift?.maxZoneRun || 0,
     reward,
+    pendingByLayer: [getVoidCollapseReward(state), getAstralFractureReward(state), reward],
+    aether: u2.aether || 0,
+    dustOrRelics: u2.voidDust || 0,
   });
   u2.reckoning.count += 1;
   u2.reckoning.pearls += reward;
@@ -1845,6 +1855,7 @@ function tickU2SingleStep(state, rawDt) {
   state.totalPlayTime += rawDt;
   u2.playTime += rawDt;
   u2.runTime += rawDt;
+  tickTelemetryCycles(state, rawDt);
 
   // 1. Cascading U2 Forge Tiers
   for (let i = U2_FORGE_TIERS.length - 1; i >= 1; i--) {
