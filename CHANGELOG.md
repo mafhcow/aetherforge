@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.3.2] - 2026-12-13
+
+### Changed
+- **Upgraded Codex Wiki Circuit Blueprints & Structural SA Grid Optimizer**: Upgraded the Shattered Continuum Simulated Annealing optimizer (`sim/u2_sim.mjs`) with multi-cell structural moves (atomic Void Hermit moat carving, 2-cell joint moves, Row/Column swaps, explicit empty-cell exploration, and greedy coordinate-descent polish) and upgraded 18 of 19 Codex Wiki example blueprints (`11` First Continuum `AFG1:` + `7` Shattered Continuum `AFG2:`, including `+68%` to `+141%` gains on Shattered Continuum Push/Prestige layouts and `+277%` on Phase VI Harvest) with zero game balance changes.
+
 ## [2.3.1] - 2026-12-13
 
 ### Added
@@ -230,7 +235,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v2.3.1...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v2.3.2...HEAD
+[2.3.2]: https://github.com/mafhcow/aetherforge/compare/v2.3.1...v2.3.2
 [2.3.1]: https://github.com/mafhcow/aetherforge/compare/v2.3.0...v2.3.1
 [2.3.0]: https://github.com/mafhcow/aetherforge/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/mafhcow/aetherforge/compare/v2.1.2...v2.2.0

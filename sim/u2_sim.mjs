@@ -124,37 +124,23 @@ export function naiveU2Grid(unlockedIds, dim, globalGridMult = 1.0, objective = 
   return { cells, eval: evalCellsReal(cells, dim, globalGridMult, activeChallenge), score: bestScore };
 }
 
-export function optimizeU2Grid(
-  unlockedIds,
-  dim,
-  globalGridMult = 1.0,
-  objective = 'push',
-  activeChallenge = null,
-  bonusCopies = 0,
-  useSA = true
-) {
+function polishU2Grid(cellsIn, unlockedIds, dim, globalGridMult, objective, activeChallenge, bonusCopies, maxPasses = 6) {
   const n = dim * dim;
-  let seed = 1337 + dim * 97 + unlockedIds.length * 13 + (objective === 'prestige' ? 7 : objective === 'idle' ? 19 : objective === 'harvest' ? 31 : 0);
-  const rand = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-
-  const base = naiveU2Grid(unlockedIds, dim, globalGridMult, objective, activeChallenge, bonusCopies);
-  let cells = base.cells.slice();
+  const cells = cellsIn.slice();
   const counts = {};
   for (const id of cells) if (id) counts[id] = (counts[id] || 0) + 1;
-  let bestScore = base.score;
+  let bestScore = gridScore(evalCellsReal(cells, dim, globalGridMult, activeChallenge), objective);
 
-  // Coordinate-descent polish
-  for (let pass = 0; pass < 3; pass++) {
+  for (let pass = 0; pass < maxPasses; pass++) {
     let improved = false;
+    // 1. Single-cell coordinate descent (including explicit empty cell `null`)
     for (let i = 0; i < n; i++) {
       const prev = cells[i];
       if (prev) counts[prev]--;
       let bestId = prev;
       for (const cid of [null, ...unlockedIds]) {
         if (cid && (counts[cid] || 0) >= U2_GRID_NODES[cid].maxCopies + bonusCopies) continue;
+        if (cid === prev) continue;
         cells[i] = cid;
         const sc = gridScore(evalCellsReal(cells, dim, globalGridMult, activeChallenge), objective);
         if (sc > bestScore + 1e-9) {
@@ -166,29 +152,139 @@ export function optimizeU2Grid(
       cells[i] = bestId;
       if (bestId) counts[bestId] = (counts[bestId] || 0) + 1;
     }
+    // 2. Pairwise swap polish
+    for (let a = 0; a < n; a++) {
+      for (let b = a + 1; b < n; b++) {
+        if (cells[a] === cells[b]) continue;
+        const tmp = cells[a];
+        cells[a] = cells[b];
+        cells[b] = tmp;
+        const sc = gridScore(evalCellsReal(cells, dim, globalGridMult, activeChallenge), objective);
+        if (sc > bestScore + 1e-9) {
+          bestScore = sc;
+          improved = true;
+        } else {
+          cells[b] = cells[a];
+          cells[a] = tmp;
+        }
+      }
+    }
     if (!improved) break;
   }
+  return { cells, score: bestScore };
+}
+
+export function optimizeU2Grid(
+  unlockedIds,
+  dim,
+  globalGridMult = 1.0,
+  objective = 'push',
+  activeChallenge = null,
+  bonusCopies = 0,
+  useSA = true,
+  extraDeep = false
+) {
+  const n = dim * dim;
+  let seed =
+    1337 +
+    dim * 97 +
+    unlockedIds.length * 13 +
+    (objective === 'prestige' ? 7 : objective === 'idle' ? 19 : objective === 'harvest' ? 31 : 0);
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+
+  // Precompute orthogonal & diagonal neighbor tables for structural multi-cell moves
+  const ortho = new Array(n);
+  const diag = new Array(n);
+  for (let i = 0; i < n; i++) {
+    const r = Math.floor(i / dim);
+    const c = i % dim;
+    const o = [];
+    const d = [];
+    if (r > 0) o.push((r - 1) * dim + c);
+    if (r < dim - 1) o.push((r + 1) * dim + c);
+    if (c > 0) o.push(r * dim + (c - 1));
+    if (c < dim - 1) o.push(r * dim + (c + 1));
+    if (r > 0 && c > 0) d.push((r - 1) * dim + (c - 1));
+    if (r > 0 && c < dim - 1) d.push((r - 1) * dim + (c + 1));
+    if (r < dim - 1 && c > 0) d.push((r + 1) * dim + (c - 1));
+    if (r < dim - 1 && c < dim - 1) d.push((r + 1) * dim + (c + 1));
+    ortho[i] = o;
+    diag[i] = d;
+  }
+
+  const hasHermit = unlockedIds.includes('void_hermit');
+  const hasPrism = unlockedIds.includes('prism_splitter');
+  const hasCryo = unlockedIds.includes('cryo_sink');
+  const hasBeacon = unlockedIds.includes('sentinel_beacon');
+
+  const base = naiveU2Grid(unlockedIds, dim, globalGridMult, objective, activeChallenge, bonusCopies);
+  const initPol = polishU2Grid(base.cells, unlockedIds, dim, globalGridMult, objective, activeChallenge, bonusCopies, 3);
+  let bestCells = initPol.cells;
+  let bestScore = initPol.score;
 
   if (useSA && unlockedIds.length > 0) {
-    let bestCells = cells.slice();
-    const restarts = dim >= 6 ? 4 : 2;
-    const iters = dim >= 6 ? 900 : 400;
+    const restarts = extraDeep ? 24 : dim >= 6 ? 12 : 10;
+    const iters = extraDeep ? 9000 : dim >= 6 ? 4000 : 2800;
+
+    const maxCap = (id) => (U2_GRID_NODES[id]?.maxCopies || 0) + bonusCopies;
+    const setCell = (arr, cnt, idx, val) => {
+      const prev = arr[idx];
+      if (prev === val) return;
+      if (prev) cnt[prev]--;
+      if (val) cnt[val] = (cnt[val] || 0) + 1;
+      arr[idx] = val;
+    };
+
     for (let r = 0; r < restarts; r++) {
-      const curCells = r === 0 ? bestCells.slice() : new Array(n).fill(null);
+      const curCells = new Array(n).fill(null);
       const curCounts = {};
+
       if (r === 0) {
-        for (const id of curCells) if (id) curCounts[id] = (curCounts[id] || 0) + 1;
-      } else {
+        for (let i = 0; i < n; i++) setCell(curCells, curCounts, i, bestCells[i]);
+      } else if (hasHermit && r % 3 === 1) {
+        // Seed explicit isolated Void Hermit + empty orthogonal moat + diagonal Prism Splitters
+        const targetHermits = Math.min(maxCap('void_hermit'), Math.max(1, Math.floor(dim / 2)));
+        const moatBlocked = new Set();
+        for (let h = 0; h < targetHermits * 4; h++) {
+          if ((curCounts.void_hermit || 0) >= targetHermits) break;
+          const idx = Math.floor(rand() * n);
+          if (curCells[idx] || moatBlocked.has(idx)) continue;
+          if (ortho[idx].some((o) => curCells[o] === 'void_hermit')) continue;
+          setCell(curCells, curCounts, idx, 'void_hermit');
+          for (const o of ortho[idx]) moatBlocked.add(o);
+          if (hasPrism) {
+            for (const d of diag[idx]) {
+              if (!curCells[d] && !moatBlocked.has(d) && (curCounts.prism_splitter || 0) < maxCap('prism_splitter') && rand() < 0.7) {
+                setCell(curCells, curCounts, d, 'prism_splitter');
+              }
+            }
+          }
+        }
         for (let i = 0; i < n; i++) {
-          if (rand() < 0.72) {
+          if (curCells[i] || moatBlocked.has(i)) continue;
+          if (rand() < 0.75) {
             const pick = unlockedIds[Math.floor(rand() * unlockedIds.length)];
-            if ((curCounts[pick] || 0) < U2_GRID_NODES[pick].maxCopies + bonusCopies) {
-              curCells[i] = pick;
-              curCounts[pick] = (curCounts[pick] || 0) + 1;
+            if (pick !== 'void_hermit' && (curCounts[pick] || 0) < maxCap(pick)) {
+              setCell(curCells, curCounts, i, pick);
+            }
+          }
+        }
+      } else {
+        // Alternate dense (72%) and sparse moat-friendly (48%) random restarts
+        const fillProb = r % 2 === 0 ? 0.72 : 0.48;
+        for (let i = 0; i < n; i++) {
+          if (rand() < fillProb) {
+            const pick = unlockedIds[Math.floor(rand() * unlockedIds.length)];
+            if ((curCounts[pick] || 0) < maxCap(pick)) {
+              setCell(curCells, curCounts, i, pick);
             }
           }
         }
       }
+
       let curScore = gridScore(evalCellsReal(curCells, dim, globalGridMult, activeChallenge), objective);
       if (curScore > bestScore) {
         bestScore = curScore;
@@ -196,9 +292,11 @@ export function optimizeU2Grid(
       }
 
       for (let it = 0; it < iters; it++) {
-        const temp = 0.25 * Math.pow(0.01, it / iters);
-        const doSwap = rand() < 0.45;
-        if (doSwap) {
+        const temp = 0.28 * Math.pow(0.008, it / iters);
+        const mv = rand();
+
+        if (mv < 0.26) {
+          // Move 1: Pairwise swap
           const a = Math.floor(rand() * n);
           const b = Math.floor(rand() * n);
           if (a === b || curCells[a] === curCells[b]) continue;
@@ -217,15 +315,14 @@ export function optimizeU2Grid(
             curCells[b] = curCells[a];
             curCells[a] = tmp;
           }
-        } else {
+        } else if (mv < 0.48) {
+          // Move 2: Single-cell mutate (with 20% explicit empty-cell exploration)
           const idx = Math.floor(rand() * n);
           const prev = curCells[idx];
-          const pick = rand() < 0.14 ? null : unlockedIds[Math.floor(rand() * unlockedIds.length)];
+          const pick = rand() < 0.20 ? null : unlockedIds[Math.floor(rand() * unlockedIds.length)];
           if (pick === prev) continue;
-          if (pick !== null && (curCounts[pick] || 0) >= U2_GRID_NODES[pick].maxCopies + bonusCopies) continue;
-          if (prev) curCounts[prev]--;
-          if (pick) curCounts[pick] = (curCounts[pick] || 0) + 1;
-          curCells[idx] = pick;
+          if (pick !== null && (curCounts[pick] || 0) >= maxCap(pick)) continue;
+          setCell(curCells, curCounts, idx, pick);
           const sc = gridScore(evalCellsReal(curCells, dim, globalGridMult, activeChallenge), objective);
           const ratio = sc / Math.max(1e-9, curScore);
           if (sc > curScore || rand() < Math.exp((ratio - 1) / Math.max(1e-4, temp))) {
@@ -235,17 +332,148 @@ export function optimizeU2Grid(
               bestCells = curCells.slice();
             }
           } else {
-            if (pick) curCounts[pick]--;
-            if (prev) curCounts[prev] = (curCounts[prev] || 0) + 1;
-            curCells[idx] = prev;
+            setCell(curCells, curCounts, idx, prev);
+          }
+        } else if (mv < 0.68) {
+          // Move 3: 2-cell joint move (adjacent ortho or diag pair mutated simultaneously)
+          const a = Math.floor(rand() * n);
+          const nbrs = rand() < 0.65 ? ortho[a] : diag[a];
+          if (!nbrs.length) continue;
+          const b = nbrs[Math.floor(rand() * nbrs.length)];
+          const prevA = curCells[a];
+          const prevB = curCells[b];
+          const pickA = rand() < 0.20 ? null : unlockedIds[Math.floor(rand() * unlockedIds.length)];
+          const pickB = rand() < 0.20 ? null : unlockedIds[Math.floor(rand() * unlockedIds.length)];
+          if (pickA === prevA && pickB === prevB) continue;
+          setCell(curCells, curCounts, a, null);
+          setCell(curCells, curCounts, b, null);
+          const okA = pickA === null || (curCounts[pickA] || 0) < maxCap(pickA);
+          if (okA) setCell(curCells, curCounts, a, pickA);
+          const okB = pickB === null || (curCounts[pickB] || 0) < maxCap(pickB);
+          if (!okA || !okB) {
+            setCell(curCells, curCounts, a, prevA);
+            setCell(curCells, curCounts, b, prevB);
+            continue;
+          }
+          setCell(curCells, curCounts, b, pickB);
+          const sc = gridScore(evalCellsReal(curCells, dim, globalGridMult, activeChallenge), objective);
+          const ratio = sc / Math.max(1e-9, curScore);
+          if (sc > curScore || rand() < Math.exp((ratio - 1) / Math.max(1e-4, temp))) {
+            curScore = sc;
+            if (sc > bestScore) {
+              bestScore = sc;
+              bestCells = curCells.slice();
+            }
+          } else {
+            setCell(curCells, curCounts, a, prevA);
+            setCell(curCells, curCounts, b, prevB);
+          }
+        } else if (mv < 0.84 && hasHermit) {
+          // Move 4: Atomic Hermit-moat carving (place/relocate void_hermit + clear 4 ortho neighbors + optional diag prism)
+          const c = Math.floor(rand() * n);
+          const saved = [];
+          const saveAndSet = (idx, val) => {
+            saved.push([idx, curCells[idx]]);
+            setCell(curCells, curCounts, idx, val);
+          };
+          if (curCells[c] !== 'void_hermit') {
+            if ((curCounts.void_hermit || 0) >= maxCap('void_hermit')) {
+              const existing = curCells.indexOf('void_hermit');
+              if (existing >= 0) saveAndSet(existing, null);
+              else continue;
+            }
+            saveAndSet(c, 'void_hermit');
+          }
+          for (const o of ortho[c]) {
+            if (curCells[o] !== null) saveAndSet(o, null);
+          }
+          if (hasPrism && rand() < 0.5 && diag[c].length > 0 && (curCounts.prism_splitter || 0) < maxCap('prism_splitter')) {
+            const dIdx = diag[c][Math.floor(rand() * diag[c].length)];
+            if (curCells[dIdx] !== 'prism_splitter') saveAndSet(dIdx, 'prism_splitter');
+          }
+          if (saved.length === 0) continue;
+          const sc = gridScore(evalCellsReal(curCells, dim, globalGridMult, activeChallenge), objective);
+          const ratio = sc / Math.max(1e-9, curScore);
+          if (sc > curScore || rand() < Math.exp((ratio - 1) / Math.max(1e-4, temp))) {
+            curScore = sc;
+            if (sc > bestScore) {
+              bestScore = sc;
+              bestCells = curCells.slice();
+            }
+          } else {
+            for (let k = saved.length - 1; k >= 0; k--) {
+              setCell(curCells, curCounts, saved[k][0], saved[k][1]);
+            }
+          }
+        } else if (mv < 0.93) {
+          // Move 5: Full Row or Column swap (preserves local pockets while realigning Line Resonators)
+          const isRow = rand() < 0.5;
+          const a = Math.floor(rand() * dim);
+          let b = Math.floor(rand() * dim);
+          if (a === b) continue;
+          for (let k = 0; k < dim; k++) {
+            const ia = isRow ? a * dim + k : k * dim + a;
+            const ib = isRow ? b * dim + k : k * dim + b;
+            const tmp = curCells[ia];
+            curCells[ia] = curCells[ib];
+            curCells[ib] = tmp;
+          }
+          const sc = gridScore(evalCellsReal(curCells, dim, globalGridMult, activeChallenge), objective);
+          const ratio = sc / Math.max(1e-9, curScore);
+          if (sc > curScore || rand() < Math.exp((ratio - 1) / Math.max(1e-4, temp))) {
+            curScore = sc;
+            if (sc > bestScore) {
+              bestScore = sc;
+              bestCells = curCells.slice();
+            }
+          } else {
+            for (let k = 0; k < dim; k++) {
+              const ia = isRow ? a * dim + k : k * dim + a;
+              const ib = isRow ? b * dim + k : k * dim + b;
+              const tmp = curCells[ia];
+              curCells[ia] = curCells[ib];
+              curCells[ib] = tmp;
+            }
+          }
+        } else if (hasCryo || hasBeacon) {
+          // Move 6: Thermal balance joint move (add cryo_sink/sentinel_beacon + mutate another cell)
+          const coolant = hasCryo && (!hasBeacon || rand() < 0.7) ? 'cryo_sink' : 'sentinel_beacon';
+          if ((curCounts[coolant] || 0) >= maxCap(coolant)) continue;
+          const a = Math.floor(rand() * n);
+          const b = Math.floor(rand() * n);
+          if (a === b) continue;
+          const prevA = curCells[a];
+          const prevB = curCells[b];
+          const pickB = rand() < 0.15 ? null : unlockedIds[Math.floor(rand() * unlockedIds.length)];
+          setCell(curCells, curCounts, a, coolant);
+          if (pickB !== null && pickB !== prevB && (curCounts[pickB] || 0) >= maxCap(pickB)) {
+            setCell(curCells, curCounts, a, prevA);
+            continue;
+          }
+          setCell(curCells, curCounts, b, pickB);
+          const sc = gridScore(evalCellsReal(curCells, dim, globalGridMult, activeChallenge), objective);
+          const ratio = sc / Math.max(1e-9, curScore);
+          if (sc > curScore || rand() < Math.exp((ratio - 1) / Math.max(1e-4, temp))) {
+            curScore = sc;
+            if (sc > bestScore) {
+              bestScore = sc;
+              bestCells = curCells.slice();
+            }
+          } else {
+            setCell(curCells, curCounts, b, prevB);
+            setCell(curCells, curCounts, a, prevA);
           }
         }
       }
     }
-    return { cells: bestCells, eval: evalCellsReal(bestCells, dim, globalGridMult, activeChallenge), score: bestScore };
+
+    // Final deterministic greedy coordinate-descent + pairwise-swap polish
+    const finalPol = polishU2Grid(bestCells, unlockedIds, dim, globalGridMult, objective, activeChallenge, bonusCopies, 8);
+    bestCells = finalPol.cells;
+    bestScore = finalPol.score;
   }
 
-  return { cells, eval: evalCellsReal(cells, dim, globalGridMult, activeChallenge), score: bestScore };
+  return { cells: bestCells, eval: evalCellsReal(bestCells, dim, globalGridMult, activeChallenge), score: bestScore };
 }
 
 const SA_GRID_CACHE = new Map();
