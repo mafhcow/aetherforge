@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.3.3] - 2026-12-13
+
+### Added
+- **Shattered Continuum Unlock Tutorials & Guide Buttons**: Added in-flavor unlock tutorial modals (`state.seenTutorials`, max 1 modal at a time) and `?` replay guide buttons for **The Astral Sentinel** (`u2_sentinel`), **Astral Fracture** (`u2_fracture`), **Astral Modulators** (`u2_modulators`), and **Singularity Reckoning** (`u2_reckoning`).
+
+### Fixed
+- **Astral Modulators 2×2 Card UI & Unstyled Button Audit**: Audited all button classes across the app, replaced the missing/unstyled `btn-transcend-up` class on Astral Modulator Buy buttons with a styled dark-violet `.btn-mod-buy` button, and upgraded **Astral Modulators** (`#u2-modulators-card`) from sparse full-width strips to a responsive 2×2 card grid featuring live active multiplier badges, Z80 Wall reduction indicators, level pills, progress bars, `tabular-nums` alignment, and zero-jitter persistent-DOM updates.
+
 ## [2.3.2] - 2026-12-13
 
 ### Changed
@@ -235,7 +243,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v2.3.2...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v2.3.3...HEAD
+[2.3.3]: https://github.com/mafhcow/aetherforge/compare/v2.3.2...v2.3.3
 [2.3.2]: https://github.com/mafhcow/aetherforge/compare/v2.3.1...v2.3.2
 [2.3.1]: https://github.com/mafhcow/aetherforge/compare/v2.3.0...v2.3.1
 [2.3.0]: https://github.com/mafhcow/aetherforge/compare/v2.2.0...v2.3.0

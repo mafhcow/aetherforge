@@ -70,6 +70,7 @@ import {
   balanceAllU2Focus,
   toggleU2Overdrive,
   buyU2Armament,
+  isU2ModulatorsUnlocked,
   buyU2Modulator,
   setU2AutoArmamentMode,
   setU2SentinelStance,
@@ -317,7 +318,14 @@ function switchTab(tab) {
   for (const p of document.querySelectorAll('.tab-panel')) {
     p.classList.toggle('active', p.id === `panel-${tab}`);
   }
-  const tutId = tab === 'prestige' ? prestigeSubTab : tab === 'rift' && riftSubTab === 'incubators' ? 'incubators' : tab;
+  const tutId =
+    tab === 'prestige'
+      ? prestigeSubTab
+      : tab === 'rift' && riftSubTab === 'incubators'
+      ? 'incubators'
+      : tab === 'rift' && riftSubTab === 'sentinel'
+      ? 'u2_sentinel'
+      : tab;
   if (TUTORIALS[tutId] && !state.seenTutorials?.[tutId]) {
     queueTutorial(tutId);
   }
@@ -334,6 +342,8 @@ function switchRiftSubTab(sub) {
   }
   if (sub === 'incubators' && !state.seenTutorials?.incubators) {
     queueTutorial('incubators');
+  } else if (sub === 'sentinel' && !state.seenTutorials?.u2_sentinel) {
+    queueTutorial('u2_sentinel');
   }
   renderAll();
 }
@@ -395,16 +405,30 @@ function dismissTutorial() {
 
 function checkTutorialTriggers() {
   const seen = state.seenTutorials || {};
-  const checks = [
-    ['focus', Boolean(state.milestones?.focusUnlocked)],
-    ['rift', Boolean(state.milestones?.riftUnlocked)],
-    ['grid', Boolean(state.milestones?.gridUnlocked)],
-    ['collapse', Boolean(state.milestones?.collapseUnlocked || state.collapse?.count > 0)],
-    ['incubators', Boolean(state.milestones?.incubatorsUnlocked)],
-    ['convergence', Boolean(state.milestones?.convergenceUnlocked || state.convergence?.count > 0)],
-    ['eternity', Boolean(state.milestones?.eternityUnlocked || state.eternity?.count > 0)],
-    ['transcendence', Boolean(state.milestones?.transcendenceUnlocked || (state.transcendence?.count || 0) > 0)],
-  ];
+  const checks =
+    state.universe === 2 && state.u2
+      ? [
+          ['u2_sentinel', (state.u2.rift?.maxZoneAll || 0) >= 20 || (state.u2.sentinel?.level || 0) >= 1],
+          [
+            'u2_fracture',
+            (state.u2.fracture?.count || 0) > 0 || (state.u2.rift?.maxZoneAll || 0) >= U2_BALANCE.astralFractureZone,
+          ],
+          ['u2_modulators', isU2ModulatorsUnlocked(state)],
+          [
+            'u2_reckoning',
+            (state.u2.reckoning?.count || 0) > 0 || (state.u2.rift?.maxZoneAll || 0) >= U2_BALANCE.reckoningZone,
+          ],
+        ]
+      : [
+          ['focus', Boolean(state.milestones?.focusUnlocked)],
+          ['rift', Boolean(state.milestones?.riftUnlocked)],
+          ['grid', Boolean(state.milestones?.gridUnlocked)],
+          ['collapse', Boolean(state.milestones?.collapseUnlocked || state.collapse?.count > 0)],
+          ['incubators', Boolean(state.milestones?.incubatorsUnlocked)],
+          ['convergence', Boolean(state.milestones?.convergenceUnlocked || state.convergence?.count > 0)],
+          ['eternity', Boolean(state.milestones?.eternityUnlocked || state.eternity?.count > 0)],
+          ['transcendence', Boolean(state.milestones?.transcendenceUnlocked || (state.transcendence?.count || 0) > 0)],
+        ];
   for (const [id, unlocked] of checks) {
     if (unlocked && !seen[id]) {
       queueTutorial(id);

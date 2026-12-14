@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AETHERFORGE — Incremental Stellar Engine</title>
-  <link rel="stylesheet" href="styles.css?v=2.3.2" />
+  <link rel="stylesheet" href="styles.css?v=2.3.3" />
 </head>
 <body>
   <div id="app">
@@ -14,7 +14,7 @@
         <div>
           <div class="brand-title-row">
             <h1>AETHERFORGE</h1>
-            <button type="button" id="btn-open-changelog" class="version-badge version-pill" data-tip-title="View Changelog" data-tip-body="Click to inspect Aetherforge's release history and recent changes."><span id="game-version">v2.3.2</span></button>
+            <button type="button" id="btn-open-changelog" class="version-badge version-pill" data-tip-title="View Changelog" data-tip-body="Click to inspect Aetherforge's release history and recent changes."><span id="game-version">v2.3.3</span></button>
             <span class="badge u2-badge hidden" id="hdr-u2-badge">✦ Shattered Continuum</span>
           </div>
           <div class="subtitle" id="phase-label">Phase I · The Ignition</div>
@@ -302,7 +302,7 @@
         <div class="card hidden" id="u2-modulators-card" style="margin-top:16px;">
           <div class="card-header">
             <div>
-              <h2>✦ Astral Modulators</h2>
+              <h2 class="title-with-help">✦ Astral Modulators <button class="btn-help-q" data-tutorial="u2_modulators" title="Astral Modulators Guide">?</button></h2>
               <p class="muted">Forge high-tier Resonance Modulators with Void Dust &amp; Astral Prisms to shatter the Phase XIV Wall (Z80–109). Resets on Singularity Reckoning.</p>
             </div>
             <div class="header-actions-inline">
@@ -310,7 +310,7 @@
               <span class="badge cosmic" id="u2-mod-prism-badge">0 Prisms</span>
             </div>
           </div>
-          <div id="u2-modulators-list" class="perks-list"></div>
+          <div id="u2-modulators-list" class="u2-mod-grid"></div>
         </div>
         </div>
 
@@ -330,11 +330,11 @@
           </div>
         </div>
 
-        <!-- U2 ASTRAL SENTINEL SUB-TAB (Replaces Incubators in Universe II) -->
+        <!-- ASTRAL SENTINEL SUB-TAB -->
         <div class="sub-panel" id="rift-sub-sentinel">
           <div class="prestige-hero cosmic-glow">
             <div>
-              <h2>★ The Astral Sentinel <span class="badge cosmic" id="u2-sentinel-lvl-badge">Lv.0</span></h2>
+              <h2 class="title-with-help">★ The Astral Sentinel <span class="badge cosmic" id="u2-sentinel-lvl-badge">Lv.0</span> <button class="btn-help-q" data-tutorial="u2_sentinel" title="Astral Sentinel Guide">?</button></h2>
               <p class="muted" id="u2-sentinel-desc">Permanent companion that gains Astral XP on the first Boss clear of each Zone per run (not repeated Relic Nebula loops) — scaling steeply with Zone depth and persisting through ALL Prestiges!</p>
             </div>
             <div class="prestige-cta">
@@ -683,11 +683,11 @@
           </div>
         </div>
 
-        <!-- U2 PRESTIGE LAYER 2: ASTRAL FRACTURE -->
+        <!-- PRESTIGE LAYER 2: ASTRAL FRACTURE -->
         <div class="sub-panel" id="prestige-sub-u2_fracture">
           <div class="prestige-hero cosmic-glow">
             <div>
-              <h2>◇ Astral Fracture</h2>
+              <h2 class="title-with-help">◇ Astral Fracture <button class="btn-help-q" data-tutorial="u2_fracture" title="Astral Fracture Guide">?</button></h2>
               <p class="muted">Fracture reality after clearing Astral Zone 45 &amp; gathering 1e19 Aether. Resets Void Collapse upgrades (keeps Automation, Grid Expansions, Trials &amp; Astral Sentinel) for permanent <strong>Astral Prisms</strong>.</p>
             </div>
             <div class="prestige-cta">
@@ -741,7 +741,7 @@
 
           <div class="prestige-hero gold-glow">
             <div>
-              <h2>✺ Singularity Reckoning</h2>
+              <h2 class="title-with-help">✺ Singularity Reckoning <button class="btn-help-q" data-tutorial="u2_reckoning" title="Singularity Reckoning Guide">?</button></h2>
               <p class="muted">Reckon the Shattered Continuum after clearing Astral Zone 110 &amp; gathering 1e46 Aether. Resets Void &amp; Fracture (keeps Automation, Grid Expansions, Trials &amp; Astral Sentinel) for permanent <strong>Entropy Pearls</strong>.</p>
             </div>
             <div class="prestige-cta">
@@ -1130,7 +1130,7 @@
       <div class="modal-head">
         <div class="changelog-head-title">
           <h3>✦ Aetherforge Changelog</h3>
-          <span class="badge" id="changelog-current-ver">v2.3.2</span>
+          <span class="badge" id="changelog-current-ver">v2.3.3</span>
         </div>
         <button id="btn-close-changelog" class="chip">✕</button>
       </div>
@@ -1161,31 +1161,31 @@
   <script type="importmap">
   {
     "imports": {
-      "./src/engine/config.mjs": "./src/engine/config.mjs?v=2.3.2",
-      "./src/engine/engine.mjs": "./src/engine/engine.mjs?v=2.3.2",
-      "./src/engine/format.mjs": "./src/engine/format.mjs?v=2.3.2",
-      "./src/engine/grid.mjs": "./src/engine/grid.mjs?v=2.3.2",
-      "./src/engine/incubators.mjs": "./src/engine/incubators.mjs?v=2.3.2",
-      "./src/engine/migrations.mjs": "./src/engine/migrations.mjs?v=2.3.2",
-      "./src/engine/multipliers.mjs": "./src/engine/multipliers.mjs?v=2.3.2",
-      "./src/engine/prestige.mjs": "./src/engine/prestige.mjs?v=2.3.2",
-      "./src/engine/rift.mjs": "./src/engine/rift.mjs?v=2.3.2",
-      "./src/engine/save.mjs": "./src/engine/save.mjs?v=2.3.2",
-      "./src/engine/state.mjs": "./src/engine/state.mjs?v=2.3.2",
-      "./src/engine/telemetry.mjs": "./src/engine/telemetry.mjs?v=2.3.2",
-      "./src/engine/u2Config.mjs": "./src/engine/u2Config.mjs?v=2.3.2",
-      "./src/engine/u2Engine.mjs": "./src/engine/u2Engine.mjs?v=2.3.2",
-      "./src/engine/u2Grid.mjs": "./src/engine/u2Grid.mjs?v=2.3.2",
-      "./src/ui/app.mjs": "./src/ui/app.mjs?v=2.3.2",
-      "./src/ui/renderers.mjs": "./src/ui/renderers.mjs?v=2.3.2",
-      "./src/ui/tooltip.mjs": "./src/ui/tooltip.mjs?v=2.3.2",
-      "./src/ui/tutorials.mjs": "./src/ui/tutorials.mjs?v=2.3.2",
-      "./src/ui/u2Renderers.mjs": "./src/ui/u2Renderers.mjs?v=2.3.2",
-      "./src/wiki/wikiApp.mjs": "./src/wiki/wikiApp.mjs?v=2.3.2",
-      "./src/wiki/wikiData.mjs": "./src/wiki/wikiData.mjs?v=2.3.2"
+      "./src/engine/config.mjs": "./src/engine/config.mjs?v=2.3.3",
+      "./src/engine/engine.mjs": "./src/engine/engine.mjs?v=2.3.3",
+      "./src/engine/format.mjs": "./src/engine/format.mjs?v=2.3.3",
+      "./src/engine/grid.mjs": "./src/engine/grid.mjs?v=2.3.3",
+      "./src/engine/incubators.mjs": "./src/engine/incubators.mjs?v=2.3.3",
+      "./src/engine/migrations.mjs": "./src/engine/migrations.mjs?v=2.3.3",
+      "./src/engine/multipliers.mjs": "./src/engine/multipliers.mjs?v=2.3.3",
+      "./src/engine/prestige.mjs": "./src/engine/prestige.mjs?v=2.3.3",
+      "./src/engine/rift.mjs": "./src/engine/rift.mjs?v=2.3.3",
+      "./src/engine/save.mjs": "./src/engine/save.mjs?v=2.3.3",
+      "./src/engine/state.mjs": "./src/engine/state.mjs?v=2.3.3",
+      "./src/engine/telemetry.mjs": "./src/engine/telemetry.mjs?v=2.3.3",
+      "./src/engine/u2Config.mjs": "./src/engine/u2Config.mjs?v=2.3.3",
+      "./src/engine/u2Engine.mjs": "./src/engine/u2Engine.mjs?v=2.3.3",
+      "./src/engine/u2Grid.mjs": "./src/engine/u2Grid.mjs?v=2.3.3",
+      "./src/ui/app.mjs": "./src/ui/app.mjs?v=2.3.3",
+      "./src/ui/renderers.mjs": "./src/ui/renderers.mjs?v=2.3.3",
+      "./src/ui/tooltip.mjs": "./src/ui/tooltip.mjs?v=2.3.3",
+      "./src/ui/tutorials.mjs": "./src/ui/tutorials.mjs?v=2.3.3",
+      "./src/ui/u2Renderers.mjs": "./src/ui/u2Renderers.mjs?v=2.3.3",
+      "./src/wiki/wikiApp.mjs": "./src/wiki/wikiApp.mjs?v=2.3.3",
+      "./src/wiki/wikiData.mjs": "./src/wiki/wikiData.mjs?v=2.3.3"
     }
   }
   </script>
-  <script type="module" src="src/ui/app.mjs?v=2.3.2"></script>
+  <script type="module" src="src/ui/app.mjs?v=2.3.3"></script>
 </body>
 </html>

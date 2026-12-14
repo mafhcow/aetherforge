@@ -814,24 +814,39 @@ export function renderU2Rift(state) {
       host.innerHTML = '';
       u2Dom.modulatorNodes = {};
       for (const mod of U2_MODULATORS) {
-        const row = document.createElement('div');
-        row.className = 'upgrade-row';
-        row.innerHTML = `
-          <div>
-            <h4><span style="color:${mod.color}">${mod.symbol}</span> ${mod.name} <span class="muted mod-lvl">Lv.0/${mod.maxLevel}</span></h4>
-            <p class="muted">${mod.desc}</p>
+        const card = document.createElement('div');
+        card.className = 'u2-mod-card';
+        card.style.setProperty('--mod-accent', mod.color);
+        card.innerHTML = `
+          <div class="u2-mod-head">
+            <div class="u2-mod-title">
+              <span class="u2-mod-sym" style="color:${mod.color}">${mod.symbol}</span>
+              <h4 class="u2-mod-name">${mod.name}</h4>
+            </div>
+            <span class="u2-mod-lvl mod-lvl">Lv.0/${mod.maxLevel}</span>
           </div>
-          <div class="upgrade-actions">
-            <button class="btn-transcend-up" data-u2-mod="${mod.id}"></button>
-            <button class="btn-max-sm" data-u2-mod-max="${mod.id}">Max</button>
+          <div class="u2-mod-stat-row">
+            <span class="u2-mod-mult mod-mult">×1.00</span>
+            <span class="u2-mod-wall mod-wall hidden"></span>
+          </div>
+          <div class="u2-mod-bar-track">
+            <div class="u2-mod-bar-fill mod-bar"></div>
+          </div>
+          <p class="muted u2-mod-desc">${mod.desc}</p>
+          <div class="u2-mod-actions">
+            <button class="btn-mod-buy" data-u2-mod="${mod.id}"></button>
+            <button class="btn-max-sm u2-mod-max" data-u2-mod-max="${mod.id}">Max</button>
           </div>
         `;
-        host.appendChild(row);
+        host.appendChild(card);
         u2Dom.modulatorNodes[mod.id] = {
-          row,
-          lvl: row.querySelector('.mod-lvl'),
-          btn: row.querySelector('[data-u2-mod]'),
-          btnMax: row.querySelector('[data-u2-mod-max]'),
+          row: card,
+          lvl: card.querySelector('.mod-lvl'),
+          mult: card.querySelector('.mod-mult'),
+          wall: card.querySelector('.mod-wall'),
+          bar: card.querySelector('.mod-bar'),
+          btn: card.querySelector('[data-u2-mod]'),
+          btnMax: card.querySelector('[data-u2-mod-max]'),
         };
       }
       u2Dom.modulatorsBuilt = true;
@@ -1148,8 +1163,14 @@ export function renderU2Rift(state) {
         const canBuy = !maxed && u2.voidDust >= cost.dust && u2.fracture.prisms >= cost.prisms;
         const maxCnt = maxed ? 0 : calcMaxModulator(state, mod.id);
         refs.lvl.textContent = `Lv.${lvl}/${mod.maxLevel}`;
+        refs.row.classList.toggle('is-maxed', maxed);
+        if (refs.bar) {
+          const pct = mod.maxLevel > 0 ? Math.min(100, (lvl / mod.maxLevel) * 100) : 0;
+          refs.bar.style.width = `${pct.toFixed(1)}%`;
+        }
         refs.btn.disabled = !canBuy;
-        refs.btn.textContent = maxed ? 'MAXED' : `${fmt(state, cost.dust, 0)} D · ${fmt(state, cost.prisms, 0)} P`;
+        refs.btn.classList.toggle('is-maxed', maxed);
+        refs.btn.textContent = maxed ? 'MAXED' : `${fmt(state, cost.dust, 0)} Dust · ${fmt(state, cost.prisms, 0)} Prisms`;
         refs.btnMax.classList.toggle('hidden', maxed);
         refs.btnMax.disabled = maxCnt <= 0;
         refs.btnMax.textContent = maxCnt > 0 ? `Max (+${maxCnt})` : 'Max';
@@ -1158,19 +1179,31 @@ export function renderU2Rift(state) {
         let mFormula = maxed ? 'Max Level Reached' : `Cost: ${fmt(state, cost.dust, 0)} Dust + ${fmt(state, cost.prisms, 0)} Prisms`;
         if (mod.id === 'strike_mod' || mod.id === 'bulwark_mod') {
           const statLbl = mod.id === 'strike_mod' ? 'ATK' : 'HP';
-          const nowM = Math.pow(1.18, lvl);
+          const nowM = mod.id === 'strike_mod' ? (mults.breakdown?.modAtk ?? Math.pow(1.18, lvl)) : (mults.breakdown?.modHp ?? Math.pow(1.18, lvl));
           const nxtM = Math.pow(1.18, Math.min(mod.maxLevel, lvl + 1));
           const w3Str = w3Cur <= U2_BALANCE.wall3Floor + 1e-9 ? `${w3Cur.toFixed(3)}×/Z (Floored)` : `${w3Cur.toFixed(3)}× → ${w3Nxt.toFixed(3)}×/Z`;
+          if (refs.mult) refs.mult.textContent = `×${fmt(state, nowM, 2)} ${statLbl}`;
+          if (refs.wall) {
+            const wallReduced = w3Cur < U2_BALANCE.wall3Extra - 1e-9;
+            refs.wall.classList.toggle('hidden', !wallReduced);
+            if (wallReduced) {
+              refs.wall.textContent = w3Cur <= U2_BALANCE.wall3Floor + 1e-9 ? `Z80 Wall ${w3Cur.toFixed(2)}× (Min)` : `Z80 Wall ${w3Cur.toFixed(2)}×/Z`;
+            }
+          }
           mBody = `Formula: 1.18^lv Construct ${statLbl}. Combined Strike + Bulwark also reduces the Phase XIV Z80–109 Wall base by floor((Strike+Bulwark)/2) × -${U2_BALANCE.wall3BreakStep}/Z (floor ${U2_BALANCE.wall3Floor.toFixed(2)}×/Z). Resets on Reckoning.`;
           mFormula = `${statLbl}: ${fmt(state, nowM, 2)}× → ${fmt(state, nxtM, 2)}× · Z80 Wall: ${w3Str} · ${mFormula}`;
         } else if (mod.id === 'flux_mod') {
           const nowM = Math.pow(1.16, lvl);
           const nxtM = Math.pow(1.16, Math.min(mod.maxLevel, lvl + 1));
+          if (refs.mult) refs.mult.textContent = `×${fmt(state, nowM, 2)} Forge & Dust`;
+          if (refs.wall) refs.wall.classList.add('hidden');
           mBody = 'Formula: 1.16^lv Astral Forge Output and Void Dust drops. Resets on Reckoning.';
           mFormula = `Forge & Dust: ${fmt(state, nowM, 2)}× → ${fmt(state, nxtM, 2)}× · ${mFormula}`;
         } else if (mod.id === 'resonant_mod') {
           const nowM = 1 + lvl * 0.15;
           const nxtM = 1 + Math.min(mod.maxLevel, lvl + 1) * 0.15;
+          if (refs.mult) refs.mult.textContent = `+${Math.round(lvl * 15)}% Circuit & XP`;
+          if (refs.wall) refs.wall.classList.add('hidden');
           mBody = 'Formula: (1 + 0.15·lv) global Astral Circuit multiplier and Astral Sentinel XP multiplier. Resets on Reckoning.';
           mFormula = `Grid & Sentinel XP: ${nowM.toFixed(2)}× → ${nxtM.toFixed(2)}× · ${mFormula}`;
         }

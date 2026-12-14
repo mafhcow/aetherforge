@@ -1,5 +1,5 @@
 /**
- * Feature Unlock Tutorials for Aetherforge (8 core systems).
+ * Feature Unlock Tutorials for Aetherforge (First Continuum & The Shattered Continuum).
  * Shown once on first unlock (persisted via state.seenTutorials) and
  * replayable anytime via the `?` guide button in each panel header.
  */
@@ -115,6 +115,62 @@ export const TUTORIALS = {
       'Your first Transcendence unlocks Auto-Relic Upgrades (toggleable in the Automation Status Strip).',
       'Unlock Grid Matrix VI (6×6, 36 cells) and Parallel Timeline III to run BOTH your saved Idle AND Harvest loadouts passively alongside Push!',
       'Complete Tier-3 Cosmic Trials and level Horizon Breaker to shatter the Zone 100+ and Zone 165+ walls on your road to Zone 200.',
+    ],
+  },
+  u2_sentinel: {
+    id: 'u2_sentinel',
+    icon: '★',
+    title: 'The Astral Sentinel',
+    subtitle: 'Permanent Boss-XP Companion & Tactical Auras',
+    wikiPhase: 12,
+    summary:
+      'Your Astral Sentinel is a permanent companion that gains Astral XP on the first Boss clear of each Zone per run — scaling steeply with Zone depth and persisting through Void Collapse, Astral Fracture, and Singularity Reckoning.',
+    tips: [
+      'Each Sentinel level permanently multiplies Astral Forge output, Construct ATK, and Construct HP, and unlocks milestone perks along the way.',
+      'Swap Tactical Auras (Balanced, Vanguard, or Bastion) directly from Rift Expeditions or the Astral Sentinel tab to counter rotating Zone Boss archetypes.',
+      'Push to fresh Zone Boss clears rather than repeating Relic Nebula loops when farming Sentinel XP — Astral Warden bosses grant 2× XP on first clear!',
+    ],
+  },
+  u2_fracture: {
+    id: 'u2_fracture',
+    icon: '◇',
+    title: 'Astral Fracture Unlocked',
+    subtitle: 'Shattered Prestige Layer 2 — Astral Prisms & 5×5 Matrix',
+    wikiPhase: 13,
+    summary:
+      'Fracture the Shattered Continuum after clearing Astral Zone 45 and gathering 1e19 Aether to harvest permanent Astral Prisms. Resets Void Collapse upgrades while keeping Automation, Grid expansions, Trials, and your Astral Sentinel.',
+    tips: [
+      'Prioritize Void Wall Breaker to weaken the steep Zone 45+ enemy wall, and expand your Astral Circuit to a 5×5 Matrix (25 cells).',
+      'Astral Fracture also unlocks Auto-Void Upgrades (with a configurable max-spend % budget) so Void Collapse rebuilds hands-free.',
+      'Pair Astral Prism Ascendance with Fracture Milestones to accelerate Sentinel XP and prepare for the Zone 80 Resonance Wall.',
+    ],
+  },
+  u2_modulators: {
+    id: 'u2_modulators',
+    icon: '✦',
+    title: 'Astral Modulators Unlocked',
+    subtitle: 'Phase XIV Resonance Amplifiers (Astral Zone 80+)',
+    wikiPhase: 14,
+    summary:
+      'Clearing Astral Zone 80 unlocks 4 high-tier Astral Modulators forged from Void Dust and Astral Prisms. Modulators persist across Void Collapse and Astral Fracture, resetting only on Singularity Reckoning.',
+    tips: [
+      'Level Strike Modulator and Bulwark Modulator together — their average level directly weakens the Phase XIV Resonance Wall (Zones 80–109) enemy HP & ATK!',
+      'Invest in Flux Modulator for exponential Astral Forge & Void Dust gains, and Resonant Modulator to boost both your Astral Circuit and Sentinel XP.',
+      'Find Astral Modulators at the bottom of the Rift Expeditions tab — hover any Modulator card to inspect its live formula and next-level gain.',
+    ],
+  },
+  u2_reckoning: {
+    id: 'u2_reckoning',
+    icon: '✺',
+    title: 'Singularity Reckoning Unlocked',
+    subtitle: 'Shattered Prestige Layer 3 — Entropy Pearls, 6×6 & 7×7 Matrices',
+    wikiPhase: 15,
+    summary:
+      'The apex Prestige layer of the Shattered Continuum! Clear Astral Zone 110 and gather 1e46 Aether to harvest Entropy Pearls, resetting Void Collapse, Astral Fracture, and Astral Modulators while keeping Automation, Grid expansions, Trials, and your Astral Sentinel.',
+    tips: [
+      'Unlock Astral Wall Breaker to shatter the late-game walls beyond Zone 110, and expand your Astral Circuit to the 6×6 and 7×7 Matrices.',
+      'Unlock Parallel Astral Circuits II & III to run your saved Idle and Harvest loadouts passively alongside Push, plus Auto-Prisms, Auto-Modulators, and Auto-Pearls.',
+      'Conquer the final Resonance Walls and Shattered Trials on your ascent to Astral Zone 200: The True Omega!',
     ],
   },
 };
