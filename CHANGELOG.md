@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.4.1] - 2026-12-14
+
+### Fixed
+- **Shattered Continuum Prestige Confirmation Modals**: Routed **Void Collapse** (`#btn-u2-void`), **Astral Fracture** (`#btn-u2-fracture`), and **Singularity Reckoning** (`#btn-u2-reckoning`) through `#prestige-confirm-modal` via `requestPrestige()`/`executePrestige()` with exact per-layer rewards, **Resets**, **Keeps**, active Shattered Trial abort warnings, saved Harvest Loadout tips, and per-layer skip-confirmation / `confirmPrestige` support matching the First Continuum.
+- **Shattered Continuum Retained Milestone Badges**: Void Milestones and Fracture Milestones kept active by a higher prestige layer now display **`ACTIVE (Fracture)`** or **`ACTIVE (Reckoning)`** when the current layer's count is below the milestone threshold (matching the First Continuum's `ACTIVE (Transcendence)` badge clarity).
+
 ## [2.4.0] - 2026-12-14
 
 ### Changed
@@ -249,7 +255,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v2.4.0...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v2.4.1...HEAD
+[2.4.1]: https://github.com/mafhcow/aetherforge/compare/v2.4.0...v2.4.1
 [2.4.0]: https://github.com/mafhcow/aetherforge/compare/v2.3.3...v2.4.0
 [2.3.3]: https://github.com/mafhcow/aetherforge/compare/v2.3.2...v2.3.3
 [2.3.2]: https://github.com/mafhcow/aetherforge/compare/v2.3.1...v2.3.2

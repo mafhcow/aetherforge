@@ -897,7 +897,7 @@ export const U2_PEARL_MILESTONES = [
     count: 1,
     id: 'reckoning_start',
     title: '1 Singularity Reckoning: Entropic Genesis',
-    desc: 'Start every Shattered Continuum run with 1e12 Astral Aether and keep Astral Sentinel Resonance active permanently.',
+    desc: 'Start every Shattered Continuum run with 1e12 Astral Aether and keep all Void & Fracture Milestones active permanently.',
   },
   {
     count: 3,

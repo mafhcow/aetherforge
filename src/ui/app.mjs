@@ -817,6 +817,15 @@ function bindEvents() {
     } else if (layer === 'transcendence') {
       if (!canTranscend(state)) return;
       gained = doTranscend(state);
+    } else if (layer === 'u2_void') {
+      if (!isU2() || !canVoidCollapse(state)) return;
+      gained = doVoidCollapse(state);
+    } else if (layer === 'u2_fracture') {
+      if (!isU2() || !canAstralFracture(state)) return;
+      gained = doAstralFracture(state);
+    } else if (layer === 'u2_reckoning') {
+      if (!isU2() || !canReckoning(state)) return;
+      gained = doReckoning(state);
     }
     if (gained > 0) {
       performSave();
@@ -825,8 +834,10 @@ function bindEvents() {
   };
 
   const requestPrestige = (layer) => {
-    const mults = computeMultipliers(state);
+    const isU2Layer = layer === 'u2_void' || layer === 'u2_fracture' || layer === 'u2_reckoning';
+    const mults = isU2Layer ? (isU2() ? computeU2Multipliers(state) : null) : computeMultipliers(state);
     const fmt = (v) => formatNumber(v, state.settings.notation || 'standard', 0);
+    const willHavePrismStartBoost = ((state.u2?.fracture?.count || 0) + 1) >= 3;
     const metaByLayer = {
       collapse: {
         can: () => canCollapse(state),
@@ -876,11 +887,43 @@ function bindEvents() {
           ? 'Eternity Milestones (Eternal Memory), Automation, Challenges, Incubator points, Grid Expansions (4×4/5×5/6×6) & Loadouts, Cosmic Cores & Transcendence Milestones.'
           : 'Automation, Challenges, Incubator points, Grid Expansions (4×4/5×5/6×6) & Loadouts, Cosmic Cores, Upgrades & Transcendence Milestones.',
       },
+      u2_void: {
+        can: () => isU2() && canVoidCollapse(state),
+        reward: () => `+${fmt(getVoidCollapseReward(state, mults))} Void Shards`,
+        title: '✦ Confirm Void Collapse',
+        theme: 'theme-purple',
+        btnCls: 'btn-prestige',
+        btnText: 'Trigger Void Collapse',
+        resets: 'Astral Aether, Conduits, Focus levels, Void Dust, Void Armaments, Chassis Evolution progress, Rift Zone, Constructs & Relic upgrades.',
+        keeps: 'Astral Circuit & Loadouts, Focus Echo Memory, Astral Sentinel XP & Milestones, Astral Modulators, Void Upgrades & Milestones, Automation & Shattered Trials.',
+      },
+      u2_fracture: {
+        can: () => isU2() && canAstralFracture(state),
+        reward: () => `+${fmt(getAstralFractureReward(state, mults))} Astral Prisms`,
+        title: '◇ Confirm Astral Fracture',
+        theme: 'theme-cosmic',
+        btnCls: 'btn-transcend',
+        btnText: 'Trigger Astral Fracture',
+        resets: willHavePrismStartBoost
+          ? 'Run state (Aether, Conduits, Focus, Void Dust, Void Armaments, Chassis & Rift Zone), Void Shards (starts with 100), Void Collapse count & non-automation/non-grid Void Upgrades.'
+          : 'Run state (Aether, Conduits, Focus, Void Dust, Void Armaments, Chassis & Rift Zone), Void Shards, Void Collapse count & non-automation/non-grid Void Upgrades.',
+        keeps: 'Astral Circuit, Grid Expansions (4×4/5×5) & Loadouts, Focus Echo Memory, Astral Sentinel XP & Milestones, Astral Modulators, Automation, Shattered Trials, Astral Prisms, Upgrades & Fracture Milestones.',
+      },
+      u2_reckoning: {
+        can: () => isU2() && canReckoning(state),
+        reward: () => `+${fmt(getReckoningReward(state, mults))} Entropy Pearls`,
+        title: '✺ Confirm Singularity Reckoning',
+        theme: 'theme-gold',
+        btnCls: 'btn-eternity',
+        btnText: 'Trigger Reckoning',
+        resets: 'Run state (Aether, Conduits, Focus, Void Dust, Void Armaments, Chassis & Rift Zone), Astral Modulators, Void Collapse layer (Shards, count & non-automation/non-grid upgrades), and Astral Fracture layer (Prisms, count & non-automation/non-grid upgrades).',
+        keeps: 'Astral Circuit, Grid Expansions (4×4–7×7) & Loadouts, Focus Echo Memory, Astral Sentinel XP & Milestones, Automation, Shattered Trials, Entropy Pearls, Upgrades & Reckoning Milestones.',
+      },
     };
     const cfg = metaByLayer[layer];
     if (!cfg || !cfg.can()) return;
 
-    if (state.settings?.skipPrestigeConfirm?.[layer]) {
+    if (state.settings?.confirmPrestige === false || state.settings?.skipPrestigeConfirm?.[layer]) {
       executePrestige(layer);
       return;
     }
@@ -893,18 +936,25 @@ function bindEvents() {
     $('pr-confirm-keeps').textContent = cfg.keeps;
 
     const chalWarn = $('pr-confirm-chal-warn');
-    if (state.challenges.active) {
-      const ch = CHALLENGES.find((c) => c.id === state.challenges.active);
-      chalWarn.textContent = `⚠ Warning: Active Challenge (${ch?.name || state.challenges.active}) will be aborted!`;
+    const activeChalId = isU2Layer ? state.u2?.challenges?.active : state.challenges?.active;
+    if (activeChalId) {
+      const chalList = isU2Layer ? U2_CHALLENGES : CHALLENGES;
+      const ch = chalList.find((c) => c.id === activeChalId);
+      chalWarn.textContent = `⚠ Warning: Active ${isU2Layer ? 'Trial' : 'Challenge'} (${ch?.name || activeChalId}) will be aborted!`;
       chalWarn.classList.remove('hidden');
     } else {
       chalWarn.classList.add('hidden');
     }
 
     const harvestTip = $('pr-confirm-harvest-tip');
-    const hasHarvestLoadout = Boolean(state.grid.loadouts?.harvest?.some(Boolean));
-    const timeline3Active = (state.transcendence?.upgrades?.parallel_timeline_3 || 0) > 0;
-    const showHarvestTip = hasHarvestLoadout && state.grid.activeLoadout !== 'harvest' && !timeline3Active;
+    const hasHarvestLoadout = isU2Layer
+      ? Boolean(state.u2?.grid?.loadouts?.harvest?.some(Boolean))
+      : Boolean(state.grid.loadouts?.harvest?.some(Boolean));
+    const activeLoadout = isU2Layer ? state.u2?.grid?.activeLoadout : state.grid.activeLoadout;
+    const timeline3Active = isU2Layer
+      ? (state.u2?.reckoning?.upgrades?.parallel_circuits_3 || 0) > 0
+      : (state.transcendence?.upgrades?.parallel_timeline_3 || 0) > 0;
+    const showHarvestTip = hasHarvestLoadout && activeLoadout !== 'harvest' && !timeline3Active;
     harvestTip.classList.toggle('hidden', !showHarvestTip);
     if (showHarvestTip) {
       harvestTip.textContent =
@@ -990,31 +1040,10 @@ function bindEvents() {
     }
   });
 
-  // U2 Prestige Trigger Buttons (direct with confirm toast + save)
-  $('btn-u2-void').addEventListener('click', () => {
-    if (!isU2() || !canVoidCollapse(state)) return;
-    const gained = doVoidCollapse(state);
-    if (gained > 0) {
-      performSave();
-      renderAll();
-    }
-  });
-  $('btn-u2-fracture').addEventListener('click', () => {
-    if (!isU2() || !canAstralFracture(state)) return;
-    const gained = doAstralFracture(state);
-    if (gained > 0) {
-      performSave();
-      renderAll();
-    }
-  });
-  $('btn-u2-reckoning').addEventListener('click', () => {
-    if (!isU2() || !canReckoning(state)) return;
-    const gained = doReckoning(state);
-    if (gained > 0) {
-      performSave();
-      renderAll();
-    }
-  });
+  // Shattered Continuum Prestige Trigger Buttons (routed through confirmation modal)
+  $('btn-u2-void').addEventListener('click', () => requestPrestige('u2_void'));
+  $('btn-u2-fracture').addEventListener('click', () => requestPrestige('u2_fracture'));
+  $('btn-u2-reckoning').addEventListener('click', () => requestPrestige('u2_reckoning'));
 
   // U2 Armaments, Prestige Upgrades, Auto-% inputs & U2 Challenges
   $('u2-armaments-list').addEventListener('click', (e) => {

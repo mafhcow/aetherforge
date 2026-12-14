@@ -1818,9 +1818,17 @@ export function renderU2Void(state) {
   for (const m of U2_VOID_MILESTONES) {
     const refs = u2Dom.voidMsNodes[m.id];
     const unl = hasU2VoidMilestone(state, m.id);
+    const keptByReck = unl && u2.void.count < m.count && (u2.reckoning?.count || 0) >= 1;
+    const keptByFrac = unl && u2.void.count < m.count && !keptByReck && (u2.fracture?.count || 0) >= 1;
     refs.row.classList.toggle('unlocked', unl);
     refs.badge.className = `badge ${unl ? '' : 'amber'}`;
-    refs.badge.textContent = unl ? 'ACTIVE' : `${u2.void.count}/${m.count}`;
+    refs.badge.textContent = keptByReck
+      ? 'ACTIVE (Reckoning)'
+      : keptByFrac
+      ? 'ACTIVE (Fracture)'
+      : unl
+      ? 'ACTIVE'
+      : `${u2.void.count}/${m.count}`;
   }
 
   let lockedChal = 0;
@@ -1962,9 +1970,10 @@ export function renderU2Fracture(state) {
   for (const m of U2_PRISM_MILESTONES) {
     const refs = u2Dom.prismMsNodes[m.id];
     const unl = hasU2PrismMilestone(state, m.id);
+    const keptByReck = unl && u2.fracture.count < m.count && (u2.reckoning?.count || 0) >= 1;
     refs.row.classList.toggle('unlocked', unl);
     refs.badge.className = `badge ${unl ? '' : 'cosmic'}`;
-    refs.badge.textContent = unl ? 'ACTIVE' : `${u2.fracture.count}/${m.count}`;
+    refs.badge.textContent = keptByReck ? 'ACTIVE (Reckoning)' : unl ? 'ACTIVE' : `${u2.fracture.count}/${m.count}`;
   }
 }
 
