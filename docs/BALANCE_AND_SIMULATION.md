@@ -57,21 +57,46 @@ The simulator uses fast adaptive time-stepping (`dt = 1s` for the first 25 minut
 
 ## The Shattered Continuum (Phases XI–XVIII · 6-Profile Real-Engine Multi-Cadence Arc)
 
-Unlocked via a one-way soft reset after clearing First Continuum Zone 200, **The Shattered Continuum** (Phases XI–XVIII) is calibrated by driving the **exact production engine** (`src/engine/u2Engine.mjs`, `u2Grid.mjs`, `u2Config.mjs` — zero duplicated simulation math!) with **wall-coupled Enemy ATK scaling** across **6 apples-to-apples check-in cadences** (`5m`, `10m`, `15m`, `30m`, `Std 2h`, `Idle 4h`) using identical `300s` engine chunking and multi-restart Simulated Annealing (`node sim/u2_sim.mjs`, 0 `NaN`/`Infinity`):
+Unlocked via a one-way soft reset after clearing First Continuum Zone 200, **The Shattered Continuum** (Phases XI–XVIII) is calibrated by driving the **exact production engine** (`src/engine/u2Engine.mjs`, `u2Grid.mjs`, `u2Config.mjs` — zero duplicated simulation math!) with **wall-coupled Enemy ATK scaling** across **6 apples-to-apples check-in cadences** (`5m`, `10m`, `15m`, `30m`, `Std 2h`, `Idle 4h`) using identical `300s` engine chunking and Structural Multi-Cell Simulated Annealing (`node sim/u2_sim.mjs`, 0 `NaN`/`Infinity`):
 
-| Phase | Name | Active 5m | Active 15m | Active 30m | Std (2h) | Idle (4h) | Signature Mechanics & Walls |
-| :--- | :--- | ---: | ---: | ---: | ---: | ---: | :--- |
-| **Phase XI** | **Shattered Awakening** (Z1–14) | `0.49 d` | `0.52 d` | `0.52 d` | `0.75 d` | `1.00 d` | 25-cell Zones, `A1–A3` Astral Forge, 4 Void Armaments, Mk.I–II Chassis, Astral Sentinel + Tactical Auras, 4 Rotating Boss Archetypes. |
-| **Phase XII** | **Void Collapse** (Z15–44) | `5.30 d` | `6.91 d` | `8.19 d` | `13.00 d` | `20.50 d` | Void Shards (Z15+), Auto-Armaments (`Balanced`/`Offense`/`Defense`), 4×4 Matrix IV, Diagonal Prisms, Void Hermit, Tier-1 Trials. |
-| **Phase XIII** | **Astral Fracture** (Z45–79) | `4.34 d` | `4.34 d` | `5.25 d` | `8.42 d` | `24.00 d` | Astral Prisms (Z45+), Void Wall Breaker, Sentinel Beacons, Auto-Void Upgrades, 5×5 Matrix V, Tier-2 Trials. |
-| **Phase XIV** | **The Resonance Forge** (Z80–109) | `5.10 d` | `3.88 d` | `3.92 d` | `5.58 d` | `9.00 d` | **Astral Modulators** (4 mid-run Dust+Prism slots), **Phase Inverters**, **Void Bridges**, Mk.IV Astral Titan. |
-| **Phase XV** | **Singularity Reckoning** (Z110–139) | `2.38 d` | `0.92 d` | `1.56 d` | `2.25 d` | `2.50 d` | Entropy Pearls (Z110+), Astral Wall Breaker, 6×6 Matrix VI, Entropy Heart, Auto-Prisms, Mk.V Void Sovereign. |
-| **Phase XVI** | **Parallel Astral Circuits** (Z140–164) | `8.73 d` | `7.27 d` | `10.69 d` | `11.25 d` | `12.00 d` | **Parallel Astral Circuits II & III** (passive Idle @ 50% & Harvest @ 40%), **Auto-Modulators**, Wall 5 (`Z140+`). |
-| **Phase XVII** | **The Entropy Crucible** (Z165–184) | `5.03 d` | `6.24 d` | `6.22 d` | `5.50 d` | `5.83 d` | **7×7 Astral Matrix VII (49 cells)**, **Thermal Dynamo**, **Singularity Lens**, **Auto-Pearls**, Wall 6 (`Z165+`), Tier-3 Gauntlets. |
-| **Phase XVIII** | **The True Omega** (Z185–200) | `8.37 d` | `9.10 d` | `11.59 d` | `12.67 d` | `4.50 d` | `A8` Omega Loom, Sentinel Lv.32+, final push through Wall 7 (`Z185+`) to **Astral Zone 200: The True Omega**! |
-| **TOTAL** | **Zone 200 Completion** | **`Day 39.74`** | **`Day 39.18`** | **`Day 47.94`** | **`Day 59.42`** | **`Day 79.33`** | Every phase ≤ `13.00 d` on `Std (2h)`; Active `5m–30m` is `19–34%` faster than `Std (2h)`, `Idle (4h)` is `+33.5%`. |
+### Principled Simulation & Grid-Optimization Process
+
+Our simulation audit established four non-negotiable engineering principles for `sim/u2_sim.mjs` (and any future simulator):
+
+1. **Activity Period Is the Sole Constraint**:
+   - The player's check-in cadence (`intervalHrs`: `5m`, `10m`, `15m`, `30m`, `2h`, `4h`) is the **only** behavioral constraint modeled by the simulator.
+   - Every other decision — prestige reset timing, currency allocation, Modulator pairing, Parallel Astral Circuit loadouts, Rift sector/stance switching, Trial entry, and automation budget sliders — is a free parameter optimized to finish as fast as possible.
+2. **Zero Arbitrary Wall-Clock Floors + Cadence-Invariant Climb-Knee Guards**:
+   - Never impose arbitrary wall-clock prestige floors (e.g. `1h`/`3h` minimums): keep `minVoidHrs = minFractureHrs = minReckonHrs = intervalHrs` so active runs can reset as soon as they stall.
+   - Guard gain-threshold spike resets and Trial entries with a **cadence-invariant climb-knee check** (`rolledOver || slowedDown`):
+     - `rolledOver`: sustained wall-clock prestige rate has rolled over (`curRatePerHr <= 0.85 * peakRatePerHr`).
+     - `slowedDown`: `lastChunkZones <= 1` measured inside a fixed `300s` engine chunk (100% invariant across `5m`..`4h`).
+   - This prevents both premature mid-climb resets (never cutting short a run still pushing `>= 2` zones per 5m) and high-frequency transient-spike spam resets.
+3. **Structural Multi-Cell SA + Coordinate-Descent Polish (`optimizeU2Grid`)**:
+   - Upgraded search budget: `10–12` restarts × `2,800–4,000` iterations (cached per `(dim, unlocked, objective, challenge, bonusCopies)`), plus `extraDeep` (`24` restarts × `9,000` iters) for offline Codex Wiki blueprint audits.
+   - Diverse initializations: polished greedy, dense random, sparse moat-friendly random, and explicit isolated `void_hermit` + empty moat + diagonal `prism_splitter` seeds.
+   - **6 Structural Multi-Cell Moves**: (1) Pairwise swap, (2) Single-cell mutate with 20% explicit empty-cell (`-`) exploration, (3) 2-cell joint adjacent/diagonal move, (4) **Atomic Hermit-moat carving** (place/relocate `void_hermit` + clear all 4 orthogonal neighbors + optional diagonal `prism_splitter`), (5) Full Row/Column swap (realigns `line_resonator` beams), and (6) Thermal-balance joint move (`cryo_sink`/`sentinel_beacon` + paired mutation).
+   - **Deterministic Post-SA Polish (`polishU2Grid`)**: Exhaustive single-cell coordinate descent (including `-`) and pairwise swaps until local convergence, paired with optimal Parallel Astral Circuits II/III Push loadout slotting.
+4. **Mandatory 6-Profile Monotonicity & Health Invariant**:
+   - Total Zone 200 completion time MUST satisfy strict cadence monotonicity:
+     `Active 5m <= Active 10m <= Active 15m <= Active 30m <= Std 2h <= Idle 4h`
+   - **Any monotonicity inversion signals a bot heuristic bug** (e.g., premature resets, noisy rate sampling, or Trial aborts) that MUST be diagnosed and fixed *before* tuning engine balance!
+
+### Verified 6-Profile Progression Table (Post-Rebalance, Phases XV–XVIII Tuned)
+
+| Phase | Name | Active 5m | Active 10m | Active 15m | Active 30m | Std (2h) | Idle (4h) | Signature Mechanics & Walls |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| **Phase XI** | **Shattered Awakening** (Z1–14) | `0.05 d` | `0.05 d` | `0.06 d` | `0.10 d` | `0.50 d` | `0.67 d` | 25-cell Zones, `A1–A3` Astral Forge, 4 Void Armaments, Mk.I–II Chassis, Astral Sentinel + Tactical Auras, 4 Rotating Boss Archetypes. |
+| **Phase XII** | **Void Collapse** (Z15–44) | `2.55 d` | `2.82 d` | `3.92 d` | `3.88 d` | `12.00 d` | `17.66 d` | Void Shards (Z15+), Auto-Armaments (`Balanced`/`Offense`/`Defense`), 4×4 Matrix IV, Diagonal Prisms, Void Hermit, Tier-1 Trials. |
+| **Phase XIII** | **Astral Fracture** (Z45–79) | `1.73 d` | `1.98 d` | `1.96 d` | `2.58 d` | `5.92 d` | `16.84 d` | Astral Prisms (Z45+), Void Wall Breaker, Sentinel Beacons, Auto-Void Upgrades, 5×5 Matrix V, Tier-2 Trials. |
+| **Phase XIV** | **The Resonance Forge** (Z80–109) | `1.07 d` | `1.30 d` | `1.47 d` | `2.13 d` | `3.66 d` | `5.66 d` | **Astral Modulators** (4 mid-run Dust+Prism slots), **Phase Inverters**, **Void Bridges**, Mk.IV Astral Titan. |
+| **Phase XV** | **Singularity Reckoning** (Z110–139) | `2.54 d` | `2.96 d` | `2.81 d` | `3.27 d` | `9.59 d` | `10.34 d` | Entropy Pearls (Z110+), Astral Wall Breaker, 6×6 Matrix VI, Entropy Heart, Auto-Prisms, Mk.V Void Sovereign, Wall 4 (`Z110+`). |
+| **Phase XVI** | **Parallel Astral Circuits** (Z140–164) | `3.42 d` | `3.38 d` | `3.24 d` | `2.94 d` | `10.25 d` | `10.83 d` | **Parallel Astral Circuits II & III** (passive Idle @ 50% & Harvest @ 40%), **Auto-Modulators**, Wall 5 (`Z140+`). |
+| **Phase XVII** | **The Entropy Crucible** (Z165–184) | `3.32 d` | `3.12 d` | `3.14 d` | `3.73 d` | `9.33 d` | `10.17 d` | **7×7 Astral Matrix VII (49 cells)**, **Thermal Dynamo**, **Singularity Lens**, **Auto-Pearls**, Wall 6 (`Z165+`), Tier-3 Gauntlets. |
+| **Phase XVIII** | **The True Omega** (Z185–200) | `1.68 d` | `2.13 d` | `1.90 d` | `1.95 d` | `11.17 d` | `11.50 d` | `A8` Omega Loom, Sentinel Lv.32+, final push through Wall 7 (`Z185+`) to **Astral Zone 200: The True Omega**! |
+| **TOTAL** | **Zone 200 Completion** | **`16.36 d`** | **`17.74 d`** | **`18.50 d`** | **`20.58 d`** | **`62.42 d`** | **`83.67 d`** | **100% strictly monotonic** (`16.36 < 17.74 < 18.50 < 20.58 < 62.42 < 83.67 d`), every `Std (2h)` phase `<= 12.00 d`, Phases XV–XVIII combined `40.34 d`, 0 anomalies, 7×7 SA/Naive spread `3.44×`. |
 
 **Verified Shattered Continuum Safeguards**:
 - **Zero-Duplication Real-Engine Parity**: `sim/u2_sim.mjs` imports and drives `tickU2`, `evaluateU2Grid`, `computeU2Multipliers`, and all real prestige/upgrade/challenge functions directly — eliminating simulator-vs-production drift.
 - **Wall-Coupled Enemy ATK Proportionality**: Enemy ATK shares the exact same HP wall product (`earlyArmor * w1..w7`) with late-game ramps at Z110+ and Z165+, keeping Construct HP, Obsidian Aegis, Bulwark Modulators, and Bastion Auras genuinely relevant through Z200.
-- **Balanced Endgame Pacing (Z140–Z200)**: Phases XVI–XVIII span `29.42 days` on `Std (2h)` (`~22–28.5 days` on Active `5m–30m`) with every individual phase ≤ `13.00 days` on `Std (2h)` and 0 `NaN`/`Infinity` anomalies.
+- **Monotonic Multi-Cadence Health Gate**: All 6 profiles (`5m`, `10m`, `15m`, `30m`, `Std 2h`, `Idle 4h`) must clear Zone 200 with zero `NaN`/`Infinity` anomalies, strictly monotonic total completion times, and every individual phase ≤ `14.0 days` on `Std (2h)`.

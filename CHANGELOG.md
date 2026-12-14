@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-14
+
+### Changed
+- **Surgical Shattered Continuum Endgame Rebalance (Phases XV–XVIII, Z110–Z200)**: Rebalanced Walls 4–7 (`Z110–Z200`), Entropy Pearl reward scaling (`(log10(RunAether) − 55)^1.5 × 0.005`), and Pearl upgrade `costScale` curves in `src/engine/u2Config.mjs` and `src/engine/u2Engine.mjs` (and synced Singularity Reckoning hover tooltips and Codex Wiki formulas) so Phases XV–XVIII deliver a rich `40.34-day` endgame arc on Standard 2h check-ins (`9.59d / 10.25d / 9.33d / 11.17d`, Total `62.42d`, strictly monotonic `16.36d–83.67d` across all 6 cadences, every `Std 2h` phase `≤ 12.00d`, 0 anomalies) while keeping Phases XI–XIV (`Z1–Z109`) and the First Continuum 100% untouched.
+- **Principled Simulation & Grid-Optimization Workflow**: Upgraded `sim/u2_sim.mjs` and documented the principled real-engine simulation and structural SA grid-optimization standards in `docs/BALANCE_AND_SIMULATION.md` and `.agents/skills/aetherforge-dev/SKILL.md`.
+
 ## [2.3.3] - 2026-12-13
 
 ### Added
@@ -243,7 +249,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v2.3.3...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v2.4.0...HEAD
+[2.4.0]: https://github.com/mafhcow/aetherforge/compare/v2.3.3...v2.4.0
 [2.3.3]: https://github.com/mafhcow/aetherforge/compare/v2.3.2...v2.3.3
 [2.3.2]: https://github.com/mafhcow/aetherforge/compare/v2.3.1...v2.3.2
 [2.3.1]: https://github.com/mafhcow/aetherforge/compare/v2.3.0...v2.3.1

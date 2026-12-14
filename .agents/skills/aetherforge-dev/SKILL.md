@@ -54,6 +54,11 @@ Use this skill as the authoritative engineering runbook for developing and evolv
    - Maintain `GAME_VERSION` in `src/engine/config.mjs` in sync with `"version"` in `package.json` (displayed in both the Game header and Wiki header).
    - Maintain `CHANGELOG.md` in Keep a Changelog format: log ongoing work under `## [Unreleased]`, and cut a dated release section whenever bumping the version.
    - **Importmap Cache-Busting (`?v=`)**: Whenever cutting a release, bump the `?v=<version>` query strings across **every** `<script type="importmap">` entry (and CSS/script links) in **both `index.html` and `wiki.html`** — including `telemetry.mjs`, `u2Config.mjs`, `u2Engine.mjs`, `u2Grid.mjs`, `u2Renderers.mjs`, `tutorials.mjs`, etc. — so GitHub Pages browsers never mix cached and new ESM modules.
+10. **Principled Simulation & Grid-Optimization Invariants**:
+   - **Activity Period Is the Sole Constraint**: In `sim/u2_sim.mjs`, the player's check-in cadence (`intervalHrs`: `5m`, `10m`, `15m`, `30m`, `Std 2h`, `Idle 4h`) is the only behavioral constraint; everything else (prestige timing, currency allocation, Modulator pairing, Parallel Circuit loadouts, Rift sector/stance, Trials, automation sliders) is optimized to finish as fast as possible.
+   - **Zero Arbitrary Wall-Clock Floors + Cadence-Invariant Climb-Knee Guards**: Keep `minVoidHrs = minFractureHrs = minReckonHrs = intervalHrs` (never add artificial `1h`/`3h` floors), and guard gain-threshold spike resets / Trial entries with sustained rate rollover (`curRatePerHr <= 0.85 * peakRatePerHr`) OR fixed-chunk slowdown (`lastChunkZones <= 1` in a constant `300s` chunk) so active climbs never cut themselves short and high-frequency sampling never causes transient-spike spam resets.
+   - **Structural Multi-Cell SA + Coordinate-Descent Polish**: Optimize Astral Circuits with `void_hermit` moat carving, 2-cell joint moves, Row/Column swaps, thermal-balance moves, explicit empty-cell (`-`) exploration, deterministic post-SA coordinate-descent + pairwise-swap polish (`polishU2Grid`), and optimal Parallel Astral Circuits II/III Push loadout slotting.
+   - **Mandatory 6-Profile Monotonicity Gate**: Total completion time MUST satisfy `Active 5m <= Active 10m <= Active 15m <= Active 30m <= Std 2h <= Idle 4h` (with 0 `NaN`/`Infinity` anomalies). **Any cadence inversion signals a bot heuristic bug to diagnose and fix before tuning engine balance!**
 
 ---
 
@@ -115,7 +120,7 @@ Every non-trivial change MUST follow this loop before finishing:
    ```
    - Verify **zero `NaN`/`Infinity` anomalies**.
    - First Continuum: Zone 200 Omega Victory lands in Day 70–96 and every phase ≤ 14 days.
-   - Shattered Continuum: Astral Zone 200 clears cleanly across cadences (`5m`–`4h`) with every phase ≤ 14 days.
+   - Shattered Continuum: Astral Zone 200 clears cleanly across all 6 cadences (`5m`, `10m`, `15m`, `30m`, `Std 2h`, `Idle 4h`) with **100% strict monotonicity** (`5m <= 10m <= 15m <= 30m <= Std 2h <= Idle 4h`) and every individual phase ≤ `14.0 days` on `Std 2h`. Any monotonicity inversion must be fixed in the sim heuristic before tuning engine balance.
 5. **Visual / Browser Sanity Check** (for UI / Wiki changes):
    - Serve via `node server.mjs` (`http://127.0.0.1:4173`) and verify live rendering, `Δ0px` layout stability across Boss/Hazard transitions, persistent-DOM click holds, live tooltips, 0 horizontal overflow at `480×800`, cookie + `localStorage` persistence, Wiki phase peeking, and 0 console/page/HTTP errors.
 6. **Keep Docs & This Skill Current**:

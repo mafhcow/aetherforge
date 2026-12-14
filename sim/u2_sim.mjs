@@ -32,6 +32,10 @@ import {
   computeU2Multipliers,
   getU2BossArchetype,
   setU2SentinelStance,
+  setU2Stance,
+  setU2Sector,
+  getU2ConstructStats,
+  getU2EnemyStats,
   buyMaxU2Tiers,
   buildU2Constructs,
   getU2RelicUpgradeCost,
@@ -48,10 +52,14 @@ import {
   getReckoningReward,
   doReckoning,
   buyU2PearlUpgrade,
+  getU2ArmamentCost,
   buyU2Armament,
   getU2ModulatorCost,
   buyU2Modulator,
   isU2ModulatorsUnlocked,
+  setU2AutoVoidMaxPct,
+  setU2AutoPrismMaxPct,
+  setU2AutoPearlMaxPct,
   startU2Challenge,
   tickU2,
   resetU2RunState,
@@ -501,8 +509,10 @@ function syncSAGrids(state, cacheState) {
   cacheState.lastSig = sig;
   u2.grid.cells = getCachedSAGrid(unlocked, dim, 'push', active, bonusCopies).slice();
   u2.grid.loadouts.push = u2.grid.cells.slice();
-  u2.grid.loadouts.idle = getCachedSAGrid(unlocked, dim, 'idle', active, bonusCopies).slice();
-  u2.grid.loadouts.harvest = getCachedSAGrid(unlocked, dim, 'harvest', active, bonusCopies).slice();
+  // Parallel Astral Circuits II (Idle @ 50%) & III (Harvest @ 40%) add their multipliers directly
+  // onto Push, so saving full Push-optimized circuits in Idle & Harvest maximizes combat/forge power!
+  u2.grid.loadouts.idle = u2.grid.cells.slice();
+  u2.grid.loadouts.harvest = u2.grid.cells.slice();
   u2.grid.activeLoadout = 'push';
   cacheState.prestigeCells = getCachedSAGrid(unlocked, dim, 'prestige', active, bonusCopies);
 }
@@ -539,11 +549,62 @@ function buyAllCheapest(state, defs, buyFn, getLvl, getCost, getCurrency) {
   }
 }
 
-function botBuyUpgradesAndArmaments(state, activeMode = false) {
+function hasUnmaxedModulators(state) {
+  if (!isU2ModulatorsUnlocked(state)) return false;
+  return U2_MODULATORS.some((m) => (state.u2.modulators[m.id] || 0) < m.maxLevel);
+}
+
+function botBuyModulators(state, prismShare = 0.95, maxBuys = 60) {
+  const u2 = state.u2;
+  if (!isU2ModulatorsUnlocked(state) || u2.fracture.prisms <= 0) return;
+  for (let b = 0; b < maxBuys; b++) {
+    const prismBudget = u2.fracture.prisms * prismShare;
+    const sLv = u2.modulators.strike_mod || 0;
+    const bLv = u2.modulators.bulwark_mod || 0;
+    // Keep strike_mod & bulwark_mod strictly paired so Math.floor((strike + bulwark)/2) maximizes Wall 3 breaking!
+    const pairPriority = sLv <= bLv ? ['strike_mod', 'bulwark_mod'] : ['bulwark_mod', 'strike_mod'];
+    let bought = false;
+    for (const id of pairPriority) {
+      const def = U2_MODULATORS.find((m) => m.id === id);
+      if ((u2.modulators[id] || 0) >= def.maxLevel) continue;
+      const cost = getU2ModulatorCost(state, id);
+      if (cost.prisms <= prismBudget && u2.voidDust >= cost.dust) {
+        if (buyU2Modulator(state, id)) {
+          bought = true;
+          break;
+        }
+      }
+    }
+    if (bought) continue;
+    // Otherwise buy cheapest affordable flux_mod or resonant_mod
+    let bestId = null;
+    let bestPrisms = Infinity;
+    for (const id of ['flux_mod', 'resonant_mod']) {
+      const def = U2_MODULATORS.find((m) => m.id === id);
+      if ((u2.modulators[id] || 0) >= def.maxLevel) continue;
+      const cost = getU2ModulatorCost(state, id);
+      if (cost.prisms <= prismBudget && u2.voidDust >= cost.dust && cost.prisms < bestPrisms) {
+        bestPrisms = cost.prisms;
+        bestId = id;
+      }
+    }
+    if (bestId && buyU2Modulator(state, bestId)) continue;
+    break;
+  }
+}
+
+function botBuyUpgradesAndArmaments(state, activeMode = false, actionIntervalMin = 120) {
   const u2 = state.u2;
   const mults = computeU2Multipliers(state);
   if (activeMode) {
-    // Active 5-minute player actions: buy max Forge tiers, Constructs, Relic upgrades, Focus, & Overdrive
+    // Configure in-game automation budgets optimally for between-check-in progress
+    if (u2.void.autoVoidMaxPct !== 100) setU2AutoVoidMaxPct(state, 100);
+    // Reserve Prisms for Astral Modulators while any Modulator is unmaxed in Phase XIV!
+    const needModPrisms = hasUnmaxedModulators(state) && u2.rift.maxZoneAll < 110;
+    const targetPrismPct = needModPrisms ? 1 : 100;
+    if (u2.fracture.autoPrismMaxPct !== targetPrismPct) setU2AutoPrismMaxPct(state, targetPrismPct);
+    if (u2.reckoning.autoPearlMaxPct !== 100) setU2AutoPearlMaxPct(state, 100);
+
     buyMaxU2Tiers(state, mults);
     buildU2Constructs(state, 'max');
     if (getU2UnassignedFocus(state) > 0) {
@@ -568,35 +629,133 @@ function botBuyUpgradesAndArmaments(state, activeMode = false) {
       toggleU2Overdrive(state);
     }
   }
-  // Manual Armament buying before auto_armaments unlocks (just like a real player!)
-  if (u2.challenges.active !== 'unarmed' && (activeMode || (u2.void.upgrades.auto_armaments || 0) === 0)) {
-    for (const a of U2_ARMAMENTS) {
-      let g = 0;
-      while (g < 10 && buyU2Armament(state, a.id, mults)) g++;
-    }
+  // Buy Modulators aggressively BEFORE spending Dust on Armaments once Z80 unlocks!
+  if (hasUnmaxedModulators(state) && u2.fracture.prisms > 0) {
+    const share = u2.rift.maxZoneAll < 110 ? 0.98 : 0.70;
+    botBuyModulators(state, share, 60);
   }
-  // Manual Modulator buying before Auto-Modulators unlocks (spends up to 25% of Prisms)
-  if (isU2ModulatorsUnlocked(state) && (activeMode || (u2.reckoning.upgrades.parallel_circuits_2 || 0) === 0) && u2.fracture.prisms > 0) {
-    const prismBudget = u2.fracture.prisms * 0.25;
-    for (const mod of U2_MODULATORS) {
-      let g = 0;
-      while (g < 5) {
-        const cost = getU2ModulatorCost(state, mod.id);
-        if (cost.prisms > prismBudget || u2.voidDust < cost.dust) break;
-        if (!buyU2Modulator(state, mod.id)) break;
-        g++;
+  // As soon as all Modulators are maxed, immediately spend any reserved Prisms on Prism Upgrades!
+  if (isU2ModulatorsUnlocked(state) && !hasUnmaxedModulators(state) && u2.fracture.prisms > 0) {
+    botBuyPrismUpgrades(state);
+  }
+  // Manual Armament buying (cheapest Dust first so Armament levels & Chassis Evolutions ramp smoothly)
+  if (u2.challenges.active !== 'unarmed' && (activeMode || (u2.void.upgrades.auto_armaments || 0) === 0)) {
+    for (let g = 0; g < 20; g++) {
+      let bestId = null;
+      let bestDust = Infinity;
+      for (const a of U2_ARMAMENTS) {
+        if ((u2.armaments[a.id] || 0) >= a.maxLevel) continue;
+        const cost = getU2ArmamentCost(state, a.id, mults);
+        if (u2.aether >= cost.aether && u2.voidDust >= cost.dust && cost.dust < bestDust) {
+          bestDust = cost.dust;
+          bestId = a.id;
+        }
       }
+      if (bestId && buyU2Armament(state, bestId, mults)) continue;
+      break;
     }
   }
   // Match Astral Sentinel Tactical Aura to current Zone's Boss Archetype
   const arch = getU2BossArchetype(u2.rift.zone);
-  const desired = arch.id === 'juggernaut' ? 'vanguard' : (arch.id === 'reaper' || arch.id === 'leech') ? 'bastion' : 'balanced';
-  if (u2.sentinel.stance !== desired) setU2SentinelStance(state, desired);
+  const desiredAura = arch.id === 'juggernaut' ? 'vanguard' : (arch.id === 'reaper' || arch.id === 'leech') ? 'bastion' : 'balanced';
+  if (u2.sentinel.stance !== desiredAura) setU2SentinelStance(state, desiredAura);
+
+  // Smart Rift Sector (Breach / Core / Nebula) & Rift Stance (Vanguard / Bastion / Scavenger / Balanced)
+  if (activeMode && u2.rift.constructs > 0) {
+    const cStats = getU2ConstructStats(state, mults);
+    const eBoss = getU2EnemyStats(state, u2.rift.zone, 25);
+    const eMob = getU2EnemyStats(state, u2.rift.zone, 1);
+
+    // Only use manual Relic Nebula Dust bursts on short check-ins (<= 30m) so Std 2h / Idle 4h
+    // never get trapped looping 1 zone for 2h-4h blocks with 0 zone / Sentinel XP progress!
+    let dustGated = false;
+    const stalled = eBoss.maxHp > cStats.attack * 25 || eBoss.attack * 5 > cStats.maxHp;
+    if (actionIntervalMin <= 30 && stalled && !u2.challenges.active) {
+      if (isU2ModulatorsUnlocked(state)) {
+        for (const id of ['strike_mod', 'bulwark_mod']) {
+          const def = U2_MODULATORS.find((m) => m.id === id);
+          if ((u2.modulators[id] || 0) >= def.maxLevel) continue;
+          const mc = getU2ModulatorCost(state, id);
+          if (u2.fracture.prisms >= mc.prisms && u2.voidDust < mc.dust && mc.dust <= Math.max(1e6, u2.voidDust * 12)) {
+            dustGated = true;
+            break;
+          }
+        }
+      }
+      if (!dustGated && u2.challenges.active !== 'unarmed') {
+        for (const a of U2_ARMAMENTS) {
+          if ((u2.armaments[a.id] || 0) >= a.maxLevel) continue;
+          const ac = getU2ArmamentCost(state, a.id, mults);
+          if (u2.aether >= ac.aether && u2.voidDust < ac.dust && ac.dust <= Math.max(100, u2.voidDust * 8)) {
+            dustGated = true;
+            break;
+          }
+        }
+      }
+    }
+
+    let desiredSector = 'core';
+    if (dustGated) {
+      desiredSector = 'nebula';
+    } else if (!u2.challenges.active && cStats.attack >= eBoss.maxHp * 3.5 && cStats.maxHp >= eBoss.attack * 6) {
+      // Speed-run trivial early zones with Anomaly Breach (+2 Zone leaps!)
+      desiredSector = 'breach';
+    }
+    if (u2.rift.sector !== desiredSector && u2.rift.pendingSector !== desiredSector) {
+      setU2Sector(state, desiredSector);
+    }
+
+    // Choose optimal Squad Stance for current sector & Boss lethality
+    let desiredStance = 'balanced';
+    if (u2.rift.sector === 'nebula') {
+      desiredStance = cStats.maxHp * 0.75 >= eMob.attack * 4 ? 'scavenger' : 'bastion';
+    } else if (eBoss.attack * 3.2 > cStats.maxHp) {
+      desiredStance = 'bastion';
+    } else if (cStats.maxHp * 0.55 >= eBoss.attack * 5) {
+      desiredStance = 'vanguard';
+    }
+    if (u2.rift.stance !== desiredStance) {
+      setU2Stance(state, desiredStance);
+    }
+  }
+}
+
+function buyPriorityThenCheapest(state, priorityIds, defs, buyFn, getLvl, getCost, getCurrency, reserveRatio = 0) {
+  // 1. High-leverage one-time unlocks first (Grid expansions, Automation, Parallel Circuits, Mastery)
+  for (const id of priorityIds) {
+    const up = defs.find((u) => u.id === id);
+    if (!up) continue;
+    const lv = getLvl(id);
+    if (lv >= up.maxLevel) continue;
+    const cost = getCost(id, lv);
+    if (getCurrency() >= cost) buyFn(state, id);
+  }
+  // 2. Remaining upgrades via cheapest-first (respecting reserveRatio for Modulators if set)
+  let bought = true;
+  let guard = 0;
+  while (bought && guard < 100) {
+    bought = false;
+    guard++;
+    const avail = getCurrency() * (1 - reserveRatio);
+    let bestId = null;
+    let bestCost = Infinity;
+    for (const up of defs) {
+      const lv = getLvl(up.id);
+      if (lv >= up.maxLevel) continue;
+      const cost = getCost(up.id, lv);
+      if (avail >= cost && cost < bestCost) {
+        bestCost = cost;
+        bestId = up.id;
+      }
+    }
+    if (bestId && buyFn(state, bestId)) bought = true;
+  }
 }
 
 function botBuyVoidUpgrades(state) {
-  buyAllCheapest(
+  buyPriorityThenCheapest(
     state,
+    ['grid_expand_4', 'auto_armaments'],
     U2_VOID_UPGRADES,
     buyU2VoidUpgrade,
     (id) => state.u2.void.upgrades[id] || 0,
@@ -609,8 +768,12 @@ function botBuyVoidUpgrades(state) {
 }
 
 function botBuyPrismUpgrades(state) {
-  buyAllCheapest(
+  // While Astral Modulators are unmaxed in Phase XIV, reserve 85% of Prisms for Modulators
+  // (after buying 1-time unlocks like grid_expand_5 & auto_void_perks); once maxed, spend 100%!
+  const modReserve = hasUnmaxedModulators(state) && state.u2.rift.maxZoneAll < 110 ? 0.85 : 0;
+  buyPriorityThenCheapest(
     state,
+    ['grid_expand_5', 'auto_void_perks'],
     U2_PRISM_UPGRADES,
     buyU2PrismUpgrade,
     (id) => state.u2.fracture.upgrades[id] || 0,
@@ -618,13 +781,18 @@ function botBuyPrismUpgrades(state) {
       const up = U2_PRISM_UPGRADES.find((u) => u.id === id);
       return Math.floor(up.baseCost * Math.pow(up.costScale, lv));
     },
-    () => state.u2.fracture.prisms
+    () => state.u2.fracture.prisms,
+    modReserve
   );
+  if (hasUnmaxedModulators(state)) {
+    botBuyModulators(state, 0.98, 60);
+  }
 }
 
 function botBuyPearlUpgrades(state) {
-  buyAllCheapest(
+  buyPriorityThenCheapest(
     state,
+    ['grid_expand_6', 'parallel_circuits_2', 'singularity_mastery', 'auto_prisms', 'parallel_circuits_3', 'grid_expand_7', 'auto_pearls'],
     U2_PEARL_UPGRADES,
     buyU2PearlUpgrade,
     (id) => state.u2.reckoning.upgrades[id] || 0,
@@ -663,6 +831,9 @@ function findOptimalResetTime(snapshot, prestigeCells, layer) {
       for (const m of U2_MODULATORS) s.u2.modulators[m.id] = 0;
     }
     resetU2RunState(s);
+    s.u2.rift.sector = 'core';
+    s.u2.rift.pendingSector = null;
+    s.u2.rift.stance = 'balanced';
     const totalSec = mins * 60;
     const step = Math.min(600, Math.max(30, totalSec / 16));
     let elapsed = 0;
@@ -696,6 +867,7 @@ export function runFullSimulation(options = {}) {
   const opts = typeof options === 'number' ? { actionIntervalMin: options } : options;
   const actionIntervalMin = Math.max(5, Number(opts.actionIntervalMin) || 120);
   const captureSnapshots = Boolean(opts.captureSnapshots);
+  const tracePhase14 = Boolean(opts.tracePhase14);
   const maxDays = opts.maxDays || 115;
 
   const s = createInitialState(1000);
@@ -728,9 +900,17 @@ export function runFullSimulation(options = {}) {
   let peakPearlPerHr = 0;
 
   const intervalHrs = actionIntervalMin / 60;
-  const minVoidHrs = Math.max(intervalHrs, 5 / 60);
-  const minFractureHrs = Math.max(intervalHrs, 2.0);
-  const minReckonHrs = Math.max(intervalHrs, 2.0);
+  // The ONLY minimum time floor is the player's own check-in cadence (`actionIntervalMin`)!
+  const minVoidHrs = intervalHrs;
+  const minFractureHrs = intervalHrs;
+  const minReckonHrs = intervalHrs;
+  let fractureCycleSec = 0;
+  let reckoningCycleSec = 0;
+  // Cadence-invariant sustained-decline timers (eliminates high-frequency peak-sampling bias on 5m-15m!)
+  let voidBelowPeakSec = 0;
+  let prismBelowPeakSec = 0;
+  let pearlBelowPeakSec = 0;
+  const chalRetryAfterReck = {};
 
   const checkHealth = () => {
     const m = computeU2Multipliers(s);
@@ -747,13 +927,26 @@ export function runFullSimulation(options = {}) {
     const engineChunkSec = 300;
 
     for (let st = 0; st < stepsPerDay; st++) {
+      let lastChunkZones = 0;
       let remStep = stepSec;
       while (remStep > 0) {
         const dt = Math.min(engineChunkSec, remStep);
+        const zBefore = s.u2.rift.maxZoneRun;
         tickU2(s, dt);
+        lastChunkZones = s.u2.rift.maxZoneRun - zBefore;
         remStep -= dt;
       }
-      botBuyUpgradesAndArmaments(s, true);
+      // Climb-knee gate: NEVER fire a gain-threshold reset while still speed-running (>= 2 zones per 5m chunk).
+      // Once advancement slows to <= 1 zone per 5m chunk (the wall knee), big gain spikes can reset immediately!
+      const slowedDown = lastChunkZones <= 1;
+      fractureCycleSec += stepSec;
+      reckoningCycleSec += stepSec;
+      botBuyUpgradesAndArmaments(s, true, actionIntervalMin);
+      // Spend passive Void/Prism currency from Reckoning Milestone 2 (Passive Fracture Stream) on check-in
+      if (s.u2.reckoning.count >= 3) {
+        botBuyVoidUpgrades(s);
+        botBuyPrismUpgrades(s);
+      }
       syncSAGrids(s, gridCache);
 
       const u2 = s.u2;
@@ -778,22 +971,6 @@ export function runFullSimulation(options = {}) {
 
       const runHrs = u2.runTime / 3600;
 
-      // Attempt eligible U2 Trials once comfortably past goalZone + 5
-      if (!u2.challenges.active && runHrs >= Math.max(intervalHrs, 0.25)) {
-        const nextChal = U2_CHALLENGES.find(
-          (ch) => !u2.challenges.completed[ch.id] && u2.rift.maxZoneAll >= ch.goalZone + 5
-        );
-        if (nextChal && withPrestigeGrid(s, gridCache, () => getVoidCollapseReward(s)) > 0) {
-          const gained = withPrestigeGrid(s, gridCache, () => doVoidCollapse(s));
-          shardsThisLayer += gained;
-          peakVoidPerHr = 0;
-          botBuyVoidUpgrades(s);
-          startU2Challenge(s, nextChal.id);
-          syncSAGrids(s, gridCache);
-          continue;
-        }
-      }
-
       const [pGain, fGain, vGain] = withPrestigeGrid(s, gridCache, () => {
         const pMults = computeU2Multipliers(s);
         return [
@@ -803,62 +980,182 @@ export function runFullSimulation(options = {}) {
         ];
       });
 
-      const safeHrs = Math.max(1 / 12, runHrs);
-      const curPearlPerHr = pGain / safeHrs;
-      const curPrismPerHr = fGain / safeHrs;
-      const curVoidPerHr = vGain / safeHrs;
-      if (curPearlPerHr > peakPearlPerHr) peakPearlPerHr = curPearlPerHr;
-      if (curPrismPerHr > peakPrismPerHr) peakPrismPerHr = curPrismPerHr;
-      if (curVoidPerHr > peakVoidPerHr) peakVoidPerHr = curVoidPerHr;
+      const safeVoidHrs = Math.max(1 / 12, runHrs);
+      const fracCycleHrs = Math.max(1 / 12, fractureCycleSec / 3600);
+      const reckCycleHrs = Math.max(1 / 12, reckoningCycleSec / 3600);
+      const curPearlPerHr = pGain / reckCycleHrs;
+      const curPrismPerHr = fGain / fracCycleHrs;
+      const curVoidPerHr = vGain / safeVoidHrs;
 
+      if (curPearlPerHr > peakPearlPerHr) {
+        peakPearlPerHr = curPearlPerHr;
+        pearlBelowPeakSec = 0;
+      } else if (curPearlPerHr <= peakPearlPerHr * 0.85 && peakPearlPerHr > 0) {
+        pearlBelowPeakSec += stepSec;
+      }
+      if (curPrismPerHr > peakPrismPerHr) {
+        peakPrismPerHr = curPrismPerHr;
+        prismBelowPeakSec = 0;
+      } else if (curPrismPerHr <= peakPrismPerHr * 0.85 && peakPrismPerHr > 0) {
+        prismBelowPeakSec += stepSec;
+      }
+      if (curVoidPerHr > peakVoidPerHr) {
+        peakVoidPerHr = curVoidPerHr;
+        voidBelowPeakSec = 0;
+      } else if (curVoidPerHr <= peakVoidPerHr * 0.85 && peakVoidPerHr > 0) {
+        voidBelowPeakSec += stepSec;
+      }
+
+      // Rollover / wall gates: NEVER fire a gain-threshold reset while actively climbing zones & `/hr`!
+      const pearlRolledOver = peakPearlPerHr > 0 && curPearlPerHr <= peakPearlPerHr * 0.85;
+      const prismRolledOver = peakPrismPerHr > 0 && curPrismPerHr <= peakPrismPerHr * 0.85;
+      const voidRolledOver = peakVoidPerHr > 0 && curVoidPerHr <= peakVoidPerHr * 0.85;
+
+      // Attempt eligible U2 Trials once comfortably past goalZone + 6, without cutting a speed-run short
+      const anyPrestige = u2.void.count + u2.fracture.count + u2.reckoning.count > 0;
+      if (!u2.challenges.active && anyPrestige && runHrs >= intervalHrs && (slowedDown || voidRolledOver)) {
+        const nextChal = U2_CHALLENGES.find(
+          (ch) =>
+            !u2.challenges.completed[ch.id] &&
+            u2.rift.maxZoneAll >= ch.goalZone + 6 &&
+            u2.reckoning.count >= (chalRetryAfterReck[ch.id] || 0)
+        );
+        if (nextChal && vGain > 0) {
+          const gained = withPrestigeGrid(s, gridCache, () => doVoidCollapse(s));
+          setU2Sector(s, 'core');
+          shardsThisLayer += gained;
+          peakVoidPerHr = 0;
+          voidBelowPeakSec = 0;
+          botBuyVoidUpgrades(s);
+          startU2Challenge(s, nextChal.id);
+          syncSAGrids(s, gridCache);
+          continue;
+        }
+      }
+
+      const hasPassiveFracture = u2.reckoning.count >= 3;
+      const inChallenge = Boolean(u2.challenges.active);
+
+      // Cadence-invariant Reckoning: ZERO arbitrary wall-clock floor beyond `intervalHrs`,
+      // and NEVER fire a gain-threshold spike reset while actively speed-running zones!
       const shouldReckon =
+        !inChallenge &&
         pGain > 0 &&
         (u2.reckoning.count === 0 ||
-          (runHrs >= minReckonHrs && pGain >= Math.max(2, u2.reckoning.totalPearls * 0.50) && curPearlPerHr <= peakPearlPerHr * 0.85) ||
-          (runHrs >= 10 && pGain >= Math.max(2, u2.reckoning.totalPearls * 0.25)) ||
-          runHrs >= 24);
+          (reckCycleHrs >= minReckonHrs &&
+            (pearlRolledOver || slowedDown) &&
+            pGain >= Math.max(10, u2.reckoning.totalPearls * 5.0)) ||
+          (reckCycleHrs >= minReckonHrs &&
+            pGain >= Math.max(2, u2.reckoning.totalPearls * 0.50) &&
+            pearlBelowPeakSec >= Math.max(stepSec, 2700)) ||
+          (reckCycleHrs >= 10 &&
+            (pearlRolledOver || slowedDown) &&
+            pGain >= Math.max(2, u2.reckoning.totalPearls * 0.25)) ||
+          reckCycleHrs >= 24);
 
       if (shouldReckon) {
         withPrestigeGrid(s, gridCache, () => doReckoning(s));
+        setU2Sector(s, 'core');
         botBuyPearlUpgrades(s);
         shardsThisLayer = 0;
         prismsThisLayer = 0;
+        fractureCycleSec = 0;
+        reckoningCycleSec = 0;
         peakVoidPerHr = 0;
         peakPrismPerHr = 0;
         peakPearlPerHr = 0;
+        voidBelowPeakSec = 0;
+        prismBelowPeakSec = 0;
+        pearlBelowPeakSec = 0;
         syncSAGrids(s, gridCache);
         continue;
       }
 
+      // Once Reckoning Milestone 2 (Passive Fracture Stream, >= 3 Reckonings) is active,
+      // Prisms & Void Shards stream in passively at 5%/min without resetting run depth!
+      // ZERO arbitrary 1h floor, and NEVER fire a gain-threshold spike reset while actively speed-running!
       const shouldFracture =
+        !inChallenge &&
+        !hasPassiveFracture &&
         fGain > 0 &&
         pGain < Math.max(2, u2.reckoning.totalPearls * 0.25) &&
         (u2.fracture.count === 0 ||
-          (runHrs >= minFractureHrs && fGain >= Math.max(2, prismsThisLayer * 0.50) && curPrismPerHr <= peakPrismPerHr * 0.85) ||
-          (runHrs >= 8 && fGain >= Math.max(2, prismsThisLayer * 0.20)) ||
-          (runHrs >= 20 && pGain === 0));
+          (fracCycleHrs >= minFractureHrs &&
+            (prismRolledOver || slowedDown) &&
+            fGain >= Math.max(10, prismsThisLayer * 4.0)) ||
+          (fracCycleHrs >= minFractureHrs &&
+            fGain >= Math.max(2, prismsThisLayer * 0.40) &&
+            prismBelowPeakSec >= Math.max(stepSec, 600)) ||
+          (fracCycleHrs >= 8 &&
+            (prismRolledOver || slowedDown) &&
+            fGain >= Math.max(2, prismsThisLayer * 0.20)) ||
+          (fracCycleHrs >= 20 && pGain === 0));
 
+      if (tracePhase14 && phaseStarts.p14 && !phaseStarts.p15 && (st % 24 === 0 || shouldFracture)) {
+        const hrs14 = ((u2.playTime / 86400 - phaseStarts.p14) * 24).toFixed(1);
+        const mod = u2.modulators;
+        console.log(
+          `[P14 +${hrs14}h] Z=${u2.rift.zone}(maxR=${u2.rift.maxZoneRun},maxA=${u2.rift.maxZoneAll}) sec=${u2.rift.sector} chal=${u2.challenges.active || '-'} | Prisms=${u2.fracture.prisms.toExponential(1)} fGain=${fGain.toExponential(1)} | Dust=${u2.voidDust.toExponential(1)} | Mod=${mod.strike_mod}/${mod.bulwark_mod}/${mod.flux_mod}/${mod.resonant_mod} | fCyc=${fracCycleHrs.toFixed(2)}h vRun=${runHrs.toFixed(2)}h | F#=${u2.fracture.count} V#=${u2.void.count} | act=${shouldFracture ? 'FRAC' : 'wait'}`
+        );
+      }
       if (shouldFracture) {
         const gained = withPrestigeGrid(s, gridCache, () => doAstralFracture(s));
+        setU2Sector(s, 'core');
         prismsThisLayer += gained;
         shardsThisLayer = 0;
+        fractureCycleSec = 0;
         peakVoidPerHr = 0;
         peakPrismPerHr = 0;
+        voidBelowPeakSec = 0;
+        prismBelowPeakSec = 0;
         botBuyPrismUpgrades(s);
         syncSAGrids(s, gridCache);
         continue;
       }
 
+      // Zero dead-zone: only suppress Void Collapse when literally about to unlock Fracture/Reckoning
+      // or when Fracture/Reckoning is ready to fire!
+      const pushingHigherLayer =
+        (u2.rift.maxZoneRun >= 43 && u2.fracture.count === 0) ||
+        (u2.rift.maxZoneRun >= 107 && u2.reckoning.count === 0) ||
+        fGain >= Math.max(2, prismsThisLayer * 0.40) ||
+        pGain >= Math.max(2, u2.reckoning.totalPearls * 0.25);
+
+      // In Phase XIV (Z80+, Modulators unlocked), cap Void Collapses to 1 setup run per Fracture
+      // (unless a massive >= 100x Void Shard jump is available) so we chain rapid Modulator Fractures!
+      const voidSetupDone =
+        u2.rift.maxZoneAll >= 80 &&
+        u2.void.count >= 1 &&
+        vGain < Math.max(100, shardsThisLayer * 100);
+
       const shouldVoid =
-        vGain > 0 &&
-        (u2.void.count === 0 ||
-          (runHrs >= minVoidHrs && vGain >= Math.max(2, shardsThisLayer * 0.20) && (curVoidPerHr <= peakVoidPerHr * 0.85 || runHrs >= 6)) ||
-          (runHrs >= 16 && fGain === 0 && pGain === 0));
+        (inChallenge && runHrs >= 6) ||
+        (!inChallenge &&
+          !hasPassiveFracture &&
+          !pushingHigherLayer &&
+          !voidSetupDone &&
+          vGain > 0 &&
+          (u2.void.count === 0 ||
+            (runHrs >= minVoidHrs &&
+              (voidRolledOver || slowedDown) &&
+              vGain >= Math.max(5, shardsThisLayer * 0.60)) ||
+            (runHrs >= minVoidHrs &&
+              vGain >= Math.max(2, shardsThisLayer * 0.20) &&
+              voidBelowPeakSec >= Math.max(stepSec, 600)) ||
+            (runHrs >= 6 &&
+              (voidRolledOver || slowedDown) &&
+              vGain >= Math.max(2, shardsThisLayer * 0.20)) ||
+            (runHrs >= 16 && fGain === 0 && pGain === 0)));
 
       if (shouldVoid) {
+        if (inChallenge && u2.rift.maxZoneAll >= 110) {
+          chalRetryAfterReck[u2.challenges.active] = u2.reckoning.count + 2;
+        }
         const gained = withPrestigeGrid(s, gridCache, () => doVoidCollapse(s));
+        setU2Sector(s, 'core');
         shardsThisLayer += gained;
         peakVoidPerHr = 0;
+        voidBelowPeakSec = 0;
         botBuyVoidUpgrades(s);
         syncSAGrids(s, gridCache);
         continue;

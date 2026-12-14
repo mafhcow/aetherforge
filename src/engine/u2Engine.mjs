@@ -1409,8 +1409,8 @@ export function getReckoningReward(state, mults = null) {
   const u2 = state.u2;
   const m = mults || computeU2Multipliers(state);
   const zonePart = Math.pow(U2_BALANCE.reckoningZoneGrowth, u2.rift.maxZoneRun - U2_BALANCE.reckoningBaseZone);
-  const logA = Math.max(1, Math.log10(Math.max(10, u2.totalAetherRun)) - 42);
-  const aetherPart = Math.pow(logA, 2.4) * 0.14;
+  const logA = Math.max(1, Math.log10(Math.max(10, u2.totalAetherRun)) - 55);
+  const aetherPart = Math.pow(logA, 1.5) * 0.005;
   return Math.max(1, Math.floor(zonePart * aetherPart * m.pearlMult));
 }
 

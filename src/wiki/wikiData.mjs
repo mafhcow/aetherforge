@@ -735,19 +735,19 @@ export const WIKI_TOPICS = [
       {
         minPhase: 12,
         heading: 'Void Collapse (Zone 15+) & Shattered Trials',
-        body: `Clearing Astral Zone ${U2_BALANCE.voidCollapseZone} unlocks <strong>Void Collapse</strong>, awarding <strong>Void Shards</strong> (<code>floor(${U2_BALANCE.voidCollapseZoneGrowth}^(Z − ${U2_BALANCE.voidCollapseBaseZone}) × (log10(RunAether) − 4)^1.8 × 0.12 × mult)</code>). Prioritize <strong>Automation: Auto-Armaments</strong> (12 Shards, permanent!) and <strong>Astral Matrix IV (4×4)</strong> (20 Shards).`,
+        body: `Clearing Astral Zone ${U2_BALANCE.voidCollapseZone} unlocks <strong>Void Collapse</strong>, awarding <strong>Void Shards</strong> (<code>floor(${U2_BALANCE.voidCollapseZoneGrowth}^(Z − ${U2_BALANCE.voidCollapseBaseZone}) × (log10(RunAether) − 4) × 0.35 × mult)</code>). Prioritize <strong>Automation: Auto-Armaments</strong> (12 Shards, permanent!) and <strong>Astral Matrix IV (4×4)</strong> (20 Shards).`,
         tableTypes: ['u2_void_upgrades', 'u2_void_milestones', 'u2_challenges'],
       },
       {
         minPhase: 13,
         heading: `Astral Fracture (Zone ${U2_BALANCE.astralFractureZone}+ & ${formatNumber(U2_BALANCE.astralFractureAether)} Aether)`,
-        body: `Clearing Astral Zone ${U2_BALANCE.astralFractureZone} and <strong>${formatNumber(U2_BALANCE.astralFractureAether)} Astral Aether</strong> unlocks <strong>Astral Fracture</strong>, awarding <strong>Astral Prisms</strong> (<code>floor(${U2_BALANCE.astralFractureZoneGrowth}^(Z − ${U2_BALANCE.astralFractureBaseZone}) × (log10(RunAether) − 14)^1.9 × 0.08 × mult)</code>). Invest in <strong>Void Wall Breaker</strong>, <strong>Automation: Auto-Void Upgrades</strong>, and <strong>Astral Matrix V (5×5)</strong>.`,
+        body: `Clearing Astral Zone ${U2_BALANCE.astralFractureZone} and <strong>${formatNumber(U2_BALANCE.astralFractureAether)} Astral Aether</strong> unlocks <strong>Astral Fracture</strong>, awarding <strong>Astral Prisms</strong> (<code>floor(${U2_BALANCE.astralFractureZoneGrowth}^(Z − ${U2_BALANCE.astralFractureBaseZone}) × (log10(RunAether) − 15)^2.2 × 0.05 × mult)</code>). Invest in <strong>Void Wall Breaker</strong>, <strong>Automation: Auto-Void Upgrades</strong>, and <strong>Astral Matrix V (5×5)</strong>.`,
         tableTypes: ['u2_prism_upgrades', 'u2_prism_milestones'],
       },
       {
         minPhase: 15,
         heading: `Singularity Reckoning (Zone ${U2_BALANCE.reckoningZone}+ & ${formatNumber(U2_BALANCE.reckoningAether)} Aether)`,
-        body: `Clearing Astral Zone ${U2_BALANCE.reckoningZone} and <strong>${formatNumber(U2_BALANCE.reckoningAether)} Astral Aether</strong> unlocks <strong>Singularity Reckoning</strong>, awarding <strong>Entropy Pearls</strong> (<code>floor(${U2_BALANCE.reckoningZoneGrowth}^(Z − ${U2_BALANCE.reckoningBaseZone}) × (log10(RunAether) − 40)^2.0 × 0.06 × mult)</code>). Unlock <strong>Astral Wall Breaker</strong>, <strong>Automation: Auto-Prisms</strong>, <strong>Singularity Mastery</strong>, <strong>Astral Matrix VI (6×6)</strong>, and in Phases XVI–XVII: <strong>Parallel Astral Circuits II &amp; III</strong> (with <strong>Auto-Modulators</strong>), <strong>Astral Matrix VII (7×7)</strong>, and <strong>Automation: Auto-Pearls</strong>.`,
+        body: `Clearing Astral Zone ${U2_BALANCE.reckoningZone} and <strong>${formatNumber(U2_BALANCE.reckoningAether)} Astral Aether</strong> unlocks <strong>Singularity Reckoning</strong>, awarding <strong>Entropy Pearls</strong> (<code>floor(${U2_BALANCE.reckoningZoneGrowth}^(Z − ${U2_BALANCE.reckoningBaseZone}) × (log10(RunAether) − 55)^1.5 × 0.005 × mult)</code>). Unlock <strong>Astral Wall Breaker</strong>, <strong>Automation: Auto-Prisms</strong>, <strong>Singularity Mastery</strong>, <strong>Astral Matrix VI (6×6)</strong>, and in Phases XVI–XVII: <strong>Parallel Astral Circuits II &amp; III</strong> (with <strong>Auto-Modulators</strong>), <strong>Astral Matrix VII (7×7)</strong>, and <strong>Automation: Auto-Pearls</strong>.`,
         tableTypes: ['u2_pearl_upgrades', 'u2_pearl_milestones'],
       },
       {

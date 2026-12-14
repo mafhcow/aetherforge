@@ -2031,7 +2031,7 @@ export function renderU2Reckoning(state) {
   setTip(
     $('btn-u2-reckoning').closest('.prestige-cta'),
     'Entropy Pearls Formula',
-    `Organic deep-run scaling: ${U2_BALANCE.reckoningZoneGrowth}^(Z - ${U2_BALANCE.reckoningBaseZone}) × (log10(Run Aether) - 42)^2.4 × 0.14 × pearlMult.`,
+    `Organic deep-run scaling: ${U2_BALANCE.reckoningZoneGrowth}^(Z - ${U2_BALANCE.reckoningBaseZone}) × (log10(Run Aether) - 55)^1.5 × 0.005 × pearlMult.`,
     `Mult ${fmt(state, mults.pearlMult, 2)}× → ${ready ? `${fmt(state, reward, 0)} Entropy Pearls` : `Needs Z${U2_BALANCE.reckoningZone} & ${fmt(state, U2_BALANCE.reckoningAether)}`}`
   );
 
