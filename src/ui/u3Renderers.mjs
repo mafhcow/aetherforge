@@ -185,6 +185,7 @@ const u3Dom = {
   lastLogSig: '',
   lastCbSig: '',
   lastAutoPerkPctSynced: null,
+  lastAutoNebulaSynced: null,
   lastFarmUntilSynced: null,
   lastHarvestAtSynced: null,
 };
@@ -217,12 +218,14 @@ export function resetU3DomCache() {
   u3Dom.lastLogSig = '';
   u3Dom.lastCbSig = '';
   u3Dom.lastAutoPerkPctSynced = null;
+  u3Dom.lastAutoNebulaSynced = null;
   u3Dom.lastFarmUntilSynced = null;
   u3Dom.lastHarvestAtSynced = null;
 }
 
 const U3_AUTO_SPECS = [
-  { key: 'autoForge', label: 'Auto-Forge', perk: 'auto_forge', desc: 'Automatically purchases Sovereign Forge Tiers and deploys Constructs.' },
+  { key: 'autoForge', label: 'Auto-Forge', perk: 'auto_forge', desc: 'Automatically purchases Sovereign Forge Tiers.' },
+  { key: 'autoDeploy', label: 'Auto-Deploy', perk: 'auto_forge', desc: 'Automatically deploys Sovereign Constructs.' },
   { key: 'autoArmaments', label: 'Auto-Armaments', perk: 'auto_armaments', desc: 'Automatically upgrades Sovereign Armaments using your chosen priority.' },
   { key: 'autoChassis', label: 'Auto-Chassis', perk: 'auto_chassis', desc: 'Automatically upgrades Construct Chassis Evolutions when affordable.' },
   { key: 'autoPerks', label: 'Auto-Perks', perk: 'auto_perks', desc: 'Automatically purchases cheapest Sovereign Perks within your % Echo budget.' },
@@ -398,7 +401,8 @@ export function renderU3Tabs(state, activeTab) {
   $('subtab-rift-sentinel')?.classList.add('hidden');
   $('subtab-rift-warden')?.classList.remove('hidden');
 
-  // Prestige subtabs: hide U1 & U2 layers, show Sovereign Ascension
+  // Prestige subtabs: Sovereign Ascension is the sole Prestige layer — hide redundant single-pill subtab bar
+  $('prestige-subtabs')?.classList.add('hidden');
   for (const id of ['collapse', 'convergence', 'eternity', 'transcendence', 'u2_void', 'u2_fracture', 'u2_reckoning']) {
     $(`subtab-prestige-${id}`)?.classList.add('hidden');
   }
@@ -413,7 +417,10 @@ export function renderU3Forge(state, buyMode = '1') {
   $('u3-forge-overview-card')?.classList.remove('hidden');
 
   const clickGain = U3_BALANCE.baseClickAether * mults.forgeMult;
-  $('gather-amount').textContent = `+${fmt(state, clickGain)} Aether`;
+  $('gather-amount').textContent = `+${fmt(state, clickGain)} Sovereign Aether`;
+  for (const el of $('buy-mode-group')?.querySelectorAll('[data-buy]') || []) {
+    el.classList.toggle('active', el.dataset.buy === buyMode);
+  }
 
   if (!u3Dom.tiersBuilt) {
     const host = $('tiers-list');
@@ -428,7 +435,11 @@ export function renderU3Forge(state, buyMode = '1') {
             <span class="tier-name">${tier.name}</span>
             <span class="muted tier-counts"></span>
           </div>
-          <p class="muted tier-desc"></p>
+          <div class="tier-meta">
+            <span class="tier-desc"></span>
+            <span class="tier-prod"></span>
+          </div>
+          <div class="tier-milestone-bar"><div class="tier-milestone-fill"></div></div>
         </div>
         <button class="btn-primary btn-buy-tier" data-tier-buy="${tier.id}"></button>
       `;
@@ -437,46 +448,78 @@ export function renderU3Forge(state, buyMode = '1') {
         row,
         counts: row.querySelector('.tier-counts'),
         desc: row.querySelector('.tier-desc'),
+        prod: row.querySelector('.tier-prod'),
+        barWrap: row.querySelector('.tier-milestone-bar'),
+        barFill: row.querySelector('.tier-milestone-fill'),
         btn: row.querySelector('[data-tier-buy]'),
       };
     });
     u3Dom.tiersBuilt = true;
   }
 
+  let lockedShown = 0;
+  let anyAff = false;
   for (const tier of U3_TIERS) {
     const refs = u3Dom.tierNodes[tier.id];
     const unlocked = isU3TierUnlocked(state, tier.id);
-    refs.row.classList.toggle('hidden', !unlocked);
-    if (!unlocked) continue;
+    refs.row.classList.toggle('locked', !unlocked);
+
+    if (!unlocked) {
+      if (lockedShown >= 2) {
+        refs.row.classList.add('hidden');
+        continue;
+      }
+      lockedShown++;
+      refs.row.classList.remove('hidden');
+      refs.counts.textContent = '';
+      refs.desc.textContent = `Clear Sovereign Zone ${tier.unlockZone}`;
+      refs.prod.textContent = '';
+      refs.barWrap.classList.add('hidden');
+      refs.btn.disabled = true;
+      refs.btn.textContent = 'Locked';
+      setTip(refs.row, `${tier.short} · ${tier.name} — Locked`, tier.desc, `Clear Sovereign Zone ${tier.unlockZone} to unlock.`);
+      continue;
+    }
+
+    refs.row.classList.remove('hidden');
+    refs.barWrap.classList.remove('hidden');
     const t = u3.tiers[tier.id];
     const cost1 = getU3TierCost(state, tier.id);
+    if (u3.aether >= cost1) anyAff = true;
     const msCount = Math.floor(t.bought / tier.milestoneStep);
+    const prog = t.bought % tier.milestoneStep;
     const msMult = Math.pow(tier.milestoneMult, msCount);
     const prod = t.amount * tier.baseProd * msMult * (tier.id === 0 ? mults.forgeMult : Math.pow(Math.max(1, mults.forgeMult), 0.15));
     const targetName = tier.id === 0 ? 'Aether/s' : `${U3_TIERS[tier.id - 1].short}/s`;
-    refs.counts.textContent = `${fmt(state, t.amount, 0)} (Bought: ${t.bought} · ×${fmt(state, msMult, 2)})`;
-    refs.desc.textContent = `${tier.desc} Producing +${fmt(state, prod)} ${targetName}.`;
+    refs.counts.textContent = `×${fmt(state, t.amount, 1)} (${t.bought} bought · ${fmt(state, msMult, 2)}×)`;
+    refs.desc.textContent = `${tier.desc} `;
+    refs.prod.textContent = `+${fmt(state, prod)} ${targetName}`;
+    refs.barFill.style.width = `${(prog / tier.milestoneStep) * 100}%`;
 
-    let buyQty = 1;
-    let totalCost = cost1;
-    if (buyMode === '10') {
-      buyQty = 10;
-      totalCost = 0;
-      for (let k = 0; k < 10; k++) totalCost += tier.baseCost * Math.pow(tier.costScale, t.bought + k);
-    } else if (buyMode === 'max') {
+    let affordable = false;
+    let label = '';
+    if (buyMode === 'max') {
       const mInfo = calcMaxAffordable(u3.aether, t.bought, Infinity, (b) => tier.baseCost * Math.pow(tier.costScale, b), 100);
-      buyQty = Math.max(1, mInfo.count);
-      totalCost = mInfo.count > 0 ? mInfo.total : cost1;
+      affordable = mInfo.count > 0;
+      label = mInfo.count > 0 ? `Buy Max (+${mInfo.count}) · ${fmt(state, mInfo.total)}` : `Buy Max (${fmt(state, cost1)})`;
+    } else {
+      const qty = buyMode === '10' ? 10 : 1;
+      let totalCost = 0;
+      for (let k = 0; k < qty; k++) totalCost += tier.baseCost * Math.pow(tier.costScale, t.bought + k);
+      affordable = u3.aether >= totalCost;
+      label = `Buy ×${qty} (${fmt(state, totalCost)})`;
     }
-    refs.btn.disabled = u3.aether < totalCost;
-    refs.btn.textContent = buyMode === 'max' ? `Buy ${buyQty} · ${fmt(state, totalCost)}` : `Buy ×${buyQty} · ${fmt(state, totalCost)}`;
+    refs.btn.disabled = !affordable;
+    refs.btn.textContent = label;
     setTip(
       refs.row,
       `${tier.short} · ${tier.name}`,
       tier.desc,
-      `Every ${tier.milestoneStep} bought: ${tier.milestoneMult}× output · Cost scale: ${tier.costScale}×`
+      `Output: +${fmt(state, prod)} ${targetName} · Next milestone: ${prog}/${tier.milestoneStep} (${tier.milestoneMult}×) · Cost scale: ${tier.costScale}×`
     );
   }
+  const buyAllBtn = $('btn-buy-all');
+  if (buyAllBtn) buyAllBtn.disabled = !anyAff;
 
   // Overview card
   const phase = getU3CurrentPhase(u3);
@@ -655,9 +698,37 @@ export function renderU3Rift(state) {
     btn.classList.toggle('active', isAct);
     btn.classList.toggle('queued', isQ);
     btn.textContent = isQ ? `${sec.name} (Next)` : sec.name;
-    setTip(btn, `Rift Sector: ${sec.name}`, sec.desc, `Enemies: ${sec.hpMult}× HP / ${sec.atkMult}× ATK · Loot: ${sec.lootMult}×`);
+    setTip(
+      btn,
+      `Rift Sector: ${sec.name}${isQ ? ' (Queued)' : ''}`,
+      isQ
+        ? `Queued for next Zone clear or squad respawn. ${sec.desc}`
+        : sec.id === 'nebula'
+          ? `${sec.desc} Switches immediately (refreshes current enemy).`
+          : sec.desc,
+      `Enemies: ${sec.hpMult}× HP / ${sec.atkMult}× ATK · Loot: ${sec.lootMult}× · Zone Skip: +${sec.zoneSkip} · Overdrive: ${sec.odMult}×`
+    );
   }
-  $('auto-nebula-row')?.classList.add('hidden');
+  $('auto-nebula-row')?.classList.remove('hidden');
+  const autoNeb = u3.rift.autoNebulaZone || 0;
+  const autoNebIn = $('input-auto-nebula');
+  if (autoNebIn && autoNeb !== u3Dom.lastAutoNebulaSynced) {
+    u3Dom.lastAutoNebulaSynced = autoNeb;
+    if (document.activeElement !== autoNebIn) autoNebIn.value = autoNeb > 0 ? String(autoNeb) : '';
+  }
+  const autoNebStatus = $('auto-nebula-status');
+  if (autoNebStatus) {
+    autoNebStatus.textContent = autoNeb > 0 ? `Active: Z${autoNeb}` : 'Off';
+    autoNebStatus.className = `badge ${autoNeb > 0 ? '' : 'amber'}`;
+  }
+  const autoNebClear = $('btn-auto-nebula-clear');
+  if (autoNebClear) autoNebClear.disabled = autoNeb <= 0;
+  setTip(
+    $('auto-nebula-row'),
+    'Auto-Nebula Target Zone',
+    'Automatically switches to Relic Nebula upon reaching this Zone (persists across Ascensions). Manual switches to Relic Nebula apply immediately and refresh the current enemy.',
+    autoNeb > 0 ? `Currently set to Zone ${autoNeb}` : 'Currently Off (enter a Zone number and click Set)'
+  );
 
   // Deploy Construct button + rich Now -> Next ATK/HP tooltips
   const cCost = getU3ConstructCost(state);
@@ -772,12 +843,14 @@ export function renderU3Rift(state) {
   }
 
   const unarmed = u3.trials?.active === 't_unarmed_expanse';
+  let anyArmAff = false;
   for (const arm of U3_ARMAMENTS) {
     const refs = u3Dom.armamentNodes[arm.id];
     const lv = u3.armaments[arm.id] || 0;
     const maxed = lv >= arm.maxLevel;
     const cost = getU3ArmamentCost(state, arm.id);
     const canBuy = !unarmed && !maxed && u3.aether >= cost.aether && u3.dust >= cost.dust;
+    if (canBuy) anyArmAff = true;
     const maxCnt = unarmed || maxed ? 0 : calcMaxU3Armament(state, arm.id);
     refs.lvl.textContent = arm.maxLevel < Infinity ? `Lv.${lv}/${arm.maxLevel}` : `Lv.${lv}`;
     refs.btn.disabled = !canBuy;
@@ -787,6 +860,8 @@ export function renderU3Rift(state) {
     refs.btnMax.textContent = maxCnt > 0 ? `Max (+${maxCnt})` : 'Max';
     setTip(refs.row, `${arm.symbol} ${arm.name} (Lv.${lv})`, arm.desc, maxed ? 'Maxed' : `Cost: ${fmt(state, cost.aether)} Aether + ${fmt(state, cost.dust, 0)} Dust`);
   }
+  const armBuyAllBtn = $('btn-u3-arm-buy-all');
+  if (armBuyAllBtn) armBuyAllBtn.disabled = !anyArmAff;
 
   // Overkill & Chassis
   $('u3-overkill-readout').textContent = `Overkill: ${mults.overkillCells} cells · ${Math.round(mults.overkillCarry * 100)}% carry${mults.multiZoneOverkillCap > 0 ? ` · +${mults.multiZoneOverkillCap} Multi-Zone` : ''}${mults.zoneSkipBonus > 0 ? ` · +${mults.zoneSkipBonus} Skip` : ''}`;
@@ -1078,6 +1153,8 @@ export function renderU3Grid(state, selectedNodeId = null, hoveredCell = null) {
   }
 
   $('grid-title').textContent = `${dim}×${dim} Sovereign Circuit`;
+  const clrGridBtn = $('btn-grid-clear');
+  if (clrGridBtn) clrGridBtn.disabled = !u3.grid.cells.slice(0, dim * dim).some(Boolean);
   $('grid-anomaly-label').textContent =
     '3-Regime Thermal Circuit: Cryo (-3..-18) = Idle/Farm · Temperate (-2..+2) = Best Echo Harvest · Pyro (+3..+18) = Push Combat!';
 
@@ -2003,6 +2080,14 @@ export function renderU3Stats(state) {
     }
   } else if (legacyCard) {
     legacyCard.classList.add('hidden');
+  }
+
+  const notGroup = $('stats-notation-group');
+  if (notGroup) {
+    const curNot = state.settings?.notation || 'standard';
+    for (const el of notGroup.querySelectorAll('[data-notation]')) {
+      el.classList.toggle('active', el.dataset.notation === curNot);
+    }
   }
 
   const resetConfBtn = $('btn-reset-confirmations');

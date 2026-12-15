@@ -112,6 +112,7 @@ export function createInitialU3State() {
       stance: 'balanced',
       sector: 'core',
       pendingSector: null,
+      autoNebulaZone: 0,
       respawnTimer: 0,
       kills: 0,
       attackAccumulator: 0,
@@ -180,6 +181,7 @@ export function createInitialU3State() {
 
     automation: {
       autoForge: true,
+      autoDeploy: true,
       autoArmaments: true,
       autoChassis: true,
       autoPerks: true,
@@ -277,6 +279,7 @@ export function mergeU3WithDefaults(raw) {
     automation: {
       ...base.automation,
       ...(raw.automation || {}),
+      autoDeploy: raw.automation?.autoDeploy ?? true,
       autoPerkMaxPct: Math.min(100, Math.max(1, Math.round(Number(raw.automation?.autoPerkMaxPct) || 100))),
     },
   };
@@ -724,6 +727,46 @@ export function buyU3Armament(state, armId) {
   return true;
 }
 
+export function buyU3ArmamentMax(state, armId, maxBuys = 100) {
+  let bought = 0;
+  for (let i = 0; i < maxBuys; i++) {
+    if (!buyU3Armament(state, armId)) break;
+    bought++;
+  }
+  return bought;
+}
+
+export function buyAllU3ArmamentsMax(state, maxBuys = 100) {
+  const u3 = state?.u3;
+  if (!u3 || u3.trials?.active === 't_unarmed_expanse') return 0;
+  const mode = U3_AUTO_ARMAMENT_MODES[u3.autoArmamentMode] || U3_AUTO_ARMAMENT_MODES.balanced;
+  let total = 0;
+  for (let g = 0; g < maxBuys; g++) {
+    let picked = null;
+    if (mode.strategy === 'cheapest') {
+      let bestDust = Infinity;
+      for (const id of mode.armamentIds) {
+        const c = getU3ArmamentCost(state, id);
+        if (u3.aether >= c.aether && u3.dust >= c.dust && c.dust < bestDust) {
+          bestDust = c.dust;
+          picked = id;
+        }
+      }
+    } else {
+      for (const id of mode.armamentIds) {
+        const c = getU3ArmamentCost(state, id);
+        if (u3.aether >= c.aether && u3.dust >= c.dust) {
+          picked = id;
+          break;
+        }
+      }
+    }
+    if (!picked || !buyU3Armament(state, picked)) break;
+    total++;
+  }
+  return total;
+}
+
 export function upgradeU3Chassis(state) {
   const u3 = state?.u3;
   if (!u3) return false;
@@ -775,6 +818,18 @@ export function setU3Sector(state, sectorId) {
   }
   u3.rift.pendingSector = sectorId;
   return 'queued';
+}
+
+export function setU3AutoNebulaZone(state, zone) {
+  const u3 = state?.u3;
+  if (!u3) return 0;
+  const num = Math.floor(Number(zone) || 0);
+  const val = Number.isFinite(num) && num >= 1 ? num : 0;
+  u3.rift.autoNebulaZone = val;
+  if (val > 0 && u3.rift.zone >= val && u3.rift.sector !== 'nebula') {
+    setU3Sector(state, 'nebula');
+  }
+  return val;
 }
 
 export function setU3AutoArmamentMode(state, mode) {
@@ -1163,6 +1218,16 @@ function stepU3Combat(state, dt, mults) {
             u3.rift.sector = u3.rift.pendingSector;
             u3.rift.pendingSector = null;
           }
+          if (
+            u3.rift.autoNebulaZone > 0 &&
+            u3.rift.zone >= u3.rift.autoNebulaZone &&
+            u3.rift.sector !== 'nebula'
+          ) {
+            u3.rift.sector = 'nebula';
+            u3.rift.pendingSector = null;
+            newCell = 1;
+            break;
+          }
           u3.rift.constructHp = Math.min(cStats.maxHp, u3.rift.constructHp + cStats.maxHp * 0.40);
 
           // Stop multi-zone cascade if next zone's boss is an uncleared Super-Boss or too strong
@@ -1295,6 +1360,8 @@ function stepU3Automation(state) {
 
   if ((p.auto_forge || 0) > 0 && auto.autoForge) {
     buyMaxU3Tiers(state);
+  }
+  if ((p.auto_forge || 0) > 0 && auto.autoDeploy) {
     buildU3Constructs(state, 'max');
   }
 

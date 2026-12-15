@@ -40,10 +40,13 @@ import {
   buyMaxU3Tiers,
   buildU3Constructs,
   buyU3Armament,
+  buyU3ArmamentMax,
+  buyAllU3ArmamentsMax,
   upgradeU3Chassis,
   setU3WardenDiscipline,
   setU3Stance,
   setU3Sector,
+  setU3AutoNebulaZone,
   setU3AutoArmamentMode,
   setU3AutoPerkMaxPct,
   toggleU3Overdrive,
@@ -291,6 +294,7 @@ function syncUniverseTheme() {
       $('focus-card')?.classList.remove('hidden');
       $('relic-list')?.closest('.card')?.classList.remove('hidden');
       $('loadout-bar')?.classList.remove('hidden');
+      $('prestige-subtabs')?.classList.remove('hidden');
       if ($('tab-btn-prestige')) $('tab-btn-prestige').textContent = 'Prestige';
       if (activeTab === 'conduit' || activeTab === 'astrolabe') switchTab('forge');
     }
@@ -1260,12 +1264,22 @@ function bindEvents() {
   // Sovereign Ascension Trigger Button
   $('btn-u3-ascend')?.addEventListener('click', () => requestPrestige('u3_ascension'));
 
-  // Sovereign Armaments, Auto-Armament Priority, Chassis & Warden Discipline
+  // Sovereign Armaments, Buy All Max, Auto-Armament Priority, Chassis & Warden Discipline
+  $('btn-u3-arm-buy-all')?.addEventListener('click', () => {
+    if (!isU3() || state.u3.trials?.active === 't_unarmed_expanse') return;
+    const bought = buyAllU3ArmamentsMax(state);
+    if (bought > 0) {
+      flashElement($('btn-u3-arm-buy-all'));
+      showToast(`Forged +${bought} Sovereign Armament level${bought === 1 ? '' : 's'} (Buy All Max).`, 'success');
+      renderAll();
+    }
+  });
+
   $('u3-armaments-list')?.addEventListener('click', (e) => {
     if (!isU3()) return;
     const maxBtn = e.target.closest('[data-u3-arm-max]');
     if (maxBtn) {
-      const n = buyMaxLoop(() => buyU3Armament(state, maxBtn.dataset.u3ArmMax));
+      const n = buyU3ArmamentMax(state, maxBtn.dataset.u3ArmMax);
       if (n > 0) {
         flashElement(maxBtn);
         showToast(`Forged +${n} Sovereign Armament level${n === 1 ? '' : 's'}.`, 'success');
@@ -2354,7 +2368,11 @@ function bindEvents() {
     const input = $('input-auto-nebula');
     const raw = input.value.trim();
     const val = raw === '' ? 0 : Number(raw);
-    const stored = isU2() ? setU2AutoNebulaZone(state, val) : setAutoNebulaZone(state, val);
+    const stored = isU3()
+      ? setU3AutoNebulaZone(state, val)
+      : isU2()
+        ? setU2AutoNebulaZone(state, val)
+        : setAutoNebulaZone(state, val);
     input.value = stored > 0 ? String(stored) : '';
     input.blur();
     flashElement($('btn-auto-nebula-set'));
@@ -2374,7 +2392,8 @@ function bindEvents() {
     }
   });
   $('btn-auto-nebula-clear').addEventListener('click', () => {
-    if (isU2()) setU2AutoNebulaZone(state, 0);
+    if (isU3()) setU3AutoNebulaZone(state, 0);
+    else if (isU2()) setU2AutoNebulaZone(state, 0);
     else setAutoNebulaZone(state, 0);
     $('input-auto-nebula').value = '';
     flashElement($('btn-auto-nebula-clear'));

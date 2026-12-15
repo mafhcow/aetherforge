@@ -193,7 +193,7 @@ function buildU3Save() {
   s.u2.reckoning.trueOmegaCleared = true;
   enterUniverse3(s);
   s.u3.aether = 1e24;
-  s.u3.astralDust = 1e12;
+  s.u3.dust = 1e12;
   s.u3.rift.zone = 275;
   s.u3.rift.cell = 20;
   s.u3.rift.maxZoneRun = 275;
@@ -204,6 +204,7 @@ function buildU3Save() {
   s.u3.ascension.echoes = 5e6;
   s.u3.ascension.totalEchoes = 5e6;
   s.u3.ascension.bankedEchoes = 250000;
+  s.u3.perks.auto_forge = 1;
 
   const gIds = Object.keys(U3_GRID_NODES);
   s.u3.grid.size = 5;
@@ -639,7 +640,70 @@ describe('Aetherforge Automated Browser UI & Interaction Regression Suite', { ti
     assert.deepEqual(res.visited, res.visibleTabs, 'Hotkeys 1-7 did not visit every visible U3 tab in order');
   });
 
-  it('7. UI Health Gate: 0 unstyled buttons, 0 bad tooltips, 0 mobile overflow, Wiki 26 Phases / 39 Blueprints / 0 Meltdowns, 0 runtime errors', async () => {
+  it('7. Sovereign Expanse UI Parity Controls (Forge milestone bars, Auto-Deploy toggle, Armaments Buy All Max, Auto-Nebula, Prestige subtabs)', async () => {
+    await loadSave(buildU3Save());
+    const res = await cdp.eval(`(() => {
+      // 1. Forge tab: milestone bars + .tier-prod + independent Auto-Deploy pill
+      document.querySelector('[data-tab="forge"]')?.click();
+      const milestoneBars = document.querySelectorAll('#tiers-list .tier-milestone-bar .tier-milestone-fill').length;
+      const tierProds = document.querySelectorAll('#tiers-list .tier-prod').length;
+      const autoForgeBtn = document.querySelector('[data-u3-auto-strip="autoForge"]:not(.hidden)');
+      const autoDeployBtn = document.querySelector('[data-u3-auto-strip="autoDeploy"]:not(.hidden)');
+      const deployBefore = autoDeployBtn?.classList.contains('on');
+      autoDeployBtn?.click();
+      const deployAfter = autoDeployBtn?.classList.contains('on');
+
+      // 2. Rift tab: Armaments Buy All Max + Auto-Nebula target zone set & clear
+      document.querySelector('[data-tab="rift"]')?.click();
+      const armBuyAll = document.getElementById('btn-u3-arm-buy-all');
+      const armBuyAllVisible = Boolean(armBuyAll && !armBuyAll.classList.contains('hidden'));
+      const armBuyAllEnabledBefore = Boolean(armBuyAll && !armBuyAll.disabled);
+      if (armBuyAllEnabledBefore) armBuyAll.click();
+
+      const nebRow = document.getElementById('auto-nebula-row');
+      const nebVisible = Boolean(nebRow && !nebRow.classList.contains('hidden'));
+      const nebInput = document.getElementById('input-auto-nebula');
+      const nebSet = document.getElementById('btn-auto-nebula-set');
+      const nebClear = document.getElementById('btn-auto-nebula-clear');
+      nebInput.value = '120';
+      nebSet.click();
+      const nebClearEnabledAfterSet = !nebClear.disabled;
+      nebClear.click();
+      const nebClearDisabledAfterClear = nebClear.disabled;
+
+      // 3. Prestige tab: redundant single-pill #prestige-subtabs hidden in U3
+      document.querySelector('[data-tab="prestige"]')?.click();
+      const subtabsHidden = document.getElementById('prestige-subtabs')?.classList.contains('hidden');
+
+      return {
+        milestoneBars,
+        tierProds,
+        hasAutoForge: Boolean(autoForgeBtn),
+        hasAutoDeploy: Boolean(autoDeployBtn),
+        deployToggled: deployBefore !== deployAfter,
+        armBuyAllVisible,
+        armBuyAllEnabledBefore,
+        nebVisible,
+        nebClearEnabledAfterSet,
+        nebClearDisabledAfterClear,
+        subtabsHidden,
+      };
+    })()`);
+
+    assert.ok(res.milestoneBars >= 1, `Expected Sovereign Forge milestone bars, got ${res.milestoneBars}`);
+    assert.ok(res.tierProds >= 1, `Expected Sovereign Forge .tier-prod spans, got ${res.tierProds}`);
+    assert.equal(res.hasAutoForge, true, 'Missing Auto-Forge toggle in U3 auto-strip');
+    assert.equal(res.hasAutoDeploy, true, 'Missing independent Auto-Deploy toggle in U3 auto-strip');
+    assert.equal(res.deployToggled, true, 'Clicking Auto-Deploy pill did not toggle state');
+    assert.equal(res.armBuyAllVisible, true, 'Missing #btn-u3-arm-buy-all in Sovereign Rift');
+    assert.equal(res.armBuyAllEnabledBefore, true, 'Expected #btn-u3-arm-buy-all to be enabled with 1e12 Dust');
+    assert.equal(res.nebVisible, true, 'Missing #auto-nebula-row in Sovereign Rift');
+    assert.equal(res.nebClearEnabledAfterSet, true, 'Setting Auto-Nebula zone 120 did not activate Clear button');
+    assert.equal(res.nebClearDisabledAfterClear, true, 'Clearing Auto-Nebula did not disable Clear button');
+    assert.equal(res.subtabsHidden, true, 'Expected redundant #prestige-subtabs to be hidden in Sovereign Expanse');
+  });
+
+  it('8. UI Health Gate: 0 unstyled buttons, 0 bad tooltips, 0 mobile overflow, Wiki 26 Phases / 39 Blueprints / 0 Meltdowns, 0 runtime errors', async () => {
     await loadSave(buildU3Save());
     const health = await cdp.eval(`(() => {
       const tabs = [...document.querySelectorAll('#main-tabs .tab:not(.hidden)')].map((t) => t.dataset.tab);

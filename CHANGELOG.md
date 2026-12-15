@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.0.2] - 2026-12-15
+
+### Added
+- **Cross-Continuum UI & Automation Parity (The Sovereign Expanse)**:
+  - Added independent **Auto-Deploy** toggle pill (`autoDeploy`) alongside **Auto-Forge** (`autoForge`) in the Automation Status strip (both unlocked by the `Auto-Forge` Sovereign Perk, allowing players to pause Construct deployment independently of Forge Tier purchasing).
+  - Added **Buy All Max** (`#btn-u3-arm-buy-all` via `buyAllU3ArmamentsMax()`) to Sovereign Armaments and wired per-Armament `Max` buttons to `buyU3ArmamentMax()`.
+  - Added **Auto-Nebula Target Zone** support (`setU3AutoNebulaZone()`, `#auto-nebula-row`) in The Sovereign Expanse Rift panel (persists across Ascensions, with blur-safe input sync and live status badge).
+
+### Fixed
+- **Sovereign Forge & Shared UI Control Parity**:
+  - Restored milestone progress bars (`.tier-milestone-bar` / `.tier-milestone-fill`), inline production readouts (`.tier-prod`), next-2 locked tier progressive preview (`Clear Sovereign Zone X`), `#buy-mode-group` active chip synchronization, `Buy Max (+N)` button formatting, and `#btn-buy-all` disabled state in `renderU3Forge()`.
+  - Synced `#btn-grid-clear` disabled state when the Sovereign Circuit is empty, synced `#stats-notation-group` active chip highlight in `renderU3Stats()`, hid the redundant single-pill `#prestige-subtabs` bar in The Sovereign Expanse, and enriched Sovereign Rift Sector tooltips with Zone Skip & Overdrive multipliers.
+
 ## [3.0.1] - 2026-12-15
 
 ### Added
@@ -275,7 +288,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v3.0.1...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v3.0.2...HEAD
+[3.0.2]: https://github.com/mafhcow/aetherforge/compare/v3.0.1...v3.0.2
 [3.0.1]: https://github.com/mafhcow/aetherforge/compare/v3.0.0...v3.0.1
 [3.0.0]: https://github.com/mafhcow/aetherforge/compare/v2.4.1...v3.0.0
 [2.4.1]: https://github.com/mafhcow/aetherforge/compare/v2.4.0...v2.4.1

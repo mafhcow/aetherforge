@@ -115,7 +115,10 @@ import {
   getU3WardenBossXp,
   getU3DropBreakdown,
   buildU3Constructs,
+  buyU3ArmamentMax,
+  buyAllU3ArmamentsMax,
   setU3Sector,
+  setU3AutoNebulaZone,
   buyU3Perk,
   getVisibleU3Perks,
   doSovereignAscension,
@@ -3066,4 +3069,50 @@ test('swapU3GridCells and swapU3ConduitCells swap tiles cleanly and preserve Con
   // Bounds checks
   assert.equal(swapU3ConduitCells(s, 0, 0), false);
   assert.equal(swapU3ConduitCells(s, 0, 99), false);
+});
+
+test('Sovereign Expanse engine parity: independent autoDeploy toggle, buyAllU3ArmamentsMax, & setU3AutoNebulaZone', () => {
+  const s = createInitialState(1000);
+  s.transcendence.omegaCleared = true;
+  enterUniverse2(s);
+  s.u2.reckoning.trueOmegaCleared = true;
+  enterUniverse3(s);
+
+  // 1. Independent autoForge vs autoDeploy toggles (both gated on auto_forge perk)
+  s.u3.perks.auto_forge = 1;
+  s.u3.aether = 1e8;
+  s.u3.automation.autoForge = true;
+  s.u3.automation.autoDeploy = false;
+  tickU3(s, 1);
+  assert.ok(s.u3.tiers[0].bought > 0, 'autoForge ON should buy Forge tiers');
+  assert.equal(s.u3.rift.constructs, 0, 'autoDeploy OFF must NOT deploy constructs');
+
+  s.u3.automation.autoForge = false;
+  s.u3.automation.autoDeploy = true;
+  const tiersBefore = s.u3.tiers[0].bought;
+  s.u3.aether = 1e8;
+  tickU3(s, 1);
+  assert.equal(s.u3.tiers[0].bought, tiersBefore, 'autoForge OFF must NOT buy Forge tiers');
+  assert.ok(s.u3.rift.constructs > 0, 'autoDeploy ON should deploy constructs');
+
+  // Legacy v7 save without autoDeploy defaults to true
+  const legacyV7 = structuredClone(s);
+  delete legacyV7.u3.automation.autoDeploy;
+  const merged = migrateSaveState(legacyV7);
+  assert.equal(merged.u3.automation.autoDeploy, true, 'existing v7 save should default autoDeploy to true');
+
+  // 2. buyU3ArmamentMax & buyAllU3ArmamentsMax
+  s.u3.aether = 1e12;
+  s.u3.dust = 1e6;
+  const edgeBought = buyU3ArmamentMax(s, 'edge', 3);
+  assert.equal(edgeBought, 3);
+  assert.equal(s.u3.armaments.edge, 3);
+  const allBought = buyAllU3ArmamentsMax(s, 10);
+  assert.equal(allBought, 10);
+
+  // 3. setU3AutoNebulaZone
+  s.u3.rift.zone = 10;
+  assert.equal(setU3AutoNebulaZone(s, 10), 10);
+  assert.equal(s.u3.rift.sector, 'nebula', 'setU3AutoNebulaZone at current zone should enter nebula immediately');
+  assert.equal(setU3AutoNebulaZone(s, 0), 0);
 });
