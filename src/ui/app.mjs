@@ -19,6 +19,7 @@ import {
 import {
   isU3ConduitUnlocked,
   placeU3ConduitTile,
+  swapU3ConduitCells,
   upgradeU3ConduitTile,
   buyU3ConduitCore,
   encodeU3ConduitPreset,
@@ -1452,6 +1453,120 @@ function bindEvents() {
     invalidateU3ConduitFlow();
     renderU3Conduit(state, selectedConduitTile, selectedConduitCell, hoveredConduitCell);
   });
+  $('u3-conduit-grid')?.addEventListener('contextmenu', (e) => {
+    if (!isU3()) return;
+    const cell = e.target.closest('[data-conduit-cell]');
+    if (!cell) return;
+    e.preventDefault();
+    const idx = Number(cell.dataset.conduitCell);
+    if (placeU3ConduitTile(state, idx, null)) {
+      invalidateU3ConduitFlow();
+      performSave();
+      renderAll();
+    }
+  });
+  const clearConduitDragVisuals = () => {
+    if (dragSourceEl) {
+      dragSourceEl.classList.remove('dragging');
+      dragSourceEl = null;
+    }
+    dragPayload = null;
+    for (const el of $('u3-conduit-grid')?.querySelectorAll('.drag-over') || []) {
+      el.classList.remove('drag-over');
+    }
+  };
+  $('u3-conduit-grid')?.addEventListener('dragstart', (e) => {
+    if (!isU3()) return;
+    const cell = e.target.closest('[data-conduit-cell]');
+    if (!cell) return;
+    const idx = Number(cell.dataset.conduitCell);
+    if (!state.u3.conduit.cells[idx]) {
+      e.preventDefault();
+      return;
+    }
+    dragPayload = { type: 'conduit-cell', idx };
+    dragSourceEl = cell;
+    cell.classList.add('dragging');
+    hideTooltip();
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', JSON.stringify(dragPayload));
+    }
+  });
+  $('u3-conduit-palette')?.addEventListener('dragstart', (e) => {
+    if (!isU3()) return;
+    const item = e.target.closest('[data-conduit-tile]');
+    if (!item) return;
+    dragPayload = { type: 'conduit-palette', tileId: item.dataset.conduitTile };
+    dragSourceEl = item;
+    item.classList.add('dragging');
+    hideTooltip();
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = 'copy';
+      e.dataTransfer.setData('text/plain', JSON.stringify(dragPayload));
+    }
+  });
+  $('u3-conduit-grid')?.addEventListener('dragover', (e) => {
+    if (!isU3()) return;
+    const cell = e.target.closest('[data-conduit-cell]');
+    if (!cell) return;
+    e.preventDefault();
+    if (e.dataTransfer) {
+      e.dataTransfer.dropEffect = dragPayload?.type === 'conduit-palette' ? 'copy' : 'move';
+    }
+    for (const el of $('u3-conduit-grid')?.querySelectorAll('.drag-over') || []) {
+      if (el !== cell) el.classList.remove('drag-over');
+    }
+    cell.classList.add('drag-over');
+  });
+  $('u3-conduit-grid')?.addEventListener('dragleave', (e) => {
+    const cell = e.target.closest('[data-conduit-cell]');
+    if (cell && !cell.contains(e.relatedTarget)) {
+      cell.classList.remove('drag-over');
+    }
+  });
+  $('u3-conduit-grid')?.addEventListener('drop', (e) => {
+    if (!isU3()) return;
+    const cell = e.target.closest('[data-conduit-cell]');
+    if (!cell) return;
+    e.preventDefault();
+    const toIdx = Number(cell.dataset.conduitCell);
+    let payload = dragPayload;
+    if (!payload && e.dataTransfer) {
+      try {
+        payload = JSON.parse(e.dataTransfer.getData('text/plain'));
+      } catch {
+        payload = null;
+      }
+    }
+    clearConduitDragVisuals();
+    if (!payload) return;
+
+    let changed = false;
+    if (payload.type === 'conduit-cell' && Number.isInteger(payload.idx)) {
+      changed = swapU3ConduitCells(state, payload.idx, toIdx);
+      if (changed) {
+        selectedConduitCell = toIdx;
+        flashElement(cell);
+        const srcCell = $('u3-conduit-grid')?.querySelector(`[data-conduit-cell="${payload.idx}"]`);
+        if (srcCell && state.u3.conduit.cells[payload.idx]) flashElement(srcCell);
+      }
+    } else if (payload.type === 'conduit-palette' && payload.tileId) {
+      changed = placeU3ConduitTile(state, toIdx, payload.tileId);
+      if (changed) {
+        selectedConduitCell = toIdx;
+        flashElement(cell);
+      }
+    }
+    if (changed) {
+      hoveredConduitCell = null;
+      invalidateU3ConduitFlow();
+      performSave();
+      renderAll();
+    }
+  });
+  $('u3-conduit-grid')?.addEventListener('dragend', clearConduitDragVisuals);
+  $('u3-conduit-palette')?.addEventListener('dragend', clearConduitDragVisuals);
   $('btn-u3-conduit-upgrade')?.addEventListener('click', () => {
     if (!isU3() || selectedConduitCell === null) return;
     if (upgradeU3ConduitTile(state, selectedConduitCell)) {
@@ -2101,10 +2216,10 @@ function bindEvents() {
 
     const key = e.key.toLowerCase();
     if (key === 'm') {
-      const n = isU2() ? buyMaxU2Tiers(state) : buyMaxTiers(state);
+      const n = isU3() ? buyMaxU3Tiers(state) : isU2() ? buyMaxU2Tiers(state) : buyMaxTiers(state);
       if (n > 0) showToast(`Purchased ${n} Conduit${n === 1 ? '' : 's'} (Buy All).`, 'success');
       renderAll();
-    } else if (key === 'b' && (isU2() || state.milestones.focusUnlocked)) {
+    } else if (key === 'b' && !isU3() && (isU2() || state.milestones.focusUnlocked)) {
       if (isU2()) {
         balanceAllU2Focus(state);
         renderU2Focus(state);
@@ -2114,16 +2229,23 @@ function bindEvents() {
       }
       showToast('Balanced Focus Pool evenly across channels.');
     } else if (key === 'o') {
-      const on = isU2() ? toggleU2Overdrive(state) : toggleOverdrive(state);
+      const on = isU3() ? toggleU3Overdrive(state) : isU2() ? toggleU2Overdrive(state) : toggleOverdrive(state);
       showToast(on ? 'Temporal Overdrive ENGAGED (3.5×).' : 'Temporal Overdrive paused.');
-      if (isU2()) renderU2Header(state, { lastSaveAt, lastSaveStorage, saveClash });
+      if (isU3()) renderU3Header(state, lastSaveAt, lastSaveStorage, saveClash);
+      else if (isU2()) renderU2Header(state, { lastSaveAt, lastSaveStorage, saveClash });
       else renderHeader(state, { lastSaveAt, lastSaveStorage, saveClash });
     } else if (e.code === 'Space' && activeTab === 'forge') {
       e.preventDefault();
-      if (isU2()) clickU2Aether(state);
+      if (isU3()) {
+        const m = computeU3Multipliers(state);
+        const gain = U3_BALANCE.baseClickAether * (m?.forgeMult || 1);
+        state.u3.aether += gain;
+        state.u3.totalAetherRun += gain;
+        state.u3.totalAetherAll += gain;
+      } else if (isU2()) clickU2Aether(state);
       else clickAether(state);
       renderAll();
-    } else if (key >= '1' && key <= '5') {
+    } else if (key >= '1' && key <= '7') {
       const visibleTabs = [...document.querySelectorAll('#main-tabs .tab:not(.hidden)')];
       const idx = Number(key) - 1;
       if (visibleTabs[idx]) switchTab(visibleTabs[idx].dataset.tab);
@@ -2339,7 +2461,7 @@ function bindEvents() {
     const cell = e.target.closest('[data-cell]');
     if (!cell) return;
     const idx = Number(cell.dataset.cell);
-    const cellsArr = isU2() ? state.u2.grid.cells : state.grid.cells;
+    const cellsArr = isU3() ? state.u3.grid.cells : isU2() ? state.u2.grid.cells : state.grid.cells;
     if (!cellsArr[idx]) {
       e.preventDefault();
       return;

@@ -86,13 +86,16 @@ Use this skill as the authoritative engineering runbook for developing and evolv
 - `src/ui/tutorials.mjs` — Feature unlock tutorial definitions & replayable `?` modal content.
 - `src/ui/renderers.mjs` — First Continuum persistent-DOM renderers, unified Stats/Analytics SVG Graphs (`Cycle Time` ↔ `Zones / # Prestiges`, `Linear / Log`), grouped 2-column `ATK | HP` Combat Breakdown Modal, progressive disclosure, Automation Status Strip, and Zero-Jitter layout slots.
 - `src/ui/u2Renderers.mjs` — Shattered Continuum persistent-DOM renderers (Forge, Astral Rift, Armaments, Modulators, Sentinel, Astral Circuit, Prestiges, Trials, Combat Breakdown) deriving tooltips & numbers directly from `u2Config.mjs` / `u2Engine.mjs` / `u2Grid.mjs`.
-- `src/ui/app.mjs` — App bootstrap, 20 FPS loop, cookie autosave timer, tutorial modal, Escape/backdrop modal logic, `1–5` tab hotkeys, event delegation.
-- `src/wiki/wikiData.mjs` & `src/wiki/wikiApp.mjs` — Single-source 18-Phase Codex Wiki with free phase peeking, live `config.mjs` / `u2Config.mjs` tables, and interactive visual `AFG1:` / `AFG2:` blueprint mini-grids.
+- `src/ui/u3Renderers.mjs` — Sovereign Expanse persistent-DOM renderers (14 Forge Tiers, Rift & 12 Super-Bosses, Sovereign Warden, 3-Regime Thermal Circuit, Harmonic Prism Conduit, Stellar Astrolabe live SVG clockwork, Sovereign Ascension & Perks, Combat Breakdown).
+- `src/ui/app.mjs` — App bootstrap, 20 FPS loop, cookie autosave timer, tutorial modal, Escape/backdrop modal logic, `1–7` tab hotkeys, `M`/`O`/`Space` hotkeys, drag-and-drop & event delegation across all 3 Continua.
+- `src/wiki/wikiData.mjs` & `src/wiki/wikiApp.mjs` — Single-source 26-Phase Codex Wiki (`I–XXVI`) with free phase peeking, live `config.mjs` / `u2Config.mjs` / `u3Config.mjs` tables, and interactive visual `AFG1:` / `AFG2:` / `AFG3:` / `AFC3:` / `AFA3:` blueprint cards.
 
 ### Simulation & Testing (`sim/`, `test/`)
 - `sim/simulate.mjs` — First Continuum 100-day Human-Schedule simulator (active first 20m → hourly check-ins 16h/day + 8h sleep) asserting calm early onboarding, Zone 200 Omega Victory between Day 70–96, every phase ≤ 14 days, and 0 NaN/Infinity anomalies.
-- `sim/u2_sim.mjs` — Shattered Continuum 6-profile multi-cadence benchmark (`5m`, `10m`, `15m`, `30m`, `Std 2h`, `Idle 4h`) verifying Phases XI–XVIII progression through Astral Zone 200, every phase ≤ 13–14 days, and 0 NaN/Infinity anomalies.
-- `test/engine.test.mjs` — Deterministic unit tests including frozen `v1`/`v2`/`v3`/`v4`/`v5 → v6` legacy save fixtures, dual-continuum mechanics, and automated Tooltip & Copy Guardrail tests.
+- `sim/u2_sim.mjs` — Shattered Continuum 6-profile multi-cadence benchmark (`5m`, `10m`, `15m`, `30m`, `Std 2h`, `Idle 4h`) verifying Phases XI–XVIII progression through Astral Zone 200, strict monotonicity, every `Std 2h` phase ≤ 14 days, and 0 NaN/Infinity anomalies.
+- `sim/u3_sim.mjs` — Sovereign Expanse 6-profile high-level simulator verifying Phases XIX–XXVI (`Z1–300`), 3-Regime Thermal Polarity, 7/7 Conduit diversity, Dynamic-Transit Unique-Body Astrolabe, Anti-Swap Invariant (`r = 1.08`), strict monotonicity, every `Std 2h` phase ≤ 14 days, and 0 NaN/Infinity anomalies.
+- `test/engine.test.mjs` — Deterministic engine unit tests including frozen `v1`–`v6 → v7` legacy save fixtures, all 3 Continua mechanics, and automated Tooltip & Copy Guardrail tests.
+- `test/ui.test.mjs` — **Mandatory Automated Browser UI Interaction & Regression Suite** (`npm run test:ui` / `node --test test/ui.test.mjs`) spinning up an ephemeral local HTTP server + headless Chromium/CDP to verify real user interactions across **all 3 Continua**: Grid drag-and-drop/swap & right-click clear, Harmonic Prism Conduit drag-and-drop/swap (preserving tile levels), Stellar Astrolabe controls, Prestige Confirmation modals, Combat Breakdown modals, hotkeys (`1–7`, `M`, `O`, `Space`), `wiki.html` 26-phase/39-blueprint rendering, 0 unstyled buttons, 0 tooltip regressions, 0 horizontal overflow at `480×800`, and 0 console/page/HTTP errors.
 
 For full details, see `docs/ARCHITECTURE.md` and `docs/BALANCE_AND_SIMULATION.md`.
 
@@ -108,21 +111,25 @@ Every non-trivial change MUST follow this loop before finishing:
    - Implement pure engine logic and export any shared constants/selectors needed by UI tooltips.
    - Wire persistent-DOM, zero-jitter UI rendering in `renderers.mjs` / `u2Renderers.mjs` and event handling in `app.mjs`.
    - Update `src/wiki/wikiData.mjs` / `src/wiki/wikiApp.mjs` and `CHANGELOG.md` `[Unreleased]` in the same change.
-3. **Run Unit & Guardrail Tests**:
+3. **Run Unit, Guardrail & Automated Browser UI Tests (MANDATORY BEFORE EVERY RELEASE)**:
    ```powershell
    node --test test/engine.test.mjs
+   node --test test/ui.test.mjs
    ```
-   Add new test cases for every new mechanic, edge case, tooltip constant, or migration step.
+   (Or run both together via `npm run test:all`.)
+   - Add new engine tests in `test/engine.test.mjs` for every new mechanic, edge case, tooltip constant, or migration step.
+   - Add new browser interaction tests in `test/ui.test.mjs` whenever adding or modifying UI controls, drag-and-drop/swap handlers, modals, hotkeys, or Continuum-specific tabs so interactive regressions are caught automatically before release.
 4. **Run Balance & Pacing Simulations** (whenever touching balance or progression):
    ```powershell
    node sim/simulate.mjs
    node sim/u2_sim.mjs
+   node sim/u3_sim.mjs
    ```
    - Verify **zero `NaN`/`Infinity` anomalies**.
    - First Continuum: Zone 200 Omega Victory lands in Day 70–96 and every phase ≤ 14 days.
-   - Shattered Continuum: Astral Zone 200 clears cleanly across all 6 cadences (`5m`, `10m`, `15m`, `30m`, `Std 2h`, `Idle 4h`) with **100% strict monotonicity** (`5m <= 10m <= 15m <= 30m <= Std 2h <= Idle 4h`) and every individual phase ≤ `14.0 days` on `Std 2h`. Any monotonicity inversion must be fixed in the sim heuristic before tuning engine balance.
-5. **Visual / Browser Sanity Check** (for UI / Wiki changes):
-   - Serve via `node server.mjs` (`http://127.0.0.1:4173`) and verify live rendering, `Δ0px` layout stability across Boss/Hazard transitions, persistent-DOM click holds, live tooltips, 0 horizontal overflow at `480×800`, cookie + `localStorage` persistence, Wiki phase peeking, and 0 console/page/HTTP errors.
+   - Shattered Continuum & Sovereign Expanse: Clear Zone 200 / Zone 300 cleanly across all 6 cadences (`5m`, `10m`, `15m`, `30m`, `Std 2h`, `Idle 4h`) with **100% strict monotonicity** (`5m <= 10m <= 15m <= 30m <= Std 2h <= Idle 4h`) and every individual phase ≤ `14.0 days` on `Std 2h`. Any monotonicity inversion must be fixed in the sim heuristic before tuning engine balance.
+5. **Visual / Browser Sanity Check** (for major visual / layout changes beyond `test/ui.test.mjs`):
+   - Serve via `node server.mjs` (`http://127.0.0.1:4173`) and visually inspect live rendering, `Δ0px` layout stability across Boss/Hazard transitions, persistent-DOM click holds, live tooltips, and cookie + `localStorage` persistence.
 6. **Keep Docs & This Skill Current**:
    - Update `docs/ARCHITECTURE.md`, `docs/BALANCE_AND_SIMULATION.md`, `README.md`, or this `SKILL.md` whenever module boundaries, prestige layers, or pacing targets change.
 

@@ -3700,6 +3700,18 @@ body.universe-3 {
   background: rgba(16, 185, 129, 0.14);
 }
 
+.u3-conduit-cell.dragging {
+  opacity: 0.45;
+  transform: scale(0.95);
+}
+
+.u3-conduit-cell.drag-over {
+  border-color: #34d399 !important;
+  background: rgba(16, 185, 129, 0.18) !important;
+  box-shadow: 0 0 0 2px #34d399, 0 0 14px rgba(16, 185, 129, 0.45) !important;
+  transform: scale(1.04);
+}
+
 .u3-cores-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));

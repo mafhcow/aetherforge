@@ -1213,6 +1213,7 @@ export function renderU3Grid(state, selectedNodeId = null, hoveredCell = null) {
     const node = nid ? U3_GRID_NODES[nid] : null;
     const refs = u3Dom.gridCells[i];
     refs.btn.classList.toggle('occupied', Boolean(node));
+    refs.btn.draggable = Boolean(node);
     refs.btn.style.borderColor = node ? node.color : '';
     refs.sym.textContent = node ? node.symbol : '+';
     refs.sym.style.color = node ? node.color : '';
@@ -1273,6 +1274,7 @@ export function renderU3Grid(state, selectedNodeId = null, hoveredCell = null) {
     refs.btn.classList.toggle('locked', !unl);
     refs.btn.classList.toggle('selected', selectedNodeId === node.id);
     refs.btn.disabled = !unl;
+    refs.btn.draggable = unl;
     refs.badge.textContent = unl ? `${placed}/${cap}` : `Z${node.unlockZone}`;
     setTip(refs.btn, `${node.symbol} ${node.name}`, node.desc, unl ? `Placed: ${placed}/${cap} · Heat: ${node.heat >= 0 ? '+' : ''}${node.heat}` : `Unlocks at Zone ${node.unlockZone}`);
   }
@@ -1566,6 +1568,7 @@ export function renderU3Conduit(state, selectedTileId = 'extractor', selectedCel
     refs.btn.classList.toggle('selected', selectedCellIdx === idx);
     refs.btn.classList.toggle('is-bend', Boolean(pInfo?.isBend));
     refs.btn.classList.toggle('is-end', Boolean(pInfo?.isEnd));
+    refs.btn.draggable = Boolean(tile);
     refs.btn.style.borderColor = tile ? tile.color : '';
     refs.step.textContent = pInfo ? `#${pInfo.order}${pInfo.isEnd ? '◎' : pInfo.isBend ? '↱' : ''}` : '';
     refs.lv.textContent = tile ? `Lv.${lv}` : '';
@@ -1610,6 +1613,7 @@ export function renderU3Conduit(state, selectedTileId = 'extractor', selectedCel
       const btn = document.createElement('button');
       btn.className = 'palette-item';
       btn.dataset.conduitTile = tile.id;
+      btn.draggable = true;
       btn.innerHTML = `
         <div>
           <div><strong style="color:${tile.color}">${tile.symbol} ${tile.name}</strong></div>

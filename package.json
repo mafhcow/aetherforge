@@ -1,11 +1,13 @@
 {
   "name": "aetherforge",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "Aetherforge — Browser-based idle incremental game with cascading generators, focus allocation, rift expeditions, adjacency resonance grid, and automated balance testing.",
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test test/*.test.mjs",
+    "test": "node --test test/engine.test.mjs",
+    "test:ui": "node --test test/ui.test.mjs",
+    "test:all": "node --test test/engine.test.mjs && node --test test/ui.test.mjs",
     "sim": "node sim/simulate.mjs"
   }
 }

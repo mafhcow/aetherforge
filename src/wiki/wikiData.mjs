@@ -650,8 +650,8 @@ export const WIKI_TOPICS = [
       },
       {
         minPhase: 15,
-        heading: '6×6 Astral Matrix VI & Entropy Heart',
-        body: 'Singularity Reckoning (Z110+) unlocks <strong>6×6 (36 cells)</strong> and the apex <strong>Entropy Heart</strong> (+4 Heat, +60% orthogonal amp, +35% all Shattered prestige currencies, +10% Construct ATK per adjacent Heat). Keep a Supercooled Push circuit for climbing, and swap into an <strong>Entropy Heart Prestige Circuit</strong> right before prestiging!',
+        heading: '6×6 & Early 7×7 Astral Matrix + Entropy Heart',
+        body: 'Singularity Reckoning (Z110+) unlocks <strong>6×6 (36 cells)</strong>, the apex <strong>Entropy Heart</strong> (+4 Heat, +60% orthogonal amp, +35% all Shattered prestige currencies, +10% Construct ATK per adjacent Heat), and early access to <strong>Astral Matrix VII (7×7 · 49 cells)</strong> via Entropy Pearls before Zone 165 unlocks Thermal Dynamo &amp; Singularity Lens. Keep a Supercooled Push circuit for climbing, and swap into an <strong>Entropy Heart Prestige Circuit</strong> right before prestiging!',
         circuits: [
           {
             id: 'u2_p15_push',
@@ -685,6 +685,40 @@ export const WIKI_TOPICS = [
               'aegis_lattice', 'cryo_sink', 'prism_splitter', 'cryo_sink', 'phase_amplifier', 'aegis_lattice',
             ],
           },
+          {
+            id: 'u2_p15_7x7_push',
+            universe: 2,
+            name: '7×7 SA Pre-Dynamo Supercooled Push Matrix',
+            role: 'Early 7×7 Push · Z110–164 (Sentinel Lv.5+)',
+            dim: 7,
+            note: 'SA-optimized early 7×7 Push before Thermal Dynamo & Singularity Lens unlock at Z165 (Forge 10.98× · ATK 18.26× · HP 27.70× · Dust 4.47× · NetHeat -6 Supercooled!). Isolates all 3 Void Hermits in diagonal Prism Splitter pockets alongside 3 Phase Inverters, 3 Echo Prisms, and 4 Sentinel Beacons.',
+            cells: [
+              'dust_harvester', 'echo_prism', 'echo_prism', 'sentinel_beacon', 'sentinel_beacon', 'aegis_lattice', 'cryo_sink',
+              'cryo_sink', 'line_resonator', 'cryo_sink', 'dust_harvester', 'sentinel_beacon', 'aegis_lattice', 'aegis_lattice',
+              'dust_harvester', 'echo_prism', 'dust_harvester', 'phase_inverter', 'aegis_lattice', 'cryo_sink', 'aegis_lattice',
+              null, null, 'void_blade_node', 'cryo_sink', 'prism_splitter', 'void_blade_node', 'void_blade_node',
+              null, 'void_hermit', null, 'phase_inverter', 'cryo_sink', 'phase_inverter', 'sentinel_beacon',
+              'prism_splitter', null, 'prism_splitter', null, 'prism_splitter', 'cryo_sink', 'void_blade_node',
+              null, 'void_hermit', null, 'void_hermit', null, 'dust_harvester', null,
+            ],
+          },
+          {
+            id: 'u2_p15_7x7_prestige',
+            universe: 2,
+            name: '7×7 SA Pre-Dynamo Entropy Heart Prestige',
+            role: 'Early 7×7 Harvest / Prestige · Z110–164 (Sentinel Lv.5+)',
+            dim: 7,
+            note: 'SA-optimized early 7×7 Harvest / Prestige swap before Z165 (6.25× all Shattered Prestige Currencies · Forge 4.01× · ATK 15.50× · HP 15.82× · NetHeat -6 Supercooled!). Flanks dual Entropy Hearts with 3 Echo Prisms, Prism Splitters, and Cryo Sinks.',
+            cells: [
+              'void_blade_node', null, null, 'sentinel_beacon', null, null, null,
+              'cryo_sink', 'void_hermit', 'aegis_lattice', 'cryo_sink', 'line_resonator', null, 'void_hermit',
+              'void_blade_node', null, 'void_blade_node', 'prism_splitter', 'cryo_sink', 'prism_splitter', null,
+              'sentinel_beacon', 'void_blade_node', 'cryo_sink', 'echo_prism', 'entropy_heart', 'cryo_sink', 'aegis_lattice',
+              null, null, 'aegis_lattice', 'echo_prism', 'entropy_heart', 'prism_splitter', 'sentinel_beacon',
+              null, 'void_hermit', null, 'phase_amplifier', 'echo_prism', 'cryo_sink', 'aegis_lattice',
+              null, null, 'void_blade_node', 'cryo_sink', 'phase_amplifier', 'aegis_lattice', 'sentinel_beacon',
+            ],
+          },
         ],
       },
       {
@@ -694,8 +728,8 @@ export const WIKI_TOPICS = [
       },
       {
         minPhase: 17,
-        heading: '7×7 Astral Matrix VII, Thermal Dynamo & Singularity Lens',
-        body: 'Phase XVII (Z165+) unlocks the colossal <strong>7×7 Astral Matrix (49 cells)</strong> alongside two masterwork nodes: <strong>Thermal Dynamo</strong> (<code>+25%</code> Forge &amp; Combat per point of <strong>total raw Heat</strong> generated before cooling, <em>ONLY IF Net Heat ≤ 0</em>!) and <strong>Singularity Lens</strong> (copies ALL 4 diagonal non-mirror neighbors at <code>35%</code> each). Balancing maximum raw Heat with Cryo Sinks while keeping Net Heat Supercooled is the ultimate Circuit puzzle!',
+        heading: '7×7 Masterwork Upgrade: Thermal Dynamo & Singularity Lens',
+        body: 'Phase XVII (Z165+) unlocks the two final masterwork nodes for your <strong>7×7 Astral Matrix (49 cells)</strong>: <strong>Thermal Dynamo</strong> (<code>+25%</code> Forge &amp; Combat per point of <strong>total raw Heat</strong> generated before cooling, <em>ONLY IF Net Heat ≤ 0</em>!) and <strong>Singularity Lens</strong> (copies ALL 4 diagonal non-mirror neighbors at <code>35%</code> each). Balancing maximum raw Heat with Cryo Sinks while keeping Net Heat Supercooled is the ultimate Circuit puzzle!',
         circuits: [
           {
             id: 'u2_p17_push',

@@ -104,6 +104,7 @@ import {
   computeU3Multipliers,
   evaluateU3Grid,
   placeU3GridNode,
+  swapU3GridCells,
   saveU3GridLoadout,
   loadU3GridLoadout,
   encodeU3GridBlueprint,
@@ -120,6 +121,7 @@ import {
   doSovereignAscension,
   evaluateU3Conduit,
   placeU3ConduitTile,
+  swapU3ConduitCells,
   buyU3ConduitCore,
   encodeU3ConduitPreset,
   importU3ConduitPreset,
@@ -3023,4 +3025,45 @@ test('Drop, Boss XP, and Boss Mechanics breakdown helpers match live combat form
   assert.equal(bd3.wardenXp.firstClearAvailable, true);
   assert.ok(bd3.bossTraits.superBossName.includes('Orryx'), 'Z75 must surface Super-Boss Orryx');
   assert.ok(bd3.bossTraits.thornsPct > 0 && bd3.bossTraits.regenPct > 0, 'Z75 Super-Boss must expose thorns & regen');
+});
+
+test('swapU3GridCells and swapU3ConduitCells swap tiles cleanly and preserve Conduit tile levels', () => {
+  const s = createInitialState(1000);
+  s.transcendence.omegaCleared = true;
+  enterUniverse2(s);
+  s.u2.reckoning.trueOmegaCleared = true;
+  enterUniverse3(s);
+  s.u3.rift.maxZoneAll = 40;
+
+  // 1. Sovereign Circuit swapU3GridCells
+  assert.equal(placeU3GridNode(s, 0, 'pyro_furnace'), true);
+  assert.equal(placeU3GridNode(s, 1, 'cryo_core'), true);
+  assert.equal(swapU3GridCells(s, 0, 1), true);
+  assert.equal(s.u3.grid.cells[0], 'cryo_core');
+  assert.equal(s.u3.grid.cells[1], 'pyro_furnace');
+  assert.equal(swapU3GridCells(s, 1, 5), true); // move to empty cell
+  assert.equal(s.u3.grid.cells[1], null);
+  assert.equal(s.u3.grid.cells[5], 'pyro_furnace');
+  assert.equal(swapU3GridCells(s, 0, 0), false);
+  assert.equal(swapU3GridCells(s, -1, 2), false);
+
+  // 2. Harmonic Prism Conduit swapU3ConduitCells (preserves tile levels!)
+  assert.equal(placeU3ConduitTile(s, 0, 'extractor'), true);
+  assert.equal(placeU3ConduitTile(s, 2, 'condenser'), true);
+  s.u3.conduit.levels[0] = 5;
+  s.u3.conduit.levels[2] = 3;
+  assert.equal(swapU3ConduitCells(s, 0, 2), true);
+  assert.equal(s.u3.conduit.cells[0], 'condenser');
+  assert.equal(s.u3.conduit.levels[0], 3);
+  assert.equal(s.u3.conduit.cells[2], 'extractor');
+  assert.equal(s.u3.conduit.levels[2], 5);
+  // Swap to empty cell moves both tile and level cleanly
+  assert.equal(swapU3ConduitCells(s, 2, 7), true);
+  assert.equal(s.u3.conduit.cells[2], null);
+  assert.equal(s.u3.conduit.levels[2], 0);
+  assert.equal(s.u3.conduit.cells[7], 'extractor');
+  assert.equal(s.u3.conduit.levels[7], 5);
+  // Bounds checks
+  assert.equal(swapU3ConduitCells(s, 0, 0), false);
+  assert.equal(swapU3ConduitCells(s, 0, 99), false);
 });

@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.0.1] - 2026-12-15
+
+### Added
+- **Phase XV 7×7 Pre-Dynamo Shattered Continuum Wiki Blueprints**: Added two solver-optimized `AFG2:7:...` Codex Wiki blueprints (`u2_p15_7x7_push` and `u2_p15_7x7_prestige`) tailored for players who unlock the 7×7 Astral Matrix before reaching Thermal Dynamo (`Z160`).
+- **Automated Browser UI Interaction & Regression Suite (`test/ui.test.mjs`)**: Added a persistent, self-contained headless Chromium/CDP UI test suite (`npm run test:ui` / `npm run test:all`) exercising real user interactions across all 3 Continua — Grid drag-and-drop/swap & right-click clear, Harmonic Prism Conduit drag-and-drop/swap (preserving tile levels), Stellar Astrolabe ring controls, Prestige Confirmation modals, Combat Breakdown modals, hotkeys (`1–7`, `M`, `O`, `Space`), 26-phase Codex Wiki blueprints, tooltip integrity, and `480×800` responsive 0-overflow gates.
+
+### Fixed
+- **Sovereign Circuit & Harmonic Prism Conduit Drag-and-Drop / Cell Swap**: Fixed Sovereign Circuit Grid `dragstart` in `src/ui/app.mjs` missing `isU3()` (restoring drag-to-move/swap on `4×4–7×7` Sovereign Circuits), added `swapU3ConduitCells()` + full drag-and-drop, tile-level-preserving cell swap, and right-click clear support to the **Harmonic Prism Conduit** chamber, and enabled `M`/`O`/`Space`/`1–7` hotkeys in The Sovereign Expanse.
+
 ## [3.0.0] - 2026-12-15
 
 ### Added
@@ -266,7 +275,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v3.0.0...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v3.0.1...HEAD
+[3.0.1]: https://github.com/mafhcow/aetherforge/compare/v3.0.0...v3.0.1
 [3.0.0]: https://github.com/mafhcow/aetherforge/compare/v2.4.1...v3.0.0
 [2.4.1]: https://github.com/mafhcow/aetherforge/compare/v2.4.0...v2.4.1
 [2.4.0]: https://github.com/mafhcow/aetherforge/compare/v2.3.3...v2.4.0

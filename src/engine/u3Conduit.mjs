@@ -216,6 +216,31 @@ export function placeU3ConduitTile(state, cellIndex, tileId) {
   return true;
 }
 
+export function swapU3ConduitCells(state, fromIdx, toIdx) {
+  const u3 = state?.u3;
+  if (!u3 || !isU3ConduitUnlocked(state)) return false;
+  const { cols, rows } = getU3ConduitDimensions(u3);
+  const maxCells = cols * rows;
+  if (
+    !Number.isInteger(fromIdx) ||
+    !Number.isInteger(toIdx) ||
+    fromIdx === toIdx ||
+    fromIdx < 0 ||
+    fromIdx >= maxCells ||
+    toIdx < 0 ||
+    toIdx >= maxCells
+  ) {
+    return false;
+  }
+  const tmpTile = u3.conduit.cells[fromIdx];
+  u3.conduit.cells[fromIdx] = u3.conduit.cells[toIdx];
+  u3.conduit.cells[toIdx] = tmpTile;
+  const tmpLv = u3.conduit.levels[fromIdx] || 0;
+  u3.conduit.levels[fromIdx] = u3.conduit.levels[toIdx] || 0;
+  u3.conduit.levels[toIdx] = tmpLv;
+  return true;
+}
+
 export function upgradeU3ConduitTile(state, cellIndex) {
   const u3 = state?.u3;
   if (!u3 || !isU3ConduitUnlocked(state)) return false;
