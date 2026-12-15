@@ -66,6 +66,8 @@ import {
   getReckoningReward,
   getU2PearlUpgradeCost,
   hasU2PearlMilestone,
+  canEnterUniverse3,
+  getU2DropBreakdown,
 } from '../engine/engine.mjs';
 import { formatNumber, formatDuration } from '../engine/format.mjs';
 import { renderSaveBadge } from './renderers.mjs';
@@ -2029,6 +2031,7 @@ export function renderU2Reckoning(state) {
   const reward = getReckoningReward(state, mults);
 
   $('u2-omega-victory-banner').classList.toggle('hidden', !u2.reckoning.trueOmegaCleared);
+  $('u3-portal-card')?.classList.toggle('hidden', !canEnterUniverse3(state));
   $('u2-reckoning-reward').textContent = fmt(state, reward, 0);
   $('btn-u2-reckoning').disabled = !ready;
   $('u2-reckoning-req').textContent = ready
@@ -2334,11 +2337,26 @@ export function renderU2CombatBreakdown(state) {
 
   const lRowsEl = $('cb-loot-rows');
   if (lRowsEl) {
-    lRowsEl.innerHTML = [
-      bdRow('Void Dust Multiplier', `×${fmt(state, mults.dustMult, 2)}`),
-      bdRow('Relic Shard Loot Multiplier', `×${fmt(state, mults.lootMult, 2)}`),
-      bdRow('Astral Sentinel XP Mult', `×${fmt(state, mults.sentinelXpMult, 2)}${eStats.isBoss && arch?.xpMult > 1 ? ` (×${arch.xpMult} Warden)` : ''}`),
-      bdTotal('Sector Loot Bonus', `×${sector.lootMult.toFixed(2)} (${sector.name})`, 'accent'),
-    ].join('');
+    const bd = getU2DropBreakdown(state, mults);
+    const bt = bd.bossTraits || {};
+    const fmtRowVal = (r) => r.detail || (r.value >= 100 ? fmt(state, r.value, 1) : `×${fmt(state, r.value, 2)}`);
+    const rows = [
+      `<div class="bd-group-hdr">VOID DUST DROP (${bd.isBoss ? `Z${bd.zone} BOSS` : `Z${bd.zone} CELL`})</div>`,
+      ...bd.dust.rows.map((r) => bdRow(r.label, fmtRowVal(r))),
+      bdTotal('Expected Void Dust / Kill', `${fmt(state, bd.dust.total, 1)} Dust`, 'accent'),
+      `<div class="bd-group-hdr">BOSS ASTRAL SENTINEL XP</div>`,
+      ...bd.sentinelXp.rows.map((r) => bdRow(r.label, fmtRowVal(r))),
+      bdTotal(
+        bd.sentinelXp.firstClearAvailable ? 'First-Clear Boss XP' : 'Boss XP (Claimed This Run)',
+        bd.sentinelXp.firstClearAvailable ? `+${fmt(state, bd.sentinelXp.total, 0)} XP` : '0 XP (already cleared)',
+        bd.sentinelXp.firstClearAvailable ? 'accent' : ''
+      ),
+      `<div class="bd-group-hdr">ACTIVE BOSS MECHANICS &amp; MITIGATION</div>`,
+      bdRow(`Zone ${bd.zone} Archetype`, `${bt.name || 'Standard'} (HP ×${(bt.hpMult || 1).toFixed(2)} / ATK ×${(bt.atkMult || 1).toFixed(2)})`, 'warn'),
+    ];
+    if ((bt.regenPct || 0) > 0) rows.push(bdRow('Boss Regeneration', `+${(bt.regenPct * 100).toFixed(1)}% Max HP/sec`, 'warn'));
+    if ((bt.lootMult || 1) > 1) rows.push(bdRow('Boss Loot Bonus', `×${bt.lootMult.toFixed(2)} Dust & XP`, 'accent'));
+    rows.push(bdRow('Construct Effective Mitigation', `${(bt.mitigationPct || 0).toFixed(1)}% damage reduced`, 'accent'));
+    lRowsEl.innerHTML = rows.join('');
   }
 }

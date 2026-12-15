@@ -132,6 +132,17 @@ const MIGRATIONS = {
       u2: raw.u2 || null,
     };
   },
+
+  // v6 -> v7: Add Sovereign Expanse schema fields (u2Legacy, u3); existing v6 saves stay in universe 1 or 2 untouched.
+  6: (raw) => {
+    return {
+      ...raw,
+      version: 7,
+      universe: raw.universe === 3 ? 3 : raw.universe === 2 ? 2 : 1,
+      u2Legacy: raw.u2Legacy || null,
+      u3: raw.u3 || null,
+    };
+  },
 };
 
 /**

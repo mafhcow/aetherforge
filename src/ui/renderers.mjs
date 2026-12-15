@@ -66,6 +66,7 @@ import {
   getUnlockedTelemetryLayers,
   getCycleMetricForLayer,
   extractCycleSeries,
+  getRelicDropBreakdown,
 } from '../engine/engine.mjs';
 import { countPlacedNode } from '../engine/grid.mjs';
 import { formatNumber, formatDuration } from '../engine/format.mjs';
@@ -2699,13 +2700,11 @@ export function renderCombatBreakdown(state) {
   );
   $('cb-enemy-rows').innerHTML = eRows.join('');
 
+  const dropBd = getRelicDropBreakdown(state, mults);
   $('cb-loot-rows').innerHTML = [
-    bdRow(`Zone ${zone} Base Drop${eStats.isBoss ? ' (×3.5 Boss)' : ''}`, `${fmt(state, shardBase, 2)} Shards`),
-    bdRow(`Probing Focus (Lv.${state.focus.levels.probing || 0})`, `×${fmt(state, mults.focusEffects.probing, 2)}`),
-    bdRow('Resonance Grid Loot', `×${fmt(state, mults.grid.lootMult, 2)}`),
-    bdRow(`Squad Stance (${stance.name})`, `×${stance.lootMult.toFixed(2)}`),
-    bdRow(`Rift Sector (${sector.name})`, `×${sector.lootMult.toFixed(2)}`),
-    bdTotal('Total Loot Multiplier', `×${fmt(state, mults.lootMult, 2)} (${fmt(state, shardDrop, 1)} Shards/kill)`, 'accent'),
+    `<div class="bd-group-hdr">RELIC SHARD DROP (${dropBd.isBoss ? `Z${dropBd.zone} BOSS` : `Z${dropBd.zone} CELL`})</div>`,
+    ...dropBd.rows.map((r) => bdRow(r.label, r.detail || `×${fmt(state, r.value, 2)}`)),
+    bdTotal('Expected Relic Shards / Kill', `${fmt(state, dropBd.total, 1)} Shards`, 'accent'),
   ].join('');
 }
 
@@ -2837,6 +2836,7 @@ const LAYER_META = {
   void_shards: { label: 'Void Collapse', color: '#a855f7' },
   prisms: { label: 'Astral Fracture', color: '#e879f9' },
   pearls: { label: 'Reckoning', color: '#f59e0b' },
+  echoes: { label: 'Sovereign Ascension', color: '#fbbf24' },
 };
 
 export function renderStatsAnalytics(state) {
@@ -2856,7 +2856,7 @@ export function renderStatsAnalytics(state) {
     reqLayer !== 'auto'
       ? unlockedLayers.find((l) => l.key === reqLayer) || unlockedLayers[unlockedLayers.length - 1]
       : unlockedLayers[unlockedLayers.length - 1];
-  const activeLayer = activeLayerObj?.key || (isU2 ? 'void_shards' : 'shards');
+  const activeLayer = activeLayerObj?.key || (state.universe === 3 ? 'echoes' : isU2 ? 'void_shards' : 'shards');
 
   const layerRow = $('stats-layer-row');
   const layerGroup = $('stats-layer-group');

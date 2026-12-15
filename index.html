@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AETHERFORGE — Incremental Stellar Engine</title>
-  <link rel="stylesheet" href="styles.css?v=2.4.1" />
+  <link rel="stylesheet" href="styles.css?v=3.0.0" />
 </head>
 <body>
   <div id="app">
@@ -14,8 +14,9 @@
         <div>
           <div class="brand-title-row">
             <h1>AETHERFORGE</h1>
-            <button type="button" id="btn-open-changelog" class="version-badge version-pill" data-tip-title="View Changelog" data-tip-body="Click to inspect Aetherforge's release history and recent changes."><span id="game-version">v2.4.1</span></button>
+            <button type="button" id="btn-open-changelog" class="version-badge version-pill" data-tip-title="View Changelog" data-tip-body="Click to inspect Aetherforge's release history and recent changes."><span id="game-version">v3.0.0</span></button>
             <span class="badge u2-badge hidden" id="hdr-u2-badge">✦ Shattered Continuum</span>
+            <span class="badge u3-badge hidden" id="hdr-u3-badge">♛ Sovereign Expanse</span>
           </div>
           <div class="subtitle" id="phase-label">Phase I · The Ignition</div>
         </div>
@@ -81,6 +82,30 @@
           <span class="res-val" id="hdr-u2-pearl">0</span>
           <span class="res-rate" id="hdr-u2-pearl-next">+0 on Reckon</span>
         </div>
+
+        <div class="res-pill rose hidden" id="hdr-u3-dust-pill">
+          <span class="res-label">Sovereign Dust</span>
+          <span class="res-val" id="hdr-u3-dust">0</span>
+          <span class="res-rate" id="hdr-u3-dust-sub">Armaments</span>
+        </div>
+
+        <div class="res-pill gold hidden" id="hdr-u3-echo-pill">
+          <span class="res-label">Sovereign Echoes</span>
+          <span class="res-val" id="hdr-u3-echo">0</span>
+          <span class="res-rate" id="hdr-u3-echo-next">+0 banked</span>
+        </div>
+
+        <div class="res-pill cosmic hidden" id="hdr-u3-lumens-pill">
+          <span class="res-label">Distilled Lumens</span>
+          <span class="res-val" id="hdr-u3-lumens">0</span>
+          <span class="res-rate" id="hdr-u3-lumens-rate">+0/hr</span>
+        </div>
+
+        <div class="res-pill purple hidden" id="hdr-u3-harmonics-pill">
+          <span class="res-label">Stellar Harmonics</span>
+          <span class="res-val" id="hdr-u3-harmonics">0</span>
+          <span class="res-rate" id="hdr-u3-harmonics-rate">+0/hr</span>
+        </div>
       </div>
 
       <div class="topbar-actions">
@@ -115,6 +140,8 @@
       <button class="tab active" data-tab="forge">Forge &amp; Focus</button>
       <button class="tab hidden" data-tab="rift" id="tab-btn-rift">Rift</button>
       <button class="tab hidden" data-tab="grid" id="tab-btn-grid">Grid</button>
+      <button class="tab hidden" data-tab="conduit" id="tab-btn-conduit">◈ Conduit</button>
+      <button class="tab hidden" data-tab="astrolabe" id="tab-btn-astrolabe">☉ Astrolabe</button>
       <button class="tab hidden" data-tab="prestige" id="tab-btn-prestige">Prestige</button>
       <button class="tab" data-tab="stats">Stats</button>
     </nav>
@@ -167,6 +194,18 @@
 
             <div id="focus-list" class="focus-list hidden"></div>
           </div>
+
+          <div class="card hidden" id="u3-forge-overview-card">
+            <div class="card-header">
+              <div>
+                <h2 class="title-with-help">♛ Sovereign Expanse Status <button class="btn-help-q" data-tutorial="u3_exile" title="Sovereign Expanse Guide">?</button></h2>
+                <p class="muted" id="u3-overview-phase-sub">Conquer 300 Zones across 8 Phases, 12 Super-Bosses, and dual minigames.</p>
+              </div>
+              <span class="badge gold" id="u3-overview-asc-badge">0 Ascensions</span>
+            </div>
+            <div class="u3-overview-grid" id="u3-overview-stats"></div>
+            <div class="u3-next-sb-box" id="u3-next-sb-box"></div>
+          </div>
         </div>
       </section>
 
@@ -176,6 +215,7 @@
           <button class="subtab active" data-rift-sub="expeditions" id="subtab-rift-expeditions">⚔ Expeditions</button>
           <button class="subtab" data-rift-sub="incubators" id="subtab-rift-incubators">◷ Incubators</button>
           <button class="subtab hidden" data-rift-sub="sentinel" id="subtab-rift-sentinel">★ Astral Sentinel</button>
+          <button class="subtab hidden" data-rift-sub="warden" id="subtab-rift-warden">♛ Sovereign Warden</button>
         </div>
 
         <div class="sub-panel active" id="rift-sub-expeditions">
@@ -190,6 +230,7 @@
             </div>
 
             <div class="rift-hazard-banner hidden" id="rift-hazard-banner"></div>
+            <div class="u3-superboss-banner hidden" id="u3-superboss-banner"></div>
 
             <div class="zone-cells" id="rift-cells"></div>
 
@@ -265,6 +306,31 @@
             </div>
 
             <div class="relic-list" id="relic-list"></div>
+          </div>
+
+          <div class="card hidden" id="u3-rift-right-card">
+            <div class="card-header">
+              <div>
+                <h2>Sovereign Armaments</h2>
+                <p class="muted">Forge mid-run armaments with Sovereign Aether &amp; Dust. Resets on Ascension.</p>
+              </div>
+              <span class="badge rose" id="u3-arm-dust-badge">0 Dust</span>
+            </div>
+            <div class="u2-auto-arm-bar hidden" id="u3-auto-arm-bar">
+              <span class="muted small">Auto-Armament Priority:</span>
+              <div class="u2-auto-arm-btns" id="u3-auto-arm-btns"></div>
+            </div>
+            <div id="u3-armaments-list" class="perks-list"></div>
+            <div class="u3-chassis-section">
+              <div class="card-header" style="margin-top:14px; margin-bottom:8px;">
+                <div>
+                  <h3 style="margin:0; font-size:14px;">Chassis Evolution &amp; Overkill</h3>
+                  <p class="muted" id="u3-overkill-readout">Overkill: 1 cell · 50% carry</p>
+                </div>
+                <button class="btn-primary" id="btn-u3-upgrade-chassis">Upgrade Chassis</button>
+              </div>
+              <div id="u3-chassis-list" class="perks-list"></div>
+            </div>
           </div>
         </div>
 
@@ -372,6 +438,49 @@
             <div id="u2-sentinel-milestones" class="perks-list"></div>
           </div>
         </div>
+
+        <!-- SOVEREIGN WARDEN SUB-TAB -->
+        <div class="sub-panel" id="rift-sub-warden">
+          <div class="prestige-hero gold-glow">
+            <div>
+              <h2 class="title-with-help">♛ The Sovereign Warden <span class="badge amber" id="u3-warden-lvl-badge">Lv.0</span> <button class="btn-help-q" data-tutorial="u3_exile" title="Sovereign Expanse Guide">?</button></h2>
+              <p class="muted">Permanent commander gaining XP on the first Boss clear of each Zone per run — persisting across every Sovereign Ascension!</p>
+            </div>
+            <div class="prestige-cta">
+              <div class="badge" id="u3-warden-power-badge">1.00× Forge &amp; Combat</div>
+              <div class="muted small" id="u3-warden-boss-xp">Next Boss XP: +0</div>
+            </div>
+          </div>
+          <div class="card" style="margin-bottom:16px;">
+            <div class="focus-row-head" style="margin-bottom:6px;">
+              <strong>Warden XP Progress</strong>
+              <span class="muted small" id="u3-warden-xp-text">0 / 1.00K XP</span>
+            </div>
+            <div class="focus-bar-track">
+              <div class="focus-bar-fill" id="u3-warden-xp-bar" style="background:linear-gradient(90deg, #f59e0b, #fbbf24, #38bdf8); width:0%;"></div>
+            </div>
+          </div>
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-header" style="margin-bottom:8px;">
+              <div>
+                <h2>Warden Discipline</h2>
+                <p class="muted">Swap anytime to tailor your squad for wall-breaking, survival, or Echo harvesting.</p>
+              </div>
+              <span class="badge amber" id="u3-warden-disc-badge">Executioner</span>
+            </div>
+            <div class="u2-aura-grid" id="u3-warden-disc-grid"></div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Warden Milestone Traits</h2>
+                <p class="muted">Permanent traits unlocked at Warden levels 5 through 40.</p>
+              </div>
+              <span class="badge amber" id="u3-warden-total-xp">Total XP: 0</span>
+            </div>
+            <div id="u3-warden-traits-list" class="perks-list"></div>
+          </div>
+        </div>
       </section>
 
       <!-- TAB 3: RESONANCE GRID -->
@@ -393,6 +502,49 @@
               <div id="grid-thermal-badge" class="badge">Heat: 0 / 6 (Stable)</div>
               <div id="grid-parallel-badge" class="badge purple hidden">Timeline II Active</div>
               <div id="grid-parallel-3-badge" class="badge cosmic hidden">Timeline III Active</div>
+            </div>
+
+            <div class="u3-thermal-gauge hidden" id="u3-thermal-gauge">
+              <div class="u3-tg-labels">
+                <span class="u3-tg-cryo">❄ Cryo (-18)</span>
+                <span class="u3-tg-status" id="u3-tg-status">Balanced (0 Heat)</span>
+                <span class="u3-tg-pyro">🔥 Pyro (+18)</span>
+              </div>
+              <div class="u3-tg-track">
+                <div class="u3-tg-center"></div>
+                <div class="u3-tg-fill" id="u3-tg-fill"></div>
+                <div class="u3-tg-marker" id="u3-tg-marker"></div>
+              </div>
+              <div class="u3-tg-effects muted small" id="u3-tg-effects"></div>
+            </div>
+
+            <div class="loadout-bar hidden" id="u3-loadout-bar">
+              <span class="muted small">Loadouts:</span>
+              <span class="loadout-group">
+                <button class="chip" data-u3-loadout-load="push">Load Push</button>
+                <button class="chip" data-u3-loadout-save="push" title="Save current circuit to Push">💾</button>
+              </span>
+              <span class="loadout-group">
+                <button class="chip" data-u3-loadout-load="farm">Load Farm</button>
+                <button class="chip" data-u3-loadout-save="farm" title="Save current circuit to Farm">💾</button>
+              </span>
+              <span class="loadout-group">
+                <button class="chip" data-u3-loadout-load="harvest">Load Harvest</button>
+                <button class="chip" data-u3-loadout-save="harvest" title="Save current circuit to Echo Harvest">💾</button>
+              </span>
+              <span class="loadout-group blueprint-group">
+                <button class="chip accent" id="btn-u3-grid-copy-bp" title="Copy current circuit as an AFG3 blueprint">📋 Copy</button>
+                <button class="chip" id="btn-u3-grid-paste-bp" title="Paste an AFG3 circuit blueprint">📥 Paste</button>
+              </span>
+            </div>
+
+            <div class="auto-nebula-row hidden" id="u3-auto-loadout-bar">
+              <button class="chip" id="btn-u3-auto-loadout-toggle">Auto-Swap: OFF</button>
+              <label for="input-u3-farm-until" class="muted small">Farm ≤ Z</label>
+              <input type="number" id="input-u3-farm-until" class="input-compact" style="width:54px;" min="0" max="300" step="1" placeholder="0" />
+              <label for="input-u3-harvest-at" class="muted small">Harvest ≥ Z</label>
+              <input type="number" id="input-u3-harvest-at" class="input-compact" style="width:54px;" min="0" max="300" step="1" placeholder="0" />
+              <button class="chip accent" id="btn-u3-auto-loadout-set">Set</button>
             </div>
 
             <div class="loadout-bar" id="loadout-bar">
@@ -452,6 +604,7 @@
           <button class="subtab hidden" data-prestige-sub="u2_void" id="subtab-prestige-u2_void">✦ Void Collapse &amp; Trials</button>
           <button class="subtab hidden" data-prestige-sub="u2_fracture" id="subtab-prestige-u2_fracture">◇ Astral Fracture</button>
           <button class="subtab hidden" data-prestige-sub="u2_reckoning" id="subtab-prestige-u2_reckoning">✺ Singularity Reckoning</button>
+          <button class="subtab hidden" data-prestige-sub="u3_ascension" id="subtab-prestige-u3_ascension">♛ Sovereign Ascension</button>
         </div>
 
         <div class="sub-panel active" id="prestige-sub-collapse">
@@ -739,6 +892,17 @@
             </div>
           </div>
 
+          <div id="u3-portal-card" class="prestige-hero u3-portal-hero hidden">
+            <div>
+              <h2>♛ THE SOVEREIGN GATE — ENTER THE SOVEREIGN EXPANSE</h2>
+              <p class="muted">Ascend beyond Astral Zone 200 into a 300-Zone celestial realm featuring Dual-Polarity Cryo/Pyro Circuits, 12 Named Super-Bosses, the Harmonic Prism Conduit, and the Stellar Astrolabe.</p>
+            </div>
+            <div class="prestige-cta">
+              <button id="btn-open-u3-portal" class="btn-u3-portal">Open Sovereign Gate →</button>
+              <div class="muted small">One-way transition (keeps Legacy Chronicle)</div>
+            </div>
+          </div>
+
           <div class="prestige-hero gold-glow">
             <div>
               <h2 class="title-with-help">✺ Singularity Reckoning <button class="btn-help-q" data-tutorial="u2_reckoning" title="Singularity Reckoning Guide">?</button></h2>
@@ -780,6 +944,182 @@
                 <span class="badge amber" id="u2-reckoning-count-badge">0 Reckonings</span>
               </div>
               <div id="u2-pearl-milestones-list" class="perks-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SOVEREIGN EXPANSE PRESTIGE: SOVEREIGN ASCENSION -->
+        <div class="sub-panel" id="prestige-sub-u3_ascension">
+          <div id="u3-victory-banner" class="prestige-hero gold-glow hidden">
+            <div>
+              <h2>♛ THE SOVEREIGN APEX CONQUERED (ZONE 300+) ♛</h2>
+              <p class="muted">You have mastered The Sovereign Expanse and claimed the Sovereign Crown! Endless Sovereign scaling is now unlocked.</p>
+            </div>
+          </div>
+
+          <div class="prestige-hero gold-glow">
+            <div>
+              <h2 class="title-with-help">♛ Sovereign Ascension <button class="btn-help-q" data-tutorial="u3_ascension" title="Sovereign Ascension Guide">?</button></h2>
+              <p class="muted">Sovereign Echoes are <strong>banked immediately on every Zone Boss clear (Z15+)</strong> using your live Echo multiplier. Ascend to claim your banked Echoes and unlock deep Sovereign Perks.</p>
+            </div>
+            <div class="prestige-cta">
+              <button id="btn-u3-ascend" class="btn-eternity">
+                Ascend (+<span id="u3-ascend-reward">0</span> Echoes)
+              </button>
+              <div class="muted small" id="u3-ascend-req">Clear Zone 15 to begin banking Sovereign Echoes</div>
+            </div>
+          </div>
+
+          <div class="split-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Sovereign Perks</h2>
+                  <p class="muted" id="u3-perks-sub">New Perks reveal as you defeat Super-Bosses, complete Trials, and advance minigames.</p>
+                </div>
+                <div class="header-actions-inline">
+                  <span class="badge amber" id="u3-echoes-avail">0 Echoes</span>
+                  <button class="chip" id="btn-u3-show-maxed">Show Maxed: ON</button>
+                </div>
+              </div>
+              <div class="auto-nebula-row hidden" id="u3-auto-perk-pct-row">
+                <label for="input-u3-auto-perk-pct" class="muted small">Auto-Perks max spend:</label>
+                <input type="number" id="input-u3-auto-perk-pct" class="input-compact" style="width:58px;" min="1" max="100" step="1" placeholder="100" />
+                <span class="muted small">%</span>
+                <button class="chip accent" id="btn-u3-auto-perk-pct-set">Set</button>
+                <span class="badge amber" id="u3-auto-perk-pct-status">&lt;= 100%</span>
+              </div>
+              <div id="u3-perks-list" class="perks-list"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Sovereign Trials</h2>
+                  <p class="muted">8 constrained single-run Trials unlocking permanent multipliers and Perks.</p>
+                </div>
+                <span class="badge amber" id="u3-ascension-count-badge">0 Ascensions</span>
+              </div>
+              <div id="u3-trials-list" class="challenges-list"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MINIGAME 1: HARMONIC PRISM CONDUIT (Z30+) -->
+      <section class="tab-panel" id="panel-conduit">
+        <div class="split-2">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="title-with-help">◈ Harmonic Prism Conduit <button class="btn-help-q" data-tutorial="u3_conduit" title="Harmonic Prism Conduit Guide">?</button></h2>
+                <p class="muted">Route a luminous beam along the snaking path. Select a tile from the palette on the right, then click any chamber cell to place or upgrade it.</p>
+              </div>
+              <div class="header-actions-inline">
+                <span class="badge cosmic" id="u3-conduit-dim-badge">4×3 Chamber</span>
+                <button class="chip accent" id="btn-u3-conduit-copy" title="Copy Conduit layout preset (AFC3)">📋 Copy</button>
+                <button class="chip" id="btn-u3-conduit-paste" title="Paste Conduit layout preset (AFC3)">📥 Paste</button>
+              </div>
+            </div>
+            <div class="grid-meta-bar">
+              <span class="badge cosmic" id="u3-conduit-lumens-badge">0 Lumens</span>
+              <span class="badge" id="u3-conduit-rate-badge">+0/hr</span>
+              <span class="badge" id="u3-conduit-heat-badge">Chamber Heat: 0</span>
+              <span class="badge purple" id="u3-conduit-speed-badge">Speed: 1.00×</span>
+            </div>
+            <div class="u3-conduit-grid-wrap" id="u3-conduit-grid-wrap">
+              <div class="u3-conduit-grid" id="u3-conduit-grid"></div>
+              <svg class="grid-synergy-svg" id="u3-conduit-flow-svg" aria-hidden="true"></svg>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Conduit Tiles &amp; Upgrades</h2>
+                <p class="muted">Click a tile below, then click a chamber cell to place. Click any placed cell to upgrade its level with Lumens.</p>
+              </div>
+            </div>
+            <div class="u3-conduit-selected-bar" id="u3-conduit-selected-bar" style="margin-bottom:12px;">
+              <span class="muted small" id="u3-conduit-sel-info">Click any placed tile to upgrade its level with Lumens.</span>
+              <div class="header-actions-inline">
+                <button class="btn-primary" id="btn-u3-conduit-upgrade" disabled>Upgrade Tile</button>
+                <button class="chip" id="btn-u3-conduit-clear-cell" disabled>Clear Cell</button>
+              </div>
+            </div>
+            <div class="node-palette u3-conduit-palette" id="u3-conduit-palette"></div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:16px;">
+          <div class="card-header">
+            <div>
+              <h2>Harmonic Core Upgrades</h2>
+              <p class="muted">Spend Distilled Lumens on permanent Sovereign Expanse multipliers.</p>
+            </div>
+          </div>
+          <div id="u3-conduit-cores-list" class="u3-cores-grid"></div>
+        </div>
+      </section>
+
+      <!-- MINIGAME 2: THE STELLAR ASTROLABE (Z65+) -->
+      <section class="tab-panel" id="panel-astrolabe">
+        <div class="split-2">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="title-with-help">☉ The Stellar Astrolabe <button class="btn-help-q" data-tutorial="u3_astrolabe" title="Stellar Astrolabe Guide">?</button></h2>
+                <p class="muted">Tune concentric orbital rings, discrete gear ratios, and unique Celestial Bodies to trigger dynamic 0° Syzygy, 120° Trine, and 180° Opposition pulses.</p>
+              </div>
+              <div class="header-actions-inline">
+                <button class="chip accent" id="btn-u3-astrolabe-copy" title="Copy Astrolabe preset (AFA3)">📋 Copy</button>
+                <button class="chip" id="btn-u3-astrolabe-paste" title="Paste Astrolabe preset (AFA3)">📥 Paste</button>
+              </div>
+            </div>
+            <div class="grid-meta-bar">
+              <span class="badge purple" id="u3-astrolabe-harmonics-badge">0 Harmonics</span>
+              <span class="badge" id="u3-astrolabe-rate-badge">+0/hr</span>
+              <span class="badge cosmic" id="u3-astrolabe-speed-badge">Speed: 1.00×</span>
+            </div>
+            <div class="grid-meta-bar" style="margin-top:-2px;">
+              <span class="badge amber" id="u3-ast-syzygy-badge">0 Syzygy</span>
+              <span class="badge" id="u3-ast-trine-badge">0 Trine</span>
+              <span class="badge purple" id="u3-ast-opp-badge">0 Opp</span>
+              <span class="badge rose hidden" id="u3-ast-eclipse-badge">0 Eclipse</span>
+            </div>
+            <div class="u3-astrolabe-stage" id="u3-astrolabe-stage">
+              <svg id="u3-astrolabe-svg" class="u3-astrolabe-svg" viewBox="0 0 360 360" role="img" aria-label="Stellar Astrolabe orbital clockwork"></svg>
+            </div>
+            <div id="u3-astrolabe-rings-list" class="u3-astrolabe-rings-list"></div>
+          </div>
+
+          <div class="u3-astrolabe-right-col">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Celestial Crown Upgrades</h2>
+                  <p class="muted">Spend Stellar Harmonics on permanent Sovereign Expanse multipliers.</p>
+                </div>
+                <span class="badge purple" id="u3-astrolabe-ring-badge">3 Rings Active</span>
+              </div>
+              <div id="u3-astrolabe-crowns-list" class="perks-list"></div>
+            </div>
+
+            <div class="card" style="margin-top:16px;">
+              <div class="card-header" style="margin-bottom:10px;">
+                <div>
+                  <h2>Celestial Bodies &amp; Alignments</h2>
+                  <p class="muted">Unique bodies (max 1 copy across rings). Pair different gears to trigger dynamic transit pulses.</p>
+                </div>
+              </div>
+              <div class="u3-ast-mech-strip">
+                <span><strong>Dynamic Transit:</strong> different gears required</span>
+                <span>· <strong>0°</strong> Syzygy</span>
+                <span>· <strong>120°</strong> Trine</span>
+                <span>· <strong>180°</strong> Opp</span>
+                <span style="color:#fda4af;">· Avoid Solar+Lunar 0° Eclipse</span>
+              </div>
+              <div id="u3-astrolabe-bodies-ref" class="u3-bodies-ref-grid"></div>
             </div>
           </div>
         </div>
@@ -1057,6 +1397,31 @@
     </div>
   </div>
 
+  <!-- SOVEREIGN GATE ONE-WAY ENTRY MODAL -->
+  <div id="u3-enter-modal" class="modal-backdrop hidden">
+    <div class="modal prestige-confirm-modal theme-gold">
+      <div class="modal-head">
+        <h3 style="color:#fbbf24;">♛ Open the Sovereign Gate — Enter The Sovereign Expanse</h3>
+        <button id="btn-close-u3-enter" class="chip">✕</button>
+      </div>
+      <p class="muted" style="line-height:1.5; margin-bottom:10px;">
+        Crossing the <strong>Sovereign Gate</strong> is a <strong>permanent one-way transition</strong> beyond Astral Zone 200 into a 300-Zone celestial realm featuring 16 Dual-Polarity Cryo/Pyro Circuit nodes, 12 Named Super-Bosses, per-zone banked Sovereign Echoes, the Harmonic Prism Conduit, and the Stellar Astrolabe.
+      </p>
+      <div class="chal-confirm-box" style="margin-bottom:12px;">
+        <div class="pr-confirm-line"><strong>Resets:</strong> <span class="muted">All Shattered Continuum currencies, Conduits, Rift Zones, Armaments, Modulators, Astral Circuit, and Shattered Prestige layers.</span></div>
+        <div class="pr-confirm-line" style="margin-top:6px;"><strong>Keeps Forever:</strong> <span class="muted">Your <strong>Shattered Continuum Legacy Chronicle</strong> and full access to the 300-Zone Sovereign Expanse!</span></div>
+      </div>
+      <label class="wipe-confirm-check">
+        <input type="checkbox" id="u3-enter-checkbox" />
+        <span>I understand this permanently transitions my save into The Sovereign Expanse (Tip: Export a Shattered Continuum backup first if you'd like to keep one!).</span>
+      </label>
+      <div class="modal-footer">
+        <button id="btn-cancel-u3-enter" class="btn-ghost">Cancel</button>
+        <button id="btn-confirm-u3-enter" class="btn-u3-portal" disabled>Enter The Sovereign Expanse</button>
+      </div>
+    </div>
+  </div>
+
   <!-- PRESTIGE CONFIRMATION MODAL -->
   <div id="prestige-confirm-modal" class="modal-backdrop hidden">
     <div class="modal prestige-confirm-modal" id="pr-confirm-dialog">
@@ -1130,7 +1495,7 @@
       <div class="modal-head">
         <div class="changelog-head-title">
           <h3>✦ Aetherforge Changelog</h3>
-          <span class="badge" id="changelog-current-ver">v2.4.1</span>
+          <span class="badge" id="changelog-current-ver">v3.0.0</span>
         </div>
         <button id="btn-close-changelog" class="chip">✕</button>
       </div>
@@ -1161,31 +1526,37 @@
   <script type="importmap">
   {
     "imports": {
-      "./src/engine/config.mjs": "./src/engine/config.mjs?v=2.4.1",
-      "./src/engine/engine.mjs": "./src/engine/engine.mjs?v=2.4.1",
-      "./src/engine/format.mjs": "./src/engine/format.mjs?v=2.4.1",
-      "./src/engine/grid.mjs": "./src/engine/grid.mjs?v=2.4.1",
-      "./src/engine/incubators.mjs": "./src/engine/incubators.mjs?v=2.4.1",
-      "./src/engine/migrations.mjs": "./src/engine/migrations.mjs?v=2.4.1",
-      "./src/engine/multipliers.mjs": "./src/engine/multipliers.mjs?v=2.4.1",
-      "./src/engine/prestige.mjs": "./src/engine/prestige.mjs?v=2.4.1",
-      "./src/engine/rift.mjs": "./src/engine/rift.mjs?v=2.4.1",
-      "./src/engine/save.mjs": "./src/engine/save.mjs?v=2.4.1",
-      "./src/engine/state.mjs": "./src/engine/state.mjs?v=2.4.1",
-      "./src/engine/telemetry.mjs": "./src/engine/telemetry.mjs?v=2.4.1",
-      "./src/engine/u2Config.mjs": "./src/engine/u2Config.mjs?v=2.4.1",
-      "./src/engine/u2Engine.mjs": "./src/engine/u2Engine.mjs?v=2.4.1",
-      "./src/engine/u2Grid.mjs": "./src/engine/u2Grid.mjs?v=2.4.1",
-      "./src/ui/app.mjs": "./src/ui/app.mjs?v=2.4.1",
-      "./src/ui/renderers.mjs": "./src/ui/renderers.mjs?v=2.4.1",
-      "./src/ui/tooltip.mjs": "./src/ui/tooltip.mjs?v=2.4.1",
-      "./src/ui/tutorials.mjs": "./src/ui/tutorials.mjs?v=2.4.1",
-      "./src/ui/u2Renderers.mjs": "./src/ui/u2Renderers.mjs?v=2.4.1",
-      "./src/wiki/wikiApp.mjs": "./src/wiki/wikiApp.mjs?v=2.4.1",
-      "./src/wiki/wikiData.mjs": "./src/wiki/wikiData.mjs?v=2.4.1"
+      "./src/engine/config.mjs": "./src/engine/config.mjs?v=3.0.0",
+      "./src/engine/engine.mjs": "./src/engine/engine.mjs?v=3.0.0",
+      "./src/engine/format.mjs": "./src/engine/format.mjs?v=3.0.0",
+      "./src/engine/grid.mjs": "./src/engine/grid.mjs?v=3.0.0",
+      "./src/engine/incubators.mjs": "./src/engine/incubators.mjs?v=3.0.0",
+      "./src/engine/migrations.mjs": "./src/engine/migrations.mjs?v=3.0.0",
+      "./src/engine/multipliers.mjs": "./src/engine/multipliers.mjs?v=3.0.0",
+      "./src/engine/prestige.mjs": "./src/engine/prestige.mjs?v=3.0.0",
+      "./src/engine/rift.mjs": "./src/engine/rift.mjs?v=3.0.0",
+      "./src/engine/save.mjs": "./src/engine/save.mjs?v=3.0.0",
+      "./src/engine/state.mjs": "./src/engine/state.mjs?v=3.0.0",
+      "./src/engine/telemetry.mjs": "./src/engine/telemetry.mjs?v=3.0.0",
+      "./src/engine/u2Config.mjs": "./src/engine/u2Config.mjs?v=3.0.0",
+      "./src/engine/u2Engine.mjs": "./src/engine/u2Engine.mjs?v=3.0.0",
+      "./src/engine/u2Grid.mjs": "./src/engine/u2Grid.mjs?v=3.0.0",
+      "./src/engine/u3Astrolabe.mjs": "./src/engine/u3Astrolabe.mjs?v=3.0.0",
+      "./src/engine/u3Conduit.mjs": "./src/engine/u3Conduit.mjs?v=3.0.0",
+      "./src/engine/u3Config.mjs": "./src/engine/u3Config.mjs?v=3.0.0",
+      "./src/engine/u3Engine.mjs": "./src/engine/u3Engine.mjs?v=3.0.0",
+      "./src/engine/u3Grid.mjs": "./src/engine/u3Grid.mjs?v=3.0.0",
+      "./src/ui/app.mjs": "./src/ui/app.mjs?v=3.0.0",
+      "./src/ui/renderers.mjs": "./src/ui/renderers.mjs?v=3.0.0",
+      "./src/ui/tooltip.mjs": "./src/ui/tooltip.mjs?v=3.0.0",
+      "./src/ui/tutorials.mjs": "./src/ui/tutorials.mjs?v=3.0.0",
+      "./src/ui/u2Renderers.mjs": "./src/ui/u2Renderers.mjs?v=3.0.0",
+      "./src/ui/u3Renderers.mjs": "./src/ui/u3Renderers.mjs?v=3.0.0",
+      "./src/wiki/wikiApp.mjs": "./src/wiki/wikiApp.mjs?v=3.0.0",
+      "./src/wiki/wikiData.mjs": "./src/wiki/wikiData.mjs?v=3.0.0"
     }
   }
   </script>
-  <script type="module" src="src/ui/app.mjs?v=2.4.1"></script>
+  <script type="module" src="src/ui/app.mjs?v=3.0.0"></script>
 </body>
 </html>

@@ -100,3 +100,30 @@ Our simulation audit established four non-negotiable engineering principles for 
 - **Zero-Duplication Real-Engine Parity**: `sim/u2_sim.mjs` imports and drives `tickU2`, `evaluateU2Grid`, `computeU2Multipliers`, and all real prestige/upgrade/challenge functions directly — eliminating simulator-vs-production drift.
 - **Wall-Coupled Enemy ATK Proportionality**: Enemy ATK shares the exact same HP wall product (`earlyArmor * w1..w7`) with late-game ramps at Z110+ and Z165+, keeping Construct HP, Obsidian Aegis, Bulwark Modulators, and Bastion Auras genuinely relevant through Z200.
 - **Monotonic Multi-Cadence Health Gate**: All 6 profiles (`5m`, `10m`, `15m`, `30m`, `Std 2h`, `Idle 4h`) must clear Zone 200 with zero `NaN`/`Infinity` anomalies, strictly monotonic total completion times, and every individual phase ≤ `14.0 days` on `Std (2h)`.
+
+---
+
+## The Sovereign Expanse (Phases XIX–XXVI · 6-Profile Real-Engine Multi-Cadence Arc)
+
+Unlocked via a one-way **Sovereign Gate** after clearing Shattered Continuum Zone 200, **The Sovereign Expanse** (Phases XIX–XXVI, Zones 1–300) is calibrated by driving the **exact production engine** (`src/engine/u3Engine.mjs`, `u3Grid.mjs`, `u3Conduit.mjs`, `u3Astrolabe.mjs`, `u3Config.mjs`) with a high-level principled bot (`node sim/u3_sim.mjs`, 0 `NaN`/`Infinity`) featuring:
+- **3-Regime Thermal Polarity & Structural SA Grid Optimizer**: Actively uses all three distinct thermal regimes — **Pyro (`+3..+18`/`+21`)** for Push (`+85%` ATK, `+40%` AtkSpd, `+35%` Super-Boss dmg, `+1` Overkill/6°; `-45%` Echoes, `-25%` Dust), **Temperate (`|H| ≤ 2`, peaking at `H = 0`)** for Echo Harvest (`+65%` Echoes, `+25%` ATK/HP, `+20%` Forge/Dust), and **Cryo (`-3..-18`)** for Idle/Farm (`+85%` Forge & Dust, `+65%` Warden XP, `+55%` HP; `-20%` ATK).
+- **Dedicated Diverse Minigame Solvers**:
+  - *Harmonic Prism Conduit* (`4×3 → 6×5`): Uncapped exponential overheating (`0.75^netHeat`, `-25%`/excess Heat), Chiller scaling, and additive `catalyst` stacking — achieving **7/7 distinct tile diversity** at every chamber size (`netHeat <= 0`).
+  - *The Stellar Astrolabe* (`3 → 6` rings): Dynamic transit requirement (`r1.step !== r2.step`) and unique Celestial Bodies (max 1 copy/planet) — showcasing all 5 gear ratios, 5–6 unique planets, and Syzygy + Trine + Opposition pulses with `0` Eclipses.
+- **Alternating Strategic Runs, Cryo-Idle Nebula Bursts & Anti-Swap Verification**: Alternates dedicated Temperate (`H = 0`) Echo Harvest runs, Pyro Push runs, and short Cryo Relic Nebula Dust bursts (saving `-157.9h` of wall-fighting / `~2–3 real days` on `Active 5m`). With `echoZoneGrowth = 1.08`, wearing Temperate Harvest across `Z15–50` earns **`5.76×`** more Sovereign Echoes than final-zone swapping alone (final-zone share `7.91%`).
+
+### Verified 6-Profile Progression Table (Phases XIX–XXVI, Zones 1–300)
+
+| Phase | Name | Active 5m | Active 10m | Active 15m | Active 30m | **Std (2h)** | Idle (4h) | Std MeanRun |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Phase XIX** | **Sovereign Awakening** (Z1–30) | `0.43 d` | `1.34 d` | `1.61 d` | `1.40 d` | **`5.17 d`** | `9.00 d` | `11.00h (10)` |
+| **Phase XX** | **The Prism Conduit** (Z31–65) | `2.68 d` | `3.41 d` | `3.57 d` | `4.33 d` | **`8.33 d`** | `15.17 d` | `5.89h (35)` |
+| **Phase XXI** | **The Stellar Astrolabe** (Z66–105) | `1.52 d` | `1.85 d` | `2.62 d` | `4.06 d` | **`9.00 d`** | `12.50 d` | `5.38h (39)` |
+| **Phase XXII** | **Harmonic Convergence** (Z106–150) | `2.99 d` | `3.05 d` | `3.06 d` | `5.13 d` | **`11.00 d`** | `17.00 d` | `5.82h (44)` |
+| **Phase XXIII** | **Celestial Crucible** (Z151–195) | `2.70 d` | `3.27 d` | `3.52 d` | `4.73 d` | **`9.83 d`** | `14.16 d` | `5.95h (39)` |
+| **Phase XXIV** | **Sovereign Dominion** (Z196–240) | `3.34 d` | `3.18 d` | `3.67 d` | `4.52 d` | **`9.92 d`** | `15.50 d` | `6.56h (36)` |
+| **Phase XXV** | **Astral Zenith** (Z241–275) | `3.86 d` | `3.78 d` | `5.31 d` | `4.25 d` | **`13.58 d`** | `15.67 d` | `5.03h (64)` |
+| **Phase XXVI** | **The Sovereign Crown** (Z276–300) | `2.15 d` | `2.14 d` | `2.25 d` | `2.96 d` | **`9.59 d`** | `17.50 d` | `4.51h (59)` |
+| **TOTAL** | **Zone 300 Completion** | **`19.67 d`** | **`22.02 d`** | **`25.61 d`** | **`31.38 d`** | **`76.42 d`** | **`116.50 d`** | `334 Asc` |
+
+- **All 4 Simulator Gates PASS**: Anti-Swap Invariant (`5.76×`), 0 `NaN`/`Infinity` across all 6 profiles, **100% strict monotonicity** (`19.67d < 22.02d < 25.61d < 31.38d < 76.42d < 116.50d`), every `Std (2h)` phase `≤ 14.0d` (`5.17d – 13.58d`, Total `76.42d`, 334 Ascensions), and genuine Construct survival pressure (`enemyAtkHpRatio = 0.0045`) across all 6 Boss Archetypes & Super-Bosses with Thorns-aware / ATK-aware `Bastion` & `Aegis-Bearer` counter-play.

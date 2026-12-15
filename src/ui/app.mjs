@@ -5,6 +5,53 @@
 
 import { BALANCE, CHALLENGES, RIFT_SECTORS, GAME_VERSION } from '../engine/config.mjs';
 import { U2_BALANCE, U2_CHALLENGES } from '../engine/u2Config.mjs';
+import { U3_BALANCE, U3_TRIALS } from '../engine/u3Config.mjs';
+import {
+  getU3GridDimension,
+  placeU3GridNode,
+  swapU3GridCells,
+  clearU3Grid,
+  saveU3GridLoadout,
+  loadU3GridLoadout,
+  encodeU3GridBlueprint,
+  importU3GridBlueprint,
+} from '../engine/u3Grid.mjs';
+import {
+  isU3ConduitUnlocked,
+  placeU3ConduitTile,
+  upgradeU3ConduitTile,
+  buyU3ConduitCore,
+  encodeU3ConduitPreset,
+  importU3ConduitPreset,
+} from '../engine/u3Conduit.mjs';
+import {
+  isU3AstrolabeUnlocked,
+  setU3AstrolabeRing,
+  buyU3AstrolabeCrown,
+  encodeU3AstrolabePreset,
+  importU3AstrolabePreset,
+} from '../engine/u3Astrolabe.mjs';
+import {
+  canEnterUniverse3,
+  enterUniverse3,
+  computeU3Multipliers,
+  buyU3Tier,
+  buyMaxU3Tiers,
+  buildU3Constructs,
+  buyU3Armament,
+  upgradeU3Chassis,
+  setU3WardenDiscipline,
+  setU3Stance,
+  setU3Sector,
+  setU3AutoArmamentMode,
+  setU3AutoPerkMaxPct,
+  toggleU3Overdrive,
+  buyU3Perk,
+  canSovereignAscend,
+  doSovereignAscension,
+  startU3Trial,
+  abandonU3Trial,
+} from '../engine/u3Engine.mjs';
 import { createInitialState } from '../engine/state.mjs';
 import {
   tick,
@@ -154,6 +201,23 @@ import {
   renderU2CombatBreakdown,
   resetU2DomCaches,
 } from './u2Renderers.mjs';
+import {
+  renderU3Header,
+  renderU3AutomationStrip,
+  renderU3Tabs,
+  renderU3Forge,
+  renderU3Rift,
+  renderU3Warden,
+  renderU3Grid,
+  renderU3Ascension,
+  renderU3Conduit,
+  renderU3Astrolabe,
+  renderU3Stats,
+  renderU3CombatBreakdown,
+  invalidateU3GridSynergy,
+  invalidateU3ConduitFlow,
+  resetU3DomCache,
+} from './u3Renderers.mjs';
 import { TUTORIALS } from './tutorials.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -175,26 +239,70 @@ let activeTutorialId = null;
 let pendingChallengeId = null;
 let pendingPrestigeLayer = null;
 let lastRenderedUniverse = 1;
+let u3ShowMaxedPerks = true;
+let selectedConduitTile = 'extractor';
+let selectedConduitCell = null;
+let hoveredConduitCell = null;
+let blueprintModalMode = 'grid';
 
 function isU2() {
   return (state?.universe || 1) === 2 && Boolean(state?.u2);
 }
 
+function isU3() {
+  return (state?.universe || 1) === 3 && Boolean(state?.u3);
+}
+
 function syncUniverseTheme() {
-  const curU = isU2() ? 2 : 1;
+  const curU = isU3() ? 3 : isU2() ? 2 : 1;
   document.body.classList.toggle('universe-2', curU === 2);
+  document.body.classList.toggle('universe-3', curU === 3);
   if (curU !== lastRenderedUniverse) {
     lastRenderedUniverse = curU;
     resetU1DomCaches();
     resetU2DomCaches();
+    resetU3DomCache();
     selectedNodeId = null;
     hoveredGridCell = null;
-    if (curU === 2) {
-      if (riftSubTab === 'incubators') switchRiftSubTab('expeditions');
+    selectedConduitCell = null;
+
+    // Restore universe-specific visibility toggles cleanly
+    if (curU !== 3) {
+      $('hdr-u3-badge')?.classList.add('hidden');
+      for (const id of [
+        'hdr-u3-dust-pill',
+        'hdr-u3-echo-pill',
+        'hdr-u3-lumens-pill',
+        'hdr-u3-harmonics-pill',
+        'tab-btn-conduit',
+        'tab-btn-astrolabe',
+        'subtab-rift-warden',
+        'subtab-prestige-u3_ascension',
+        'u3-forge-overview-card',
+        'u3-superboss-banner',
+        'u3-rift-right-card',
+        'u3-thermal-gauge',
+        'u3-loadout-bar',
+        'u3-auto-loadout-bar',
+      ]) {
+        $(id)?.classList.add('hidden');
+      }
+      $('focus-card')?.classList.remove('hidden');
+      $('relic-list')?.closest('.card')?.classList.remove('hidden');
+      $('loadout-bar')?.classList.remove('hidden');
+      if ($('tab-btn-prestige')) $('tab-btn-prestige').textContent = 'Prestige';
+      if (activeTab === 'conduit' || activeTab === 'astrolabe') switchTab('forge');
+    }
+
+    if (curU === 3) {
+      if (riftSubTab === 'incubators' || riftSubTab === 'sentinel') switchRiftSubTab('expeditions');
+      if (prestigeSubTab !== 'u3_ascension') switchPrestigeSubTab('u3_ascension');
+    } else if (curU === 2) {
+      if (riftSubTab === 'incubators' || riftSubTab === 'warden') switchRiftSubTab('expeditions');
       if (!prestigeSubTab.startsWith('u2_')) switchPrestigeSubTab('u2_void');
     } else {
-      if (riftSubTab === 'sentinel') switchRiftSubTab('expeditions');
-      if (prestigeSubTab.startsWith('u2_')) switchPrestigeSubTab('collapse');
+      if (riftSubTab === 'sentinel' || riftSubTab === 'warden') switchRiftSubTab('expeditions');
+      if (prestigeSubTab.startsWith('u2_') || prestigeSubTab === 'u3_ascension') switchPrestigeSubTab('collapse');
     }
   }
 }
@@ -321,6 +429,12 @@ function switchTab(tab) {
   const tutId =
     tab === 'prestige'
       ? prestigeSubTab
+      : tab === 'conduit'
+      ? 'u3_conduit'
+      : tab === 'astrolabe'
+      ? 'u3_astrolabe'
+      : tab === 'grid' && isU3()
+      ? 'u3_grid'
       : tab === 'rift' && riftSubTab === 'incubators'
       ? 'incubators'
       : tab === 'rift' && riftSubTab === 'sentinel'
@@ -406,7 +520,15 @@ function dismissTutorial() {
 function checkTutorialTriggers() {
   const seen = state.seenTutorials || {};
   const checks =
-    state.universe === 2 && state.u2
+    state.universe === 3 && state.u3
+      ? [
+          ['u3_exile', true],
+          ['u3_grid', (state.u3.rift?.maxZoneAll || 1) >= 2],
+          ['u3_ascension', canSovereignAscend(state) || (state.u3.ascension?.count || 0) > 0],
+          ['u3_conduit', isU3ConduitUnlocked(state)],
+          ['u3_astrolabe', isU3AstrolabeUnlocked(state)],
+        ]
+      : state.universe === 2 && state.u2
       ? [
           ['u2_sentinel', (state.u2.rift?.maxZoneAll || 0) >= 20 || (state.u2.sentinel?.level || 0) >= 1],
           [
@@ -472,6 +594,34 @@ function buyMaxLoop(fn, cap = 200) {
 
 function renderAll() {
   syncUniverseTheme();
+  if (isU3()) {
+    renderU3Header(state, lastSaveAt, lastSaveStorage, saveClash);
+    renderU3AutomationStrip(state);
+    renderU3Tabs(state, activeTab);
+    if (activeTab === 'forge') {
+      renderU3Forge(state, state.settings.buyMode || '1');
+    } else if (activeTab === 'rift') {
+      if (riftSubTab === 'warden') {
+        renderU3Warden(state);
+      } else {
+        renderU3Rift(state);
+      }
+    } else if (activeTab === 'grid') {
+      renderU3Grid(state, selectedNodeId, hoveredGridCell);
+    } else if (activeTab === 'conduit') {
+      renderU3Conduit(state, selectedConduitTile, selectedConduitCell, hoveredConduitCell);
+    } else if (activeTab === 'astrolabe') {
+      renderU3Astrolabe(state);
+    } else if (activeTab === 'prestige') {
+      renderU3Ascension(state, u3ShowMaxedPerks);
+    } else if (activeTab === 'stats') {
+      renderU3Stats(state);
+    }
+    renderU3CombatBreakdown(state);
+    refreshTooltip();
+    return;
+  }
+
   if (isU2()) {
     renderU2Header(state, { lastSaveAt, lastSaveStorage, saveClash });
     renderU2AutomationStrip(state);
@@ -553,7 +703,13 @@ function bindEvents() {
   });
 
   $('btn-gather').addEventListener('click', () => {
-    if (isU2()) clickU2Aether(state);
+    if (isU3()) {
+      const m = computeU3Multipliers(state);
+      const gain = U3_BALANCE.baseClickAether * (m?.forgeMult || 1);
+      state.u3.aether += gain;
+      state.u3.totalAetherRun += gain;
+      state.u3.totalAetherAll += gain;
+    } else if (isU2()) clickU2Aether(state);
     else clickAether(state);
     renderAll();
   });
@@ -565,12 +721,13 @@ function bindEvents() {
     for (const el of $('buy-mode-group').querySelectorAll('[data-buy]')) {
       el.classList.toggle('active', el.dataset.buy === state.settings.buyMode);
     }
-    if (isU2()) renderU2Forge(state);
+    if (isU3()) renderU3Forge(state, state.settings.buyMode);
+    else if (isU2()) renderU2Forge(state);
     else renderForge(state);
   });
 
   $('btn-buy-all').addEventListener('click', () => {
-    const n = isU2() ? buyMaxU2Tiers(state) : buyMaxTiers(state);
+    const n = isU3() ? buyMaxU3Tiers(state) : isU2() ? buyMaxU2Tiers(state) : buyMaxTiers(state);
     if (n > 0) {
       flashElement($('btn-buy-all'));
       showToast(`Purchased ${n} Conduit${n === 1 ? '' : 's'} (Buy All).`, 'success');
@@ -599,7 +756,10 @@ function bindEvents() {
   });
 
   $('btn-overdrive').addEventListener('click', () => {
-    if (isU2()) {
+    if (isU3()) {
+      toggleU3Overdrive(state);
+      renderU3Header(state, lastSaveAt, lastSaveStorage, saveClash);
+    } else if (isU2()) {
       toggleU2Overdrive(state);
       renderU2Header(state, { lastSaveAt, lastSaveStorage, saveClash });
     } else {
@@ -636,13 +796,13 @@ function bindEvents() {
   });
 
   $('btn-build-construct').addEventListener('click', () => {
-    const n = isU2() ? buildU2Constructs(state, 1) : buildConstructs(state, 1);
+    const n = isU3() ? buildU3Constructs(state, 1) : isU2() ? buildU2Constructs(state, 1) : buildConstructs(state, 1);
     if (n > 0) flashElement($('btn-build-construct'));
     renderAll();
   });
 
   $('btn-build-construct-max').addEventListener('click', () => {
-    const n = isU2() ? buildU2Constructs(state, 'max') : buildConstructs(state, 'max');
+    const n = isU3() ? buildU3Constructs(state, 'max') : isU2() ? buildU2Constructs(state, 'max') : buildConstructs(state, 'max');
     if (n > 0) {
       flashElement($('btn-build-construct-max'));
       showToast(`Deployed +${n} Construct${n === 1 ? '' : 's'}.`, 'success');
@@ -681,10 +841,12 @@ function bindEvents() {
   });
 
   $('btn-grid-clear').addEventListener('click', () => {
-    if (isU2()) clearU2Grid(state);
+    if (isU3()) clearU3Grid(state);
+    else if (isU2()) clearU2Grid(state);
     else clearGrid(state);
     hoveredGridCell = null;
-    if (isU2()) renderU2Grid(state, selectedNodeId, hoveredGridCell);
+    if (isU3()) renderU3Grid(state, selectedNodeId, hoveredGridCell);
+    else if (isU2()) renderU2Grid(state, selectedNodeId, hoveredGridCell);
     else renderGrid(state, selectedNodeId, hoveredGridCell);
   });
 
@@ -693,16 +855,22 @@ function bindEvents() {
     state.settings.gridTraces = cur === 'subtle' ? 'hover' : 'subtle';
     flashElement($('btn-grid-traces'));
     performSave();
-    if (isU2()) renderU2Grid(state, selectedNodeId, hoveredGridCell);
+    if (isU3()) renderU3Grid(state, selectedNodeId, hoveredGridCell);
+    else if (isU2()) renderU2Grid(state, selectedNodeId, hoveredGridCell);
     else renderGrid(state, selectedNodeId, hoveredGridCell);
   });
 
   window.addEventListener('resize', () => {
     invalidateGridSynergy();
     invalidateU2GridSynergy();
+    invalidateU3GridSynergy();
+    invalidateU3ConduitFlow();
     if (activeTab === 'grid') {
-      if (isU2()) renderU2Grid(state, selectedNodeId, hoveredGridCell);
+      if (isU3()) renderU3Grid(state, selectedNodeId, hoveredGridCell);
+      else if (isU2()) renderU2Grid(state, selectedNodeId, hoveredGridCell);
       else renderGrid(state, selectedNodeId, hoveredGridCell);
+    } else if (activeTab === 'conduit' && isU3()) {
+      renderU3Conduit(state, selectedConduitTile, selectedConduitCell, hoveredConduitCell);
     }
   });
 
@@ -726,6 +894,7 @@ function bindEvents() {
   });
 
   $('btn-grid-paste-bp').addEventListener('click', () => {
+    blueprintModalMode = 'grid';
     const fb = $('blueprint-feedback');
     fb.classList.remove('error');
     fb.textContent = '';
@@ -761,11 +930,20 @@ function bindEvents() {
   $('btn-apply-blueprint').addEventListener('click', () => {
     const raw = $('blueprint-textarea').value.trim();
     const fb = $('blueprint-feedback');
-    const res = isU2() ? importU2GridBlueprint(state, raw) : importGridBlueprint(state, raw);
+    let res;
+    if (blueprintModalMode === 'conduit' || raw.startsWith('AFC3:')) {
+      res = importU3ConduitPreset(state, raw);
+    } else if (blueprintModalMode === 'astrolabe' || raw.startsWith('AFA3:')) {
+      res = importU3AstrolabePreset(state, raw);
+    } else if (isU3() || raw.startsWith('AFG3:')) {
+      res = importU3GridBlueprint(state, raw);
+    } else {
+      res = isU2() ? importU2GridBlueprint(state, raw) : importGridBlueprint(state, raw);
+    }
     if (!res.ok) {
       fb.classList.add('error');
-      fb.textContent = res.error;
-      showToast(res.error, 'warn');
+      fb.textContent = res.error || 'Invalid blueprint code.';
+      showToast(res.error || 'Invalid blueprint code.', 'warn');
       return;
     }
     fb.classList.remove('error');
@@ -773,16 +951,7 @@ function bindEvents() {
     $('blueprint-modal').classList.add('hidden');
     performSave();
     renderAll();
-
-    const skips = [];
-    if (res.skippedLocked > 0) {
-      skips.push(`${res.skippedLocked} locked node${res.skippedLocked === 1 ? '' : 's'} skipped`);
-    }
-    if (res.skippedCap > 0) {
-      skips.push(`${res.skippedCap} over copy cap skipped`);
-    }
-    const suffix = skips.length > 0 ? ` (${skips.join(', ')})` : '';
-    showToast(`Applied ${res.placed} node${res.placed === 1 ? '' : 's'}!${suffix}`, 'success');
+    showToast('Blueprint preset applied!', 'success');
   });
 
   $('loadout-bar').addEventListener('click', (e) => {
@@ -826,6 +995,9 @@ function bindEvents() {
     } else if (layer === 'u2_reckoning') {
       if (!isU2() || !canReckoning(state)) return;
       gained = doReckoning(state);
+    } else if (layer === 'u3_ascension') {
+      if (!isU3() || !canSovereignAscend(state)) return;
+      gained = doSovereignAscension(state);
     }
     if (gained > 0) {
       performSave();
@@ -834,8 +1006,9 @@ function bindEvents() {
   };
 
   const requestPrestige = (layer) => {
+    const isU3Layer = layer === 'u3_ascension';
     const isU2Layer = layer === 'u2_void' || layer === 'u2_fracture' || layer === 'u2_reckoning';
-    const mults = isU2Layer ? (isU2() ? computeU2Multipliers(state) : null) : computeMultipliers(state);
+    const mults = isU3Layer ? (isU3() ? computeU3Multipliers(state) : null) : isU2Layer ? (isU2() ? computeU2Multipliers(state) : null) : computeMultipliers(state);
     const fmt = (v) => formatNumber(v, state.settings.notation || 'standard', 0);
     const willHavePrismStartBoost = ((state.u2?.fracture?.count || 0) + 1) >= 3;
     const metaByLayer = {
@@ -919,6 +1092,16 @@ function bindEvents() {
         resets: 'Run state (Aether, Conduits, Focus, Void Dust, Void Armaments, Chassis & Rift Zone), Astral Modulators, Void Collapse layer (Shards, count & non-automation/non-grid upgrades), and Astral Fracture layer (Prisms, count & non-automation/non-grid upgrades).',
         keeps: 'Astral Circuit, Grid Expansions (4×4–7×7) & Loadouts, Focus Echo Memory, Astral Sentinel XP & Milestones, Automation, Shattered Trials, Entropy Pearls, Upgrades & Reckoning Milestones.',
       },
+      u3_ascension: {
+        can: () => isU3() && canSovereignAscend(state),
+        reward: () => `+${fmt(state.u3?.ascension?.bankedEchoes || 0)} Sovereign Echoes`,
+        title: '♛ Confirm Sovereign Ascension',
+        theme: 'theme-gold',
+        btnCls: 'btn-eternity',
+        btnText: 'Trigger Sovereign Ascension',
+        resets: 'Sovereign Aether, Forge Tiers, Sovereign Dust, Armaments, Chassis Tier, Rift Zone & Constructs.',
+        keeps: 'Claimed Sovereign Echoes, all Sovereign Perks & Automation, Sovereign Warden XP & Traits, Sovereign Circuit & Loadouts, Super-Boss Unlocks, Sovereign Trials, Harmonic Prism Conduit & Stellar Astrolabe progress.',
+      },
     };
     const cfg = metaByLayer[layer];
     if (!cfg || !cfg.can()) return;
@@ -936,29 +1119,33 @@ function bindEvents() {
     $('pr-confirm-keeps').textContent = cfg.keeps;
 
     const chalWarn = $('pr-confirm-chal-warn');
-    const activeChalId = isU2Layer ? state.u2?.challenges?.active : state.challenges?.active;
+    const activeChalId = isU3Layer ? state.u3?.trials?.active : isU2Layer ? state.u2?.challenges?.active : state.challenges?.active;
     if (activeChalId) {
-      const chalList = isU2Layer ? U2_CHALLENGES : CHALLENGES;
+      const chalList = isU3Layer ? U3_TRIALS : isU2Layer ? U2_CHALLENGES : CHALLENGES;
       const ch = chalList.find((c) => c.id === activeChalId);
-      chalWarn.textContent = `⚠ Warning: Active ${isU2Layer ? 'Trial' : 'Challenge'} (${ch?.name || activeChalId}) will be aborted!`;
+      chalWarn.textContent = `⚠ Warning: Active ${isU3Layer || isU2Layer ? 'Trial' : 'Challenge'} (${ch?.name || activeChalId}) will be aborted!`;
       chalWarn.classList.remove('hidden');
     } else {
       chalWarn.classList.add('hidden');
     }
 
     const harvestTip = $('pr-confirm-harvest-tip');
-    const hasHarvestLoadout = isU2Layer
-      ? Boolean(state.u2?.grid?.loadouts?.harvest?.some(Boolean))
-      : Boolean(state.grid.loadouts?.harvest?.some(Boolean));
-    const activeLoadout = isU2Layer ? state.u2?.grid?.activeLoadout : state.grid.activeLoadout;
-    const timeline3Active = isU2Layer
-      ? (state.u2?.reckoning?.upgrades?.parallel_circuits_3 || 0) > 0
-      : (state.transcendence?.upgrades?.parallel_timeline_3 || 0) > 0;
-    const showHarvestTip = hasHarvestLoadout && activeLoadout !== 'harvest' && !timeline3Active;
-    harvestTip.classList.toggle('hidden', !showHarvestTip);
-    if (showHarvestTip) {
-      harvestTip.textContent =
-        '💡 Tip: You have a saved Harvest Loadout — swapping to it before prestiging may increase your reward.';
+    if (isU3Layer) {
+      harvestTip.classList.add('hidden');
+    } else {
+      const hasHarvestLoadout = isU2Layer
+        ? Boolean(state.u2?.grid?.loadouts?.harvest?.some(Boolean))
+        : Boolean(state.grid.loadouts?.harvest?.some(Boolean));
+      const activeLoadout = isU2Layer ? state.u2?.grid?.activeLoadout : state.grid.activeLoadout;
+      const timeline3Active = isU2Layer
+        ? (state.u2?.reckoning?.upgrades?.parallel_circuits_3 || 0) > 0
+        : (state.transcendence?.upgrades?.parallel_timeline_3 || 0) > 0;
+      const showHarvestTip = hasHarvestLoadout && activeLoadout !== 'harvest' && !timeline3Active;
+      harvestTip.classList.toggle('hidden', !showHarvestTip);
+      if (showHarvestTip) {
+        harvestTip.textContent =
+          '💡 Tip: You have a saved Harvest Loadout — swapping to it before prestiging may increase your reward.';
+      }
     }
 
     $('pr-skip-checkbox').checked = false;
@@ -1012,7 +1199,8 @@ function bindEvents() {
   });
 
   $('btn-abandon-challenge').addEventListener('click', () => {
-    if (isU2()) abandonU2Challenge(state);
+    if (isU3()) abandonU3Trial(state);
+    else if (isU2()) abandonU2Challenge(state);
     else abandonChallenge(state);
     renderAll();
   });
@@ -1044,6 +1232,315 @@ function bindEvents() {
   $('btn-u2-void').addEventListener('click', () => requestPrestige('u2_void'));
   $('btn-u2-fracture').addEventListener('click', () => requestPrestige('u2_fracture'));
   $('btn-u2-reckoning').addEventListener('click', () => requestPrestige('u2_reckoning'));
+
+  // Sovereign Gate One-Way Entry Modal
+  $('btn-open-u3-portal')?.addEventListener('click', () => {
+    if (!canEnterUniverse3(state)) return;
+    $('u3-enter-checkbox').checked = false;
+    $('btn-confirm-u3-enter').disabled = true;
+    $('u3-enter-modal').classList.remove('hidden');
+  });
+  $('btn-close-u3-enter')?.addEventListener('click', () => $('u3-enter-modal').classList.add('hidden'));
+  $('btn-cancel-u3-enter')?.addEventListener('click', () => $('u3-enter-modal').classList.add('hidden'));
+  $('u3-enter-checkbox')?.addEventListener('change', (e) => {
+    $('btn-confirm-u3-enter').disabled = !e.target.checked;
+  });
+  $('btn-confirm-u3-enter')?.addEventListener('click', () => {
+    if (!$('u3-enter-checkbox').checked || !canEnterUniverse3(state)) return;
+    if (enterUniverse3(state)) {
+      $('u3-enter-modal').classList.add('hidden');
+      performSave({ force: true });
+      switchTab('forge');
+      showToast('Crossed the Sovereign Gate! Welcome to The Sovereign Expanse.', 'success');
+      renderAll();
+    }
+  });
+
+  // Sovereign Ascension Trigger Button
+  $('btn-u3-ascend')?.addEventListener('click', () => requestPrestige('u3_ascension'));
+
+  // Sovereign Armaments, Auto-Armament Priority, Chassis & Warden Discipline
+  $('u3-armaments-list')?.addEventListener('click', (e) => {
+    if (!isU3()) return;
+    const maxBtn = e.target.closest('[data-u3-arm-max]');
+    if (maxBtn) {
+      const n = buyMaxLoop(() => buyU3Armament(state, maxBtn.dataset.u3ArmMax));
+      if (n > 0) {
+        flashElement(maxBtn);
+        showToast(`Forged +${n} Sovereign Armament level${n === 1 ? '' : 's'}.`, 'success');
+      }
+      renderAll();
+      return;
+    }
+    const btn = e.target.closest('[data-u3-arm]');
+    if (!btn) return;
+    if (buyU3Armament(state, btn.dataset.u3Arm)) flashElement(btn);
+    renderAll();
+  });
+
+  $('u3-auto-arm-btns')?.addEventListener('click', (e) => {
+    if (!isU3()) return;
+    const btn = e.target.closest('[data-u3-arm-mode]');
+    if (!btn) return;
+    if (setU3AutoArmamentMode(state, btn.dataset.u3ArmMode)) {
+      flashElement(btn);
+      showToast(`Auto-Armament Priority: ${btn.textContent}`, 'info');
+      renderAll();
+    }
+  });
+
+  $('btn-u3-upgrade-chassis')?.addEventListener('click', () => {
+    if (!isU3()) return;
+    if (upgradeU3Chassis(state)) {
+      flashElement($('btn-u3-upgrade-chassis'));
+      showToast(`Upgraded Construct Chassis to Mk.${state.u3.chassisTier}!`, 'success');
+      performSave();
+      renderAll();
+    }
+  });
+
+  $('u3-warden-disc-grid')?.addEventListener('click', (e) => {
+    if (!isU3()) return;
+    const btn = e.target.closest('[data-u3-warden-disc]');
+    if (!btn) return;
+    if (setU3WardenDiscipline(state, btn.dataset.u3WardenDisc)) {
+      flashElement(btn);
+      showToast(`Sovereign Warden Discipline: ${btn.querySelector('.u2-aura-name')?.textContent || btn.dataset.u3WardenDisc}`, 'info');
+      renderAll();
+    }
+  });
+
+  // Sovereign Circuit Loadouts, Auto-Loadout & AFG3 Blueprints
+  $('u3-loadout-bar')?.addEventListener('click', (e) => {
+    if (!isU3()) return;
+    const loadBtn = e.target.closest('[data-u3-loadout-load]');
+    if (loadBtn) {
+      loadU3GridLoadout(state, loadBtn.dataset.u3LoadoutLoad);
+      showToast(`Loaded "${loadBtn.dataset.u3LoadoutLoad.toUpperCase()}" Sovereign Loadout.`);
+      renderAll();
+      return;
+    }
+    const saveBtn = e.target.closest('[data-u3-loadout-save]');
+    if (saveBtn) {
+      saveU3GridLoadout(state, saveBtn.dataset.u3LoadoutSave);
+      showToast(`Saved "${saveBtn.dataset.u3LoadoutSave.toUpperCase()}" Sovereign Loadout.`, 'success');
+      performSave();
+      renderAll();
+    }
+  });
+
+  const copyPresetCode = async (code, btn, label) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      flashElement(btn);
+      showToast(`Copied ${label}!`, 'success');
+    } catch {
+      const fb = $('blueprint-feedback');
+      fb.classList.remove('error');
+      fb.textContent = `${label} ready — press Ctrl+C to copy.`;
+      $('blueprint-textarea').value = code;
+      $('blueprint-modal').classList.remove('hidden');
+      $('blueprint-textarea').select();
+    }
+  };
+
+  $('btn-u3-grid-copy-bp')?.addEventListener('click', () => {
+    if (!isU3()) return;
+    copyPresetCode(encodeU3GridBlueprint(state), $('btn-u3-grid-copy-bp'), 'AFG3 Sovereign Circuit Blueprint');
+  });
+  $('btn-u3-grid-paste-bp')?.addEventListener('click', () => {
+    blueprintModalMode = 'grid';
+    $('blueprint-feedback').textContent = '';
+    $('blueprint-textarea').value = '';
+    $('blueprint-modal').classList.remove('hidden');
+    $('blueprint-textarea').focus();
+  });
+
+  $('btn-u3-auto-loadout-toggle')?.addEventListener('click', () => {
+    if (!isU3()) return;
+    state.u3.grid.autoLoadout.enabled = !state.u3.grid.autoLoadout.enabled;
+    flashElement($('btn-u3-auto-loadout-toggle'));
+    performSave();
+    renderAll();
+  });
+  $('btn-u3-auto-loadout-set')?.addEventListener('click', () => {
+    if (!isU3()) return;
+    const fVal = Math.max(0, Math.min(300, Math.floor(Number($('input-u3-farm-until').value) || 0)));
+    const hVal = Math.max(0, Math.min(300, Math.floor(Number($('input-u3-harvest-at').value) || 0)));
+    state.u3.grid.autoLoadout.farmUntilZone = fVal;
+    state.u3.grid.autoLoadout.harvestAtZone = hVal;
+    flashElement($('btn-u3-auto-loadout-set'));
+    showToast(`Auto-Loadout thresholds set: Farm ≤ Z${fVal}, Harvest ≥ Z${hVal}.`, 'success');
+    performSave();
+    renderAll();
+  });
+
+  // Sovereign Perks, Show Maxed, Auto-Perks % & Trials
+  $('btn-u3-show-maxed')?.addEventListener('click', () => {
+    u3ShowMaxedPerks = !u3ShowMaxedPerks;
+    renderAll();
+  });
+  $('btn-u3-auto-perk-pct-set')?.addEventListener('click', () => {
+    if (!isU3()) return;
+    const v = Number($('input-u3-auto-perk-pct').value);
+    if (setU3AutoPerkMaxPct(state, v)) {
+      flashElement($('btn-u3-auto-perk-pct-set'));
+      showToast(`Auto-Perks budget set to <= ${state.u3.automation.autoPerkMaxPct}%.`, 'success');
+      performSave();
+      renderAll();
+    }
+  });
+  $('u3-perks-list')?.addEventListener('click', (e) => {
+    if (!isU3()) return;
+    const maxBtn = e.target.closest('[data-u3-perk-max]');
+    if (maxBtn) {
+      const n = buyMaxLoop(() => buyU3Perk(state, maxBtn.dataset.u3PerkMax));
+      if (n > 0) {
+        flashElement(maxBtn);
+        showToast(`Upgraded Sovereign Perk +${n} level${n === 1 ? '' : 's'}.`, 'success');
+      }
+      renderAll();
+      return;
+    }
+    const btn = e.target.closest('[data-u3-perk]');
+    if (!btn) return;
+    if (buyU3Perk(state, btn.dataset.u3Perk)) flashElement(btn);
+    renderAll();
+  });
+  $('u3-trials-list')?.addEventListener('click', (e) => {
+    if (!isU3()) return;
+    const btn = e.target.closest('[data-u3-trial]');
+    if (!btn || btn.disabled) return;
+    if (startU3Trial(state, btn.dataset.u3Trial)) {
+      performSave();
+      switchTab('forge');
+      renderAll();
+    }
+  });
+
+  // Minigame 1: Harmonic Prism Conduit
+  $('u3-conduit-palette')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-conduit-tile]');
+    if (!btn) return;
+    selectedConduitTile = selectedConduitTile === btn.dataset.conduitTile ? null : btn.dataset.conduitTile;
+    renderU3Conduit(state, selectedConduitTile, selectedConduitCell);
+  });
+  $('u3-conduit-grid')?.addEventListener('pointerover', (e) => {
+    if (!isU3()) return;
+    const cell = e.target.closest('[data-conduit-cell]');
+    const next = cell ? Number(cell.dataset.conduitCell) : null;
+    if (next !== hoveredConduitCell) {
+      hoveredConduitCell = next;
+      renderU3Conduit(state, selectedConduitTile, selectedConduitCell, hoveredConduitCell);
+    }
+  });
+  $('u3-conduit-grid')?.addEventListener('pointerleave', () => {
+    if (hoveredConduitCell !== null) {
+      hoveredConduitCell = null;
+      if (isU3()) renderU3Conduit(state, selectedConduitTile, selectedConduitCell, hoveredConduitCell);
+    }
+  });
+  $('u3-conduit-grid')?.addEventListener('click', (e) => {
+    if (!isU3()) return;
+    const cell = e.target.closest('[data-conduit-cell]');
+    if (!cell) return;
+    const idx = Number(cell.dataset.conduitCell);
+    if (selectedConduitTile && state.u3.conduit.cells[idx] !== selectedConduitTile) {
+      placeU3ConduitTile(state, idx, selectedConduitTile);
+    }
+    selectedConduitCell = idx;
+    invalidateU3ConduitFlow();
+    renderU3Conduit(state, selectedConduitTile, selectedConduitCell, hoveredConduitCell);
+  });
+  $('btn-u3-conduit-upgrade')?.addEventListener('click', () => {
+    if (!isU3() || selectedConduitCell === null) return;
+    if (upgradeU3ConduitTile(state, selectedConduitCell)) {
+      flashElement($('btn-u3-conduit-upgrade'));
+      renderAll();
+    }
+  });
+  $('btn-u3-conduit-clear-cell')?.addEventListener('click', () => {
+    if (!isU3() || selectedConduitCell === null) return;
+    if (placeU3ConduitTile(state, selectedConduitCell, null)) {
+      renderAll();
+    }
+  });
+  $('u3-conduit-cores-list')?.addEventListener('click', (e) => {
+    if (!isU3()) return;
+    const maxBtn = e.target.closest('[data-u3-conduit-core-max]');
+    if (maxBtn) {
+      const n = buyMaxLoop(() => buyU3ConduitCore(state, maxBtn.dataset.u3ConduitCoreMax));
+      if (n > 0) flashElement(maxBtn);
+      renderAll();
+      return;
+    }
+    const btn = e.target.closest('[data-u3-conduit-core]');
+    if (!btn) return;
+    if (buyU3ConduitCore(state, btn.dataset.u3ConduitCore)) flashElement(btn);
+    renderAll();
+  });
+  $('btn-u3-conduit-copy')?.addEventListener('click', () => {
+    if (!isU3()) return;
+    copyPresetCode(encodeU3ConduitPreset(state), $('btn-u3-conduit-copy'), 'AFC3 Conduit Preset');
+  });
+  $('btn-u3-conduit-paste')?.addEventListener('click', () => {
+    blueprintModalMode = 'conduit';
+    $('blueprint-feedback').textContent = '';
+    $('blueprint-textarea').value = '';
+    $('blueprint-modal').classList.remove('hidden');
+    $('blueprint-textarea').focus();
+  });
+
+  // Minigame 2: The Stellar Astrolabe
+  $('u3-astrolabe-rings-list')?.addEventListener('change', (e) => {
+    if (!isU3()) return;
+    const bodySel = e.target.closest('[data-ast-ring-body]');
+    if (bodySel) {
+      setU3AstrolabeRing(state, Number(bodySel.dataset.astRingBody), { body: bodySel.value || null });
+      renderAll();
+      return;
+    }
+    const gearSel = e.target.closest('[data-ast-ring-gear]');
+    if (gearSel) {
+      setU3AstrolabeRing(state, Number(gearSel.dataset.astRingGear), { gear: gearSel.value });
+      renderAll();
+    }
+  });
+  $('u3-astrolabe-rings-list')?.addEventListener('click', (e) => {
+    if (!isU3()) return;
+    const btn = e.target.closest('[data-ast-slot-delta]');
+    if (!btn) return;
+    const r = Number(btn.dataset.astRing);
+    const delta = Number(btn.dataset.astSlotDelta);
+    const curSlot = state.u3.astrolabe.rings[r]?.startSlot || 0;
+    setU3AstrolabeRing(state, r, { startSlot: curSlot + delta });
+    renderAll();
+  });
+  $('u3-astrolabe-crowns-list')?.addEventListener('click', (e) => {
+    if (!isU3()) return;
+    const maxBtn = e.target.closest('[data-u3-ast-crown-max]');
+    if (maxBtn) {
+      const n = buyMaxLoop(() => buyU3AstrolabeCrown(state, maxBtn.dataset.u3AstCrownMax));
+      if (n > 0) flashElement(maxBtn);
+      renderAll();
+      return;
+    }
+    const btn = e.target.closest('[data-u3-ast-crown]');
+    if (!btn) return;
+    if (buyU3AstrolabeCrown(state, btn.dataset.u3AstCrown)) flashElement(btn);
+    renderAll();
+  });
+  $('btn-u3-astrolabe-copy')?.addEventListener('click', () => {
+    if (!isU3()) return;
+    copyPresetCode(encodeU3AstrolabePreset(state), $('btn-u3-astrolabe-copy'), 'AFA3 Astrolabe Preset');
+  });
+  $('btn-u3-astrolabe-paste')?.addEventListener('click', () => {
+    blueprintModalMode = 'astrolabe';
+    $('blueprint-feedback').textContent = '';
+    $('blueprint-textarea').value = '';
+    $('blueprint-modal').classList.remove('hidden');
+    $('blueprint-textarea').focus();
+  });
 
   // U2 Armaments, Prestige Upgrades, Auto-% inputs & U2 Challenges
   $('u2-armaments-list').addEventListener('click', (e) => {
@@ -1425,7 +1922,8 @@ function bindEvents() {
   // Rift Combat Breakdown modal triggers
   const openCombatBreakdown = () => {
     $('combat-breakdown-modal').classList.remove('hidden');
-    if (isU2()) renderU2CombatBreakdown(state);
+    if (isU3()) renderU3CombatBreakdown(state);
+    else if (isU2()) renderU2CombatBreakdown(state);
     else renderCombatBreakdown(state);
   };
   for (const id of ['rift-construct-card', 'rift-enemy-card']) {
@@ -1454,6 +1952,16 @@ function bindEvents() {
 
   // Automation status strip quick toggles
   $('auto-strip-pills').addEventListener('click', (e) => {
+    const u3Btn = e.target.closest('[data-u3-auto-strip]');
+    if (u3Btn && isU3()) {
+      const k = u3Btn.dataset.u3AutoStrip;
+      state.u3.automation[k] = state.u3.automation[k] === false ? true : false;
+      const on = state.u3.automation[k];
+      flashElement(u3Btn);
+      showToast(`Automation (${k}) ${on ? 'ENABLED' : 'PAUSED'}.`, on ? 'success' : 'info');
+      renderAll();
+      return;
+    }
     const u2Btn = e.target.closest('[data-u2-auto-toggle]');
     if (u2Btn && isU2()) {
       const k = u2Btn.dataset.u2AutoToggle;
@@ -1678,7 +2186,8 @@ function bindEvents() {
   $('tiers-list').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-tier-buy]');
     if (!btn) return;
-    if (isU2()) buyU2Tier(state, Number(btn.dataset.tierBuy), state.settings.buyMode);
+    if (isU3()) buyU3Tier(state, Number(btn.dataset.tierBuy), state.settings.buyMode);
+    else if (isU2()) buyU2Tier(state, Number(btn.dataset.tierBuy), state.settings.buyMode);
     else buyTier(state, Number(btn.dataset.tierBuy), state.settings.buyMode);
     renderAll();
   });
@@ -1699,8 +2208,8 @@ function bindEvents() {
     const btn = e.target.closest('[data-sector]');
     if (!btn) return;
     const secId = btn.dataset.sector;
-    const res = isU2() ? setU2Sector(state, secId) : setSector(state, secId);
-    const curZ = isU2() ? state.u2.rift.zone : state.rift.zone;
+    const res = isU3() ? setU3Sector(state, secId) : isU2() ? setU2Sector(state, secId) : setSector(state, secId);
+    const curZ = isU3() ? state.u3.rift.zone : isU2() ? state.u2.rift.zone : state.rift.zone;
     const secName = RIFT_SECTORS.find((s) => s.id === secId)?.name || secId;
     if (res === 'queued') {
       flashElement(btn);
@@ -1714,7 +2223,8 @@ function bindEvents() {
         'success'
       );
     }
-    if (isU2()) renderU2Rift(state);
+    if (isU3()) renderU3Rift(state);
+    else if (isU2()) renderU2Rift(state);
     else renderRift(state);
   });
 
@@ -1754,7 +2264,10 @@ function bindEvents() {
   $('stance-grid').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-stance]');
     if (!btn) return;
-    if (isU2()) {
+    if (isU3()) {
+      setU3Stance(state, btn.dataset.stance);
+      renderU3Rift(state);
+    } else if (isU2()) {
       setU2Stance(state, btn.dataset.stance);
       renderU2Rift(state);
     } else {
@@ -1786,7 +2299,8 @@ function bindEvents() {
     if (!item || item.classList.contains('locked')) return;
     const id = item.dataset.nodeId;
     selectedNodeId = selectedNodeId === id ? null : id;
-    if (isU2()) renderU2Grid(state, selectedNodeId, hoveredGridCell);
+    if (isU3()) renderU3Grid(state, selectedNodeId, hoveredGridCell);
+    else if (isU2()) renderU2Grid(state, selectedNodeId, hoveredGridCell);
     else renderGrid(state, selectedNodeId, hoveredGridCell);
   });
 
@@ -1795,7 +2309,8 @@ function bindEvents() {
     const next = cell ? Number(cell.dataset.cell) : null;
     if (next !== hoveredGridCell) {
       hoveredGridCell = next;
-      if (isU2()) renderU2Grid(state, selectedNodeId, hoveredGridCell);
+      if (isU3()) renderU3Grid(state, selectedNodeId, hoveredGridCell);
+      else if (isU2()) renderU2Grid(state, selectedNodeId, hoveredGridCell);
       else renderGrid(state, selectedNodeId, hoveredGridCell);
     }
   });
@@ -1803,7 +2318,8 @@ function bindEvents() {
   $('resonance-grid').addEventListener('pointerleave', () => {
     if (hoveredGridCell !== null) {
       hoveredGridCell = null;
-      if (isU2()) renderU2Grid(state, selectedNodeId, hoveredGridCell);
+      if (isU3()) renderU3Grid(state, selectedNodeId, hoveredGridCell);
+      else if (isU2()) renderU2Grid(state, selectedNodeId, hoveredGridCell);
       else renderGrid(state, selectedNodeId, hoveredGridCell);
     }
   });
@@ -1892,15 +2408,23 @@ function bindEvents() {
 
     let changed = false;
     if (payload.type === 'cell' && Number.isInteger(payload.idx)) {
-      changed = isU2() ? swapU2GridCells(state, payload.idx, toIdx) : swapGridCells(state, payload.idx, toIdx);
+      changed = isU3()
+        ? swapU3GridCells(state, payload.idx, toIdx)
+        : isU2()
+        ? swapU2GridCells(state, payload.idx, toIdx)
+        : swapGridCells(state, payload.idx, toIdx);
       if (changed) {
         flashElement(cell);
         const srcCell = $('resonance-grid').querySelector(`[data-cell="${payload.idx}"]`);
-        const cellsArr = isU2() ? state.u2.grid.cells : state.grid.cells;
+        const cellsArr = isU3() ? state.u3.grid.cells : isU2() ? state.u2.grid.cells : state.grid.cells;
         if (srcCell && cellsArr[payload.idx]) flashElement(srcCell);
       }
     } else if (payload.type === 'palette' && payload.nodeId) {
-      changed = isU2() ? placeU2GridNode(state, toIdx, payload.nodeId) : placeGridNode(state, toIdx, payload.nodeId);
+      changed = isU3()
+        ? placeU3GridNode(state, toIdx, payload.nodeId)
+        : isU2()
+        ? placeU2GridNode(state, toIdx, payload.nodeId)
+        : placeGridNode(state, toIdx, payload.nodeId);
       if (changed) flashElement(cell);
     }
 
@@ -1918,8 +2442,8 @@ function bindEvents() {
     const cell = e.target.closest('[data-cell]');
     if (!cell) return;
     const idx = Number(cell.dataset.cell);
-    const cellsArr = isU2() ? state.u2.grid.cells : state.grid.cells;
-    const placeFn = isU2() ? placeU2GridNode : placeGridNode;
+    const cellsArr = isU3() ? state.u3.grid.cells : isU2() ? state.u2.grid.cells : state.grid.cells;
+    const placeFn = isU3() ? placeU3GridNode : isU2() ? placeU2GridNode : placeGridNode;
     if (selectedNodeId) placeFn(state, idx, selectedNodeId);
     else if (cellsArr[idx]) placeFn(state, idx, null);
     renderAll();
@@ -1929,7 +2453,8 @@ function bindEvents() {
     const cell = e.target.closest('[data-cell]');
     if (!cell) return;
     e.preventDefault();
-    if (isU2()) placeU2GridNode(state, Number(cell.dataset.cell), null);
+    if (isU3()) placeU3GridNode(state, Number(cell.dataset.cell), null);
+    else if (isU2()) placeU2GridNode(state, Number(cell.dataset.cell), null);
     else placeGridNode(state, Number(cell.dataset.cell), null);
     renderAll();
   });

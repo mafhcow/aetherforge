@@ -18,12 +18,15 @@ export function setSector(state, sectorId) {
   }
   const canSwitchNow =
     sectorId === 'nebula' ||
+    state.rift.sector === 'nebula' ||
     state.rift.constructs <= 0 ||
     state.rift.respawnTimer > 0 ||
     (state.rift.cell === 1 && state.rift.enemyHp >= state.rift.enemyMaxHp - 1e-6);
   if (canSwitchNow) {
+    const leavingNebula = state.rift.sector === 'nebula' && sectorId !== 'nebula';
     state.rift.sector = sectorId;
     state.rift.pendingSector = null;
+    if (leavingNebula) state.rift.cell = 1;
     const eStats = getEnemyStats(state);
     state.rift.enemyMaxHp = eStats.maxHp;
     state.rift.enemyHp = eStats.maxHp;
@@ -115,6 +118,32 @@ export function getEnemyStats(state, zone = state.rift.zone, cell = state.rift.c
     sector.atkMult;
 
   return { maxHp, attack, isBoss };
+}
+
+export function getRelicDropBreakdown(state, mults = null) {
+  const m = mults || computeMultipliers(state);
+  const zone = state.rift.zone || 1;
+  const isBoss = state.rift.cell === BALANCE.cellsPerZone;
+  const base = 1 + zone * 0.7;
+  const bossMult = isBoss ? 3.5 : 1;
+  const lootMult = m.lootMult || 1;
+  const rows = [
+    { label: `Zone ${zone} Base`, value: base, detail: `1 + ${zone} × 0.7` },
+  ];
+  if (isBoss) {
+    rows.push({ label: 'Zone Boss Bonus', value: bossMult, detail: '×3.5' });
+  }
+  rows.push({
+    label: 'Loot Multiplier',
+    value: lootMult,
+    detail: 'Focus · Grid · Sector · Stance · Perks',
+  });
+  return {
+    zone,
+    isBoss,
+    rows,
+    total: base * bossMult * lootMult,
+  };
 }
 
 export function getRelicUpgradeCost(level) {

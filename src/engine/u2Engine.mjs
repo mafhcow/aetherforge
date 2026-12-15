@@ -1021,6 +1021,72 @@ export function getU2EnemyStats(state, zone = null, cell = null) {
   };
 }
 
+export function getU2DropBreakdown(state, mults = null) {
+  const u2 = state?.u2;
+  if (!u2) return null;
+  const m = mults || computeU2Multipliers(state);
+  const z = u2.rift.zone || 1;
+  const eStats = getU2EnemyStats(state);
+  const arch = getU2BossArchetype(z);
+
+  const baseDust = 1.5 + Math.pow(z, 1.45) * 0.40;
+  const highZoneMult = Math.pow(1.075, Math.max(0, z - 40));
+  const bossLootBonus = eStats.isBoss ? 3.5 * (eStats.archetype?.lootMult || 1.0) : 1.0;
+  const dustRows = [
+    { label: `Zone ${z} Base`, value: baseDust, detail: `1.5 + ${z}^1.45 × 0.40` },
+  ];
+  if (z > 40) {
+    dustRows.push({ label: `Deep Zone Ramp (Z${z})`, value: highZoneMult, detail: `1.075^${z - 40}` });
+  }
+  if (eStats.isBoss) {
+    dustRows.push({
+      label: `Boss Loot (${eStats.archetype?.name || 'Boss'})`,
+      value: bossLootBonus,
+      detail: eStats.archetype?.lootMult > 1 ? `3.5× × ${eStats.archetype.lootMult}×` : '×3.5',
+    });
+  }
+  dustRows.push({ label: 'Void Dust Multiplier', value: m.dustMult, detail: 'Grid · Armaments · Modulators · Sector · Stance' });
+  const dustTotal = baseDust * highZoneMult * bossLootBonus * m.dustMult;
+
+  const baseXp =
+    Math.pow(U2_BALANCE.sentinelXpZoneGrowth, Math.max(0, z - U2_BALANCE.sentinelXpZoneBase)) *
+    U2_BALANCE.sentinelXpBase;
+  const archXpMult = arch?.xpMult || 1.0;
+  const xpMult = m.sentinelXpMult || 1.0;
+  const xpRows = [
+    { label: `Zone ${z} Base XP`, value: baseXp, detail: `${U2_BALANCE.sentinelXpBase} × ${U2_BALANCE.sentinelXpZoneGrowth}^${Math.max(0, z - U2_BALANCE.sentinelXpZoneBase)}` },
+  ];
+  if (archXpMult !== 1.0) {
+    xpRows.push({ label: `${arch.name} XP Bonus`, value: archXpMult, detail: `×${archXpMult}` });
+  }
+  if (xpMult !== 1.0) {
+    xpRows.push({ label: 'Sentinel XP Multiplier', value: xpMult, detail: 'Perks · Modulators · Upgrades' });
+  }
+  const xpTotal = getU2SentinelBossXp(state, z, m) * archXpMult;
+
+  const mitigationPct = Math.max(0, Math.min(100, (1 - (m.armDmgMitigation || 1)) * 100));
+  return {
+    zone: z,
+    isBoss: eStats.isBoss,
+    dust: { rows: dustRows, total: dustTotal },
+    sentinelXp: {
+      rows: xpRows,
+      total: xpTotal,
+      firstClearAvailable: z > (u2.rift.maxZoneRun || 0),
+    },
+    bossTraits: {
+      name: arch?.name || 'Boss',
+      desc: arch?.desc || '',
+      hpMult: arch?.hpMult || 1,
+      atkMult: arch?.atkMult || 1,
+      regenPct: arch?.regenPct || 0,
+      lootMult: arch?.lootMult || 1,
+      xpMult: arch?.xpMult || 1,
+      mitigationPct,
+    },
+  };
+}
+
 export function buildU2Constructs(state, count = 1) {
   const u2 = state?.u2;
   if (!u2) return 0;
@@ -1062,13 +1128,16 @@ export function setU2Sector(state, sectorId) {
   }
   const canSwitchNow =
     sectorId === 'nebula' ||
+    u2.rift.sector === 'nebula' ||
     u2.rift.constructs <= 0 ||
     u2.rift.respawnTimer > 0 ||
     (u2.rift.cell === 1 && u2.rift.enemyHp >= u2.rift.enemyMaxHp - 1e-6);
   if (canSwitchNow) {
+    const leavingNebula = u2.rift.sector === 'nebula' && sectorId !== 'nebula';
     u2.rift.sector = sectorId;
     u2.rift.pendingSector = null;
     u2.rift.bossHitStreak = 0;
+    if (leavingNebula) u2.rift.cell = 1;
     const eStats = getU2EnemyStats(state);
     u2.rift.enemyMaxHp = eStats.maxHp;
     u2.rift.enemyHp = eStats.maxHp;

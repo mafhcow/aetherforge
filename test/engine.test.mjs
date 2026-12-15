@@ -11,6 +11,7 @@ import {
   buyTier,
   allocateFocus,
   buildConstructs,
+  getRelicDropBreakdown,
   setSector,
   setAutoNebulaZone,
   placeGridNode,
@@ -65,6 +66,7 @@ import {
   setU2Sector,
   getU2ConstructStats,
   getU2EnemyStats,
+  getU2DropBreakdown,
   getU2BossArchetype,
   setU2SentinelStance,
   setU2AutoArmamentMode,
@@ -96,7 +98,42 @@ import {
   TELEMETRY_LAYERS,
   TELEMETRY_MAX_CYCLE_POINTS,
   TELEMETRY_MAX_PAST_CYCLES,
+  canEnterUniverse3,
+  enterUniverse3,
+  getU3CurrentPhase,
+  computeU3Multipliers,
+  evaluateU3Grid,
+  placeU3GridNode,
+  saveU3GridLoadout,
+  loadU3GridLoadout,
+  encodeU3GridBlueprint,
+  importU3GridBlueprint,
+  getU3BossArchetype,
+  getU3SuperBoss,
+  getU3ZoneEchoReward,
+  getU3WardenBossXp,
+  getU3DropBreakdown,
+  buildU3Constructs,
+  setU3Sector,
+  buyU3Perk,
+  getVisibleU3Perks,
+  doSovereignAscension,
+  evaluateU3Conduit,
+  placeU3ConduitTile,
+  buyU3ConduitCore,
+  encodeU3ConduitPreset,
+  importU3ConduitPreset,
+  getU3ConduitSpeedMult,
+  evaluateU3Astrolabe,
+  setU3AstrolabeRing,
+  buyU3AstrolabeCrown,
+  encodeU3AstrolabePreset,
+  importU3AstrolabePreset,
+  getU3AstrolabeSpeedMult,
+  tickU3,
+  applyU3OfflineProgress,
 } from '../src/engine/engine.mjs';
+import * as U3_CONFIG from '../src/engine/u3Config.mjs';
 import { evaluateGrid } from '../src/engine/grid.mjs';
 import * as CONFIG from '../src/engine/config.mjs';
 import { ETERNITY_MILESTONES } from '../src/engine/config.mjs';
@@ -242,7 +279,7 @@ test('cookie autosave chunks large saves and import/export validates checksum', 
 
   // Test import/export string
   const exported = encodeSave(s);
-  assert.ok(exported.startsWith('AF6:'));
+  assert.ok(exported.startsWith('AF7:'));
   const decoded = decodeSave(exported);
   assert.equal(decoded.aether, s.aether);
   assert.equal(decoded.rift.maxZoneAll, 14);
@@ -378,7 +415,7 @@ test('legacy v1, v2, v3, v4, and v5 save states migrate forward to v6 without da
   };
 
   const migratedV1 = migrateSaveState(legacyV1);
-  assert.equal(migratedV1.version, 6);
+  assert.equal(migratedV1.version, 7);
   assert.equal(migratedV1.universe, 1);
   assert.equal(migratedV1.aether, 123456);
   assert.equal(migratedV1.tiers.length, 14, 'Should expand 2 legacy tiers to full 14-tier array');
@@ -404,7 +441,7 @@ test('legacy v1, v2, v3, v4, and v5 save states migrate forward to v6 without da
     grid: { cells: Array(25).fill(null), unlockedNodes: ['catalyst'], activeLoadout: 'idle' },
   };
   const migratedV2 = migrateSaveState(legacyV2);
-  assert.equal(migratedV2.version, 6);
+  assert.equal(migratedV2.version, 7);
   assert.equal(migratedV2.rift.sector, 'nebula');
   assert.equal(migratedV2.grid.thermalFlux, 0);
   assert.equal(migratedV2.grid.cells.length, 36);
@@ -434,7 +471,7 @@ test('legacy v1, v2, v3, v4, and v5 save states migrate forward to v6 without da
     eternity: { count: 2, essence: 15, totalEssence: 25, upgrades: { grid_expand_5: 1 }, spireCleared: false },
   };
   const migratedV3 = migrateSaveState(legacyV3);
-  assert.equal(migratedV3.version, 6);
+  assert.equal(migratedV3.version, 7);
   assert.equal(migratedV3.grid.cells.length, 36, 'v3 25-cell grid should expand to 36 cells');
   assert.equal(migratedV3.grid.cells[12], 'void_conduit');
   assert.equal(migratedV3.grid.cells[24], 'omega_relay');
@@ -479,7 +516,7 @@ test('legacy v1, v2, v3, v4, and v5 save states migrate forward to v6 without da
     transcendence: { count: 1, cores: 42, totalCores: 50, upgrades: { grid_expand_6: 1 }, omegaCleared: false },
   };
   const migratedV4 = migrateSaveState(legacyV4);
-  assert.equal(migratedV4.version, 6);
+  assert.equal(migratedV4.version, 7);
   assert.equal(migratedV4.universe, 1);
   assert.equal(migratedV4.u2, null);
   assert.equal(migratedV4.grid.cells[35], 'omega_core');
@@ -1412,7 +1449,7 @@ test('v5 -> v6 migration preserves U1 saves and enterUniverse2 performs one-way 
     seenTutorials: { focus: true, transcendence: true },
   };
   const m = migrateSaveState(legacyV5);
-  assert.equal(m.version, 6);
+  assert.equal(m.version, 7);
   assert.equal(m.universe, 1);
   assert.equal(m.u2, null);
   assert.equal(m.u1Legacy, null);
@@ -2491,8 +2528,8 @@ test('Shattered Continuum wall-coupled Enemy ATK stays strictly proportional to 
 
 test('Automated Tooltip & Copy Guardrails: single-source constants, non-empty descriptions, zero meta/internal jargon or broken templates', () => {
   const BANNED_COPY = [
-    { re: /\bU[12]\b/, label: 'internal U1/U2 shorthand' },
-    { re: /\bUniverse\s+(?:I|II|1|2)\b/i, label: 'internal Universe I/II name' },
+    { re: /\bU[123]\b/, label: 'internal U1/U2/U3 shorthand' },
+    { re: /\bUniverse\s+(?:I|II|III|1|2|3)\b/i, label: 'internal Universe I/II/III name' },
     { re: /\b90-day\b/i, label: 'meta 90-day horizon' },
     { re: /\b3-month\b/i, label: 'meta 3-month horizon' },
     { re: /\bthree-month\b/i, label: 'meta three-month horizon' },
@@ -2555,6 +2592,20 @@ test('Automated Tooltip & Copy Guardrails: single-source constants, non-empty de
     ['U2_PEARL_UPGRADES', U2_CONFIG.U2_PEARL_UPGRADES],
     ['U2_PEARL_MILESTONES', U2_CONFIG.U2_PEARL_MILESTONES],
     ['U2_CHALLENGES', U2_CONFIG.U2_CHALLENGES],
+    ['U3_TIERS', U3_CONFIG.U3_TIERS],
+    ['U3_BOSS_ARCHETYPES', U3_CONFIG.U3_BOSS_ARCHETYPES],
+    ['U3_SUPER_BOSSES', U3_CONFIG.U3_SUPER_BOSSES],
+    ['U3_GRID_NODES', Object.values(U3_CONFIG.U3_GRID_NODES)],
+    ['U3_ARMAMENTS', U3_CONFIG.U3_ARMAMENTS],
+    ['U3_CHASSIS', U3_CONFIG.U3_CHASSIS],
+    ['U3_WARDEN_DISCIPLINES', U3_CONFIG.U3_WARDEN_DISCIPLINES],
+    ['U3_WARDEN_TRAITS', U3_CONFIG.U3_WARDEN_TRAITS],
+    ['U3_PERKS', U3_CONFIG.U3_PERKS],
+    ['U3_TRIALS', U3_CONFIG.U3_TRIALS],
+    ['U3_CONDUIT_TILES', Object.values(U3_CONFIG.U3_CONDUIT_TILES)],
+    ['U3_CONDUIT_CORES', U3_CONFIG.U3_CONDUIT_CORES],
+    ['U3_ASTROLABE_BODIES', Object.values(U3_CONFIG.U3_ASTROLABE_BODIES)],
+    ['U3_ASTROLABE_CROWNS', U3_CONFIG.U3_ASTROLABE_CROWNS],
   ];
   for (const [colName, items] of configCollections) {
     assert.ok(Array.isArray(items) && items.length > 0, `${colName} must be non-empty`);
@@ -2602,4 +2653,374 @@ test('Automated Tooltip & Copy Guardrails: single-source constants, non-empty de
       if (m[2].trim()) assertCleanCopy(m[2], `${rel} setTip()`);
     }
   }
+});
+
+test('v6 -> v7 migration preserves U1 & U2 saves, enterUniverse3 transitions cleanly, and Save Clash ranks U3 above U2', () => {
+  const legacyV6 = {
+    version: 6,
+    universe: 2,
+    u2: {
+      rift: { zone: 200, maxZoneRun: 200, maxZoneAll: 200 },
+      reckoning: { count: 25, pearls: 1e18, totalPearls: 5e18, trueOmegaCleared: true },
+    },
+  };
+  const m = migrateSaveState(legacyV6);
+  assert.equal(m.version, 7);
+  assert.equal(m.universe, 2);
+  assert.equal(m.u3, null);
+  assert.equal(m.u2Legacy, null);
+  assert.equal(canEnterUniverse3(m), true);
+
+  // Cannot enter without Z200 cleared
+  const notReady = createInitialState(1000);
+  notReady.transcendence.omegaCleared = true;
+  enterUniverse2(notReady);
+  assert.equal(canEnterUniverse3(notReady), false);
+  assert.equal(enterUniverse3(notReady), false);
+
+  // Enter Sovereign Expanse
+  const u2Before = structuredClone(m);
+  assert.equal(enterUniverse3(m), true);
+  assert.equal(m.universe, 3);
+  assert.equal(canEnterUniverse3(m), false);
+  assert.equal(m.u2Legacy.maxZoneAll, 200);
+  assert.equal(getU3CurrentPhase(m.u3).phase, 19);
+
+  // Save Clash ranks Universe 3 strictly above Universe 2
+  const sig2 = getSaveProgressSignature(u2Before);
+  const sig3 = getSaveProgressSignature(m);
+  assert.ok(sig3.tier > sig2.tier, `Expected U3 tier (${sig3.tier}) > U2 tier (${sig2.tier})`);
+  assert.equal(isSaveRegression(m, u2Before), false);
+  assert.equal(isSaveRegression(u2Before, m), true);
+
+  // Compact AF7 save round-trip
+  m.u3.ascension.echoes = 420;
+  m.u3.ascension.totalEchoes = 420;
+  const encoded = encodeSave(m);
+  assert.ok(encoded.startsWith('AF7:'));
+  const decoded = decodeSave(encoded);
+  assert.equal(decoded.universe, 3);
+  assert.equal(decoded.u3.ascension.echoes, 420);
+});
+
+test('Sovereign Circuit: continuous Cryo/Pyro polarity (-18..+18), Meltdown (+19 / Warden Lv.20 -> +22), 16 nodes, 3 loadouts, & AFG3 codec', () => {
+  const s = createInitialState(1000);
+  s.transcendence.omegaCleared = true;
+  enterUniverse2(s);
+  s.u2.reckoning.trueOmegaCleared = true;
+  enterUniverse3(s);
+  s.u3.rift.maxZoneAll = 200;
+  s.u3.perks.grid_expand_5 = 1; // 5x5
+
+  // Cryo regime: 3 Cryo Cores (-12 Heat) -> Idle/Farm Forge, Dust, WardenXP, HP bonuses (0% Echo bonus, -ATK)
+  placeU3GridNode(s, 0, 'cryo_core');
+  placeU3GridNode(s, 1, 'cryo_core');
+  placeU3GridNode(s, 2, 'cryo_core');
+  const cryoEv = evaluateU3Grid(s);
+  assert.equal(cryoEv.netHeat, -12);
+  assert.equal(cryoEv.thermalRegime, 'cryo');
+  assert.equal(cryoEv.isMeltdown, false);
+  assert.ok(cryoEv.forgeMult > 1.4 && cryoEv.dustMult > 2.0 && cryoEv.wardenXpMult > 1.3 && cryoEv.hpMult > 2.0);
+  saveU3GridLoadout(s, 'farm');
+
+  // Temperate regime (|H| <= 2, peaking at H = 0): Echo Harvest (+65% Echoes + balanced stats)
+  placeU3GridNode(s, 3, 'pyro_furnace');
+  placeU3GridNode(s, 4, 'pyro_furnace');
+  placeU3GridNode(s, 5, 'pyro_furnace'); // -12 + 12 = 0 Heat!
+  const tempEv = evaluateU3Grid(s);
+  assert.equal(tempEv.netHeat, 0);
+  assert.equal(tempEv.thermalRegime, 'temperate');
+  assert.ok(tempEv.echoMult >= 1.60, 'Temperate H=0 must grant highest Echo Harvest bonus (+65%)');
+  saveU3GridLoadout(s, 'harvest');
+
+  // Pyro regime & Meltdown at +19 Heat
+  s.u3.grid.cells.fill(null);
+  placeU3GridNode(s, 0, 'pyro_furnace'); // +4
+  placeU3GridNode(s, 1, 'pyro_furnace'); // +4
+  placeU3GridNode(s, 2, 'pyro_furnace'); // +4
+  placeU3GridNode(s, 3, 'pyro_furnace'); // +4 -> +16 Pyro (safe!)
+  const pyroSafe = evaluateU3Grid(s);
+  assert.equal(pyroSafe.netHeat, 16);
+  assert.equal(pyroSafe.thermalRegime, 'pyro');
+  assert.equal(pyroSafe.isMeltdown, false);
+  assert.ok(pyroSafe.overkillBonus >= 2 && pyroSafe.attackSpeedMult > 1.2 && pyroSafe.superBossDmgMult > 1.2);
+  assert.ok(pyroSafe.echoMult < 0.75, 'Pyro must penalize Sovereign Echoes so Push != Harvest');
+
+  // Push to +19 Heat -> Meltdown at Warden Lv.0 (limit +19)
+  placeU3GridNode(s, 5, 'resonance_anchor'); // +3 -> +19 (MELTDOWN!)
+  const melt0 = evaluateU3Grid(s);
+  assert.equal(melt0.netHeat, 19);
+  assert.equal(melt0.isMeltdown, true);
+  assert.equal(melt0.thermalRegime, 'meltdown');
+  assert.ok(melt0.atkMult < pyroSafe.atkMult);
+
+  // Warden Lv.20 expands Meltdown threshold to +22 -> +19 is now safe Pyro!
+  s.u3.warden.level = 20;
+  const melt20 = evaluateU3Grid(s);
+  assert.equal(melt20.meltdownLimit, 22);
+  assert.equal(melt20.isMeltdown, false);
+  assert.equal(melt20.thermalRegime, 'pyro');
+
+  // Blueprint AFG3 round-trip & Loadout switch (no free passive Push cloning)
+  const bp = encodeU3GridBlueprint(s);
+  assert.ok(bp.startsWith('AFG3:5:'));
+  loadU3GridLoadout(s, 'farm');
+  assert.equal(evaluateU3Grid(s).thermalRegime, 'cryo');
+  loadU3GridLoadout(s, 'harvest');
+  assert.equal(evaluateU3Grid(s).thermalRegime, 'temperate');
+  const imp = importU3GridBlueprint(s, bp);
+  assert.equal(imp.ok, true);
+  assert.equal(imp.placed, 5);
+  assert.equal(evaluateU3Grid(s).netHeat, 19);
+});
+
+test('Sovereign Expanse: per-zone banked Echoes (r=1.08), 6 coprime bosses, Super-Bosses, Overkill, progressive perks, & Ascension telemetry', () => {
+  const s = createInitialState(1000);
+  s.transcendence.omegaCleared = true;
+  enterUniverse2(s);
+  s.u2.reckoning.trueOmegaCleared = true;
+  enterUniverse3(s);
+
+  // 6 Boss Archetypes are coprime with 5 & 25
+  const modsAt25 = [25, 50, 75, 100, 125, 150].map((z) => getU3BossArchetype(z).id);
+  assert.equal(new Set(modsAt25).size, 6, 'All 6 boss archetypes must appear across 6 consecutive Super-Bosses');
+  assert.equal(getU3SuperBoss(25).id, 'sb_025');
+  assert.equal(getU3SuperBoss(300).id, 'sb_300');
+
+  // Progressive perk visibility hides far-future perks at Z1
+  const visZ1 = getVisibleU3Perks(s);
+  assert.ok(visZ1.some((p) => p.id === 'forge_power'));
+  assert.ok(!visZ1.some((p) => p.id === 'eternal_crown'), 'Far-future Crown perks must stay hidden at Z1');
+
+  // Bank per-zone Echoes from Z15 -> Z25 with overpowered Constructs
+  s.u3.aether = 1e30;
+  s.u3.perks.combat_power = 25;
+  s.u3.perks.overkill_surge = 10;
+  buildU3Constructs(s, 30);
+  tick(s, 60);
+  assert.ok(s.u3.rift.maxZoneRun >= 25, `Expected Z25+ clear, got Z${s.u3.rift.maxZoneRun}`);
+  assert.equal(s.u3.superBossesCleared.sb_025, true, 'Super-Boss Z25 first-clear should unlock');
+  const bankedBeforeSwap = s.u3.ascension.bankedEchoes;
+  assert.ok(bankedBeforeSwap > 0, 'Should bank Sovereign Echoes on Z15+ boss clears');
+
+  // Swapping to an Echo-boosted grid AFTER clearing zones does NOT retroactively inflate bankedEchoes!
+  placeU3GridNode(s, 0, 'cryo_core');
+  placeU3GridNode(s, 1, 'cryo_core');
+  assert.equal(s.u3.ascension.bankedEchoes, bankedBeforeSwap, 'Banked Echoes must be immutable after zone clear');
+
+  // Sovereign Ascension claims bankedEchoes & records telemetry
+  const claimed = doSovereignAscension(s);
+  assert.equal(claimed, bankedBeforeSwap);
+  assert.equal(s.u3.ascension.echoes, bankedBeforeSwap);
+  assert.equal(s.u3.ascension.bankedEchoes, 0);
+  assert.equal(s.telemetry.pastCycles.echoes.length, 1);
+  assert.equal(buyU3Perk(s, 'forge_power'), true);
+});
+
+test('Prism Conduit & Stellar Astrolabe: 100% O(1) live-vs-offline parity, Eclipse Interference penalty, <=1.25x speed cap, & presets', () => {
+  const makeU3 = () => {
+    const s = createInitialState(1000);
+    s.transcendence.omegaCleared = true;
+    enterUniverse2(s);
+    s.u2.reckoning.trueOmegaCleared = true;
+    enterUniverse3(s);
+    s.u3.rift.maxZoneAll = 100; // unlocks both Conduit (Z30) & Astrolabe (Z65)
+    s.lastTickAt = 1000;
+    placeU3ConduitTile(s, 0, 'extractor');
+    placeU3ConduitTile(s, 1, 'condenser');
+    placeU3ConduitTile(s, 2, 'chiller');
+    placeU3ConduitTile(s, 3, 'refractor');
+    setU3AstrolabeRing(s, 0, { body: 'solar_core', gear: 'g1', startSlot: 0 });
+    setU3AstrolabeRing(s, 1, { body: 'gravity_well', gear: 'g2', startSlot: 6 }); // dynamic transit (g1 vs g2)
+    setU3AstrolabeRing(s, 2, { body: 'void_singularity', gear: 'g3', startSlot: 0 }); // dynamic transit (g3)
+    return s;
+  };
+
+  // 1. Live 1s ticks (3600s) vs single 1h offline jump -> exact O(1) parity!
+  const live = makeU3();
+  const offline = makeU3();
+  for (let i = 0; i < 3600; i++) tickU3(live, 1);
+  applyU3OfflineProgress(offline, 1000 + 3600 * 1000);
+
+  const lRatio = offline.u3.conduit.lumens / Math.max(1e-9, live.u3.conduit.lumens);
+  const hRatio = offline.u3.astrolabe.harmonics / Math.max(1e-9, live.u3.astrolabe.harmonics);
+  assert.ok(Math.abs(lRatio - 1) < 1e-6, `Conduit live/offline drift: ${lRatio}`);
+  assert.ok(Math.abs(hRatio - 1) < 1e-6, `Astrolabe live/offline drift: ${hRatio}`);
+
+  // 2. Dynamic-transit rule: same-gear locked rings produce ZERO Syzygy/Trine/Opposition pulses!
+  const lockedTest = makeU3();
+  setU3AstrolabeRing(lockedTest, 0, { body: 'solar_core', gear: 'g1', startSlot: 0 });
+  setU3AstrolabeRing(lockedTest, 1, { body: 'gravity_well', gear: 'g1', startSlot: 0 });
+  setU3AstrolabeRing(lockedTest, 2, { body: 'void_singularity', gear: 'g1', startSlot: 0 });
+  const evLocked = evaluateU3Astrolabe(lockedTest);
+  assert.equal(evLocked.syzygyCount, 0, 'Co-moving same-gear rings must produce 0 Syzygy pulses');
+  assert.equal(evLocked.trineCount, 0);
+  assert.equal(evLocked.oppositionCount, 0);
+
+  // 3. Solar + Lunar dynamic 0° Eclipse Interference penalty (distinct gears g1 vs g3)
+  const noEclipse = evaluateU3Astrolabe(live);
+  assert.equal(noEclipse.eclipseCount, 0);
+  setU3AstrolabeRing(live, 2, { body: 'lunar_prism', gear: 'g3', startSlot: 0 }); // crosses solar_core (g1) at 0°!
+  const withEclipse = evaluateU3Astrolabe(live);
+  assert.ok(withEclipse.eclipseCount > 0, 'Solar Core + Lunar Prism dynamic 0° transit must trigger Eclipse Interference');
+  assert.ok(withEclipse.harmonicsPerHr < noEclipse.harmonicsPerHr, 'Eclipse Interference must reduce Harmonics/hr');
+
+  // 3. Hard <= 1.25x minigame speed cap (and zero heat coupling!)
+  live.u3.perks.conduit_speed_1 = 5;
+  live.u3.perks.astrolabe_speed_1 = 5;
+  live.u3.warden.level = 40;
+  assert.ok(getU3ConduitSpeedMult(live.u3) <= 1.25 + 1e-9, 'Conduit speed must be hard-capped at 1.25x');
+  assert.ok(getU3AstrolabeSpeedMult(live.u3) <= 1.25 + 1e-9, 'Astrolabe speed must be hard-capped at 1.25x');
+
+  // 4. AFC3 & AFA3 preset round-trip + Core/Crown purchases
+  const cPreset = encodeU3ConduitPreset(live);
+  assert.ok(cPreset.startsWith('AFC3:4x3:'));
+  assert.equal(importU3ConduitPreset(offline, cPreset).ok, true);
+  const aPreset = encodeU3AstrolabePreset(live);
+  assert.ok(aPreset.startsWith('AFA3:3:'));
+  assert.equal(importU3AstrolabePreset(offline, aPreset).ok, true);
+  live.u3.conduit.lumens = 1e6;
+  live.u3.astrolabe.harmonics = 1e6;
+  assert.equal(buyU3ConduitCore(live, 'core_forge'), true);
+  assert.equal(buyU3AstrolabeCrown(live, 'crown_combat'), true);
+});
+
+test('computeU3Multipliers().breakdown exact product parity across forge, atk, hp, dust, and echo', () => {
+  const s = createInitialState(1000);
+  s.transcendence.omegaCleared = true;
+  enterUniverse2(s);
+  s.u2.reckoning.trueOmegaCleared = true;
+  enterUniverse3(s);
+  s.u3.rift.maxZoneAll = 180;
+  s.u3.perks.forge_power = 5;
+  s.u3.perks.combat_power = 4;
+  s.u3.perks.echo_amplifier = 3;
+  s.u3.perks.dust_harvester = 2;
+  s.u3.armaments.edge = 6;
+  s.u3.armaments.aegis = 5;
+  s.u3.armaments.siphon = 4;
+  s.u3.armaments.capacitor = 3;
+  s.u3.chassisTier = 3;
+  s.u3.warden.level = 16;
+  s.u3.conduit.cores.core_forge = 2;
+  s.u3.conduit.cores.core_combat = 2;
+  s.u3.astrolabe.crowns.crown_echo = 2;
+  s.u3.superBossesCleared.sb_025 = true;
+  s.u3.superBossesCleared.sb_150 = true;
+  placeU3GridNode(s, 0, 'pyro_furnace');
+  placeU3GridNode(s, 1, 'echo_collector');
+
+  const m = computeU3Multipliers(s);
+  const prod = (arr) => arr.reduce((a, x) => a * x.value, 1.0);
+  const relErr = (a, b) => Math.abs(a - b) / Math.max(1e-12, Math.abs(b));
+
+  assert.ok(relErr(prod(m.breakdown.forge), m.forgeMult) < 1e-12, 'forge breakdown product mismatch');
+  assert.ok(relErr(prod(m.breakdown.atk), m.atkMult) < 1e-12, 'atk breakdown product mismatch');
+  assert.ok(relErr(prod(m.breakdown.hp), m.hpMult) < 1e-12, 'hp breakdown product mismatch');
+  assert.ok(relErr(prod(m.breakdown.dust), m.dustMult) < 1e-12, 'dust breakdown product mismatch');
+  assert.ok(relErr(prod(m.breakdown.echo), m.echoMult) < 1e-12, 'echo breakdown product mismatch');
+});
+
+test('Immediate Relic Nebula exit resets to Cell 1 with fresh full enemy HP across all 3 Continua', () => {
+  // 1. First Continuum
+  const s1 = createInitialState(1000);
+  s1.milestones.riftUnlocked = true;
+  s1.rift.constructs = 5;
+  s1.rift.zone = 12;
+  s1.rift.cell = 7;
+  assert.equal(setSector(s1, 'nebula'), 'applied');
+  s1.rift.enemyHp = s1.rift.enemyMaxHp * 0.4;
+  assert.equal(setSector(s1, 'core'), 'applied');
+  assert.equal(s1.rift.sector, 'core');
+  assert.equal(s1.rift.pendingSector, null);
+  assert.equal(s1.rift.cell, 1);
+  assert.equal(s1.rift.enemyHp, s1.rift.enemyMaxHp);
+
+  // 2. Shattered Continuum
+  const s2 = createInitialState(1000);
+  s2.transcendence.omegaCleared = true;
+  enterUniverse2(s2);
+  s2.u2.rift.constructs = 5;
+  s2.u2.rift.zone = 18;
+  s2.u2.rift.cell = 11;
+  assert.equal(setU2Sector(s2, 'nebula'), 'applied');
+  s2.u2.rift.enemyHp = s2.u2.rift.enemyMaxHp * 0.3;
+  assert.equal(setU2Sector(s2, 'breach'), 'applied');
+  assert.equal(s2.u2.rift.sector, 'breach');
+  assert.equal(s2.u2.rift.pendingSector, null);
+  assert.equal(s2.u2.rift.cell, 1);
+  assert.equal(s2.u2.rift.enemyHp, s2.u2.rift.enemyMaxHp);
+
+  // 3. Sovereign Expanse
+  const s3 = createInitialState(1000);
+  s3.transcendence.omegaCleared = true;
+  enterUniverse2(s3);
+  s3.u2.reckoning.trueOmegaCleared = true;
+  enterUniverse3(s3);
+  s3.u3.rift.constructs = 5;
+  s3.u3.rift.zone = 22;
+  s3.u3.rift.cell = 14;
+  assert.equal(setU3Sector(s3, 'nebula'), 'applied');
+  s3.u3.rift.enemyHp = s3.u3.rift.enemyMaxHp * 0.25;
+  assert.equal(setU3Sector(s3, 'core'), 'applied');
+  assert.equal(s3.u3.rift.sector, 'core');
+  assert.equal(s3.u3.rift.pendingSector, null);
+  assert.equal(s3.u3.rift.cell, 1);
+  assert.equal(s3.u3.rift.enemyHp, s3.u3.rift.enemyMaxHp);
+});
+
+test('Drop, Boss XP, and Boss Mechanics breakdown helpers match live combat formulas across all 3 Continua', () => {
+  // 1. First Continuum (Relic Shards)
+  const s1 = createInitialState(1000);
+  s1.milestones.riftUnlocked = true;
+  s1.rift.zone = 25;
+  s1.rift.cell = CONFIG.BALANCE.cellsPerZone; // Boss
+  const m1 = computeMultipliers(s1);
+  const bd1 = getRelicDropBreakdown(s1, m1);
+  const expectedRelic = (1 + 25 * 0.7) * 3.5 * m1.lootMult;
+  assert.ok(Math.abs(bd1.total - expectedRelic) < 1e-9, 'First Continuum Relic breakdown must match live drop');
+  assert.equal(bd1.isBoss, true);
+  assert.ok(bd1.rows.length >= 3);
+
+  // 2. Shattered Continuum (Void Dust + Sentinel Boss XP + Boss Traits)
+  const s2 = createInitialState(1000);
+  s2.transcendence.omegaCleared = true;
+  enterUniverse2(s2);
+  s2.u2.rift.zone = 52;
+  s2.u2.rift.cell = U2_CONFIG.U2_BALANCE.cellsPerZone;
+  s2.u2.rift.maxZoneRun = 51;
+  const m2 = computeU2Multipliers(s2);
+  const bd2 = getU2DropBreakdown(s2, m2);
+  const e2 = getU2EnemyStats(s2);
+  const expectedDust2 =
+    (1.5 + Math.pow(52, 1.45) * 0.40) *
+    Math.pow(1.075, 52 - 40) *
+    3.5 *
+    (e2.archetype?.lootMult || 1) *
+    m2.dustMult;
+  const expectedXp2 = getU2SentinelBossXp(s2, 52, m2) * (e2.archetype?.xpMult || 1);
+  assert.ok(Math.abs(bd2.dust.total - expectedDust2) / expectedDust2 < 1e-12, 'U2 Dust breakdown mismatch');
+  assert.ok(Math.abs(bd2.sentinelXp.total - expectedXp2) / expectedXp2 < 1e-12, 'U2 Sentinel XP breakdown mismatch');
+  assert.equal(bd2.sentinelXp.firstClearAvailable, true);
+  assert.ok(bd2.bossTraits.name.length > 0);
+
+  // 3. Sovereign Expanse (Sovereign Dust + Banked Echoes + Warden XP + Boss/Super-Boss Traits)
+  const s3 = createInitialState(1000);
+  s3.transcendence.omegaCleared = true;
+  enterUniverse2(s3);
+  s3.u2.reckoning.trueOmegaCleared = true;
+  enterUniverse3(s3);
+  s3.u3.rift.zone = 75; // Super-Boss Orryx (thorns + regen)
+  s3.u3.rift.cell = U3_CONFIG.U3_BALANCE.cellsPerZone;
+  s3.u3.rift.lastEchoZone = 74;
+  const m3 = computeU3Multipliers(s3);
+  const bd3 = getU3DropBreakdown(s3, m3);
+  const expectedDust3 = Math.max(1, Math.floor(Math.pow(1.22, 74) * 12 * m3.dustMult));
+  assert.equal(bd3.dust.total, expectedDust3, 'U3 Dust breakdown must match live floor drop');
+  assert.equal(bd3.echoes.total, getU3ZoneEchoReward(s3, 75, m3), 'U3 Echo breakdown must match getU3ZoneEchoReward');
+  assert.equal(bd3.echoes.alreadyBanked, false);
+  assert.ok(Math.abs(bd3.wardenXp.total - getU3WardenBossXp(s3, 75, m3)) < 1e-9, 'U3 Warden XP breakdown mismatch');
+  assert.equal(bd3.wardenXp.firstClearAvailable, true);
+  assert.ok(bd3.bossTraits.superBossName.includes('Orryx'), 'Z75 must surface Super-Boss Orryx');
+  assert.ok(bd3.bossTraits.thornsPct > 0 && bd3.bossTraits.regenPct > 0, 'Z75 Super-Boss must expose thorns & regen');
 });

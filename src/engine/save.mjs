@@ -45,7 +45,24 @@ function fromBase64Url(b64) {
 
 export function encodeSave(state) {
   let toSerialize = state;
-  if (state && state.universe === 2 && state.u2) {
+  if (state && state.universe === 3 && state.u3) {
+    // Compact dead earlier Continuum fields when in The Sovereign Expanse
+    toSerialize = {
+      version: state.version,
+      createdAt: state.createdAt,
+      lastTickAt: state.lastTickAt,
+      totalPlayTime: state.totalPlayTime,
+      universe: 3,
+      u1Legacy: state.u1Legacy || null,
+      u2Legacy: state.u2Legacy || null,
+      u3: state.u3,
+      settings: state.settings,
+      seenTutorials: state.seenTutorials,
+      log: Array.isArray(state.log) ? state.log.slice(-20) : [],
+      ...(state._saveSeq !== undefined ? { _saveSeq: state._saveSeq } : {}),
+      ...(state._saveTabId !== undefined ? { _saveTabId: state._saveTabId } : {}),
+    };
+  } else if (state && state.universe === 2 && state.u2) {
     // Compact dead First Continuum fields when in The Shattered Continuum;
     // mergeWithDefaults() safely re-hydrates defaults on load if anything inspects them.
     toSerialize = {
@@ -112,7 +129,11 @@ function parseCookies(cookieStr) {
  * on spending or resets) plus lifetime maxZoneAll as a monotonic tie-breaker.
  */
 export function getSaveProgressSignature(state) {
-  const universe = state?.universe === 2 ? 2 : 1;
+  const universe = state?.universe === 3 ? 3 : state?.universe === 2 ? 2 : 1;
+  const u3 = state?.u3;
+  const u3Echoes = Number(u3?.ascension?.totalEchoes) || 0;
+  const u3Aether = Number(u3?.totalAetherAll) || 0;
+  const u3MaxZoneAll = Number(u3?.rift?.maxZoneAll) || 0;
   const u2 = state?.u2;
   const u2Pearls = Number(u2?.reckoning?.totalPearls) || 0;
   const u2Prisms = Number(u2?.fracture?.totalPrisms) || 0;
@@ -132,7 +153,19 @@ export function getSaveProgressSignature(state) {
   let label = 'Lifetime Aether';
   let value = aether;
 
-  if (universe === 2) {
+  if (universe === 3) {
+    if (u3Echoes > 0) {
+      tier = 10;
+      key = 'u3_echoes';
+      label = 'Sovereign Echoes';
+      value = u3Echoes;
+    } else {
+      tier = 9;
+      key = 'u3_aether';
+      label = 'Sovereign Aether';
+      value = u3Aether;
+    }
+  } else if (universe === 2) {
     if (u2Pearls > 0) {
       tier = 8;
       key = 'u2_pearls';
@@ -182,7 +215,8 @@ export function getSaveProgressSignature(state) {
     key,
     label,
     value,
-    maxZoneAll: universe === 2 ? u2MaxZoneAll : maxZoneAll,
+    maxZoneAll: universe === 3 ? u3MaxZoneAll : universe === 2 ? u2MaxZoneAll : maxZoneAll,
+    u3MaxZoneAll,
     u2MaxZoneAll,
     u1MaxZoneAll: maxZoneAll,
     totals: { aether, shards, chronons, essence, cores, u2Aether, u2Shards, u2Prisms, u2Pearls },

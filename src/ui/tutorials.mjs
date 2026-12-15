@@ -173,4 +173,74 @@ export const TUTORIALS = {
       'Conquer the final Resonance Walls and Shattered Trials on your ascent to Astral Zone 200: The True Omega!',
     ],
   },
+  u3_exile: {
+    id: 'u3_exile',
+    icon: '♛',
+    title: 'Welcome to The Sovereign Expanse',
+    subtitle: '300 Zones · 12 Named Super-Bosses · Per-Zone Banked Echoes',
+    wikiPhase: 19,
+    summary:
+      'You have crossed the Sovereign Gate! Battle through 300 Zones across 8 Phases, forging 14 Sovereign Tiers, 5 Armaments, Mk.I–Mk.V Chassis Evolutions, and leveling your permanent Sovereign Warden.',
+    tips: [
+      'Every 25th Zone houses a Named Super-Boss with unique multi-effect mechanics and permanent first-clear unlocks (Conduit expansions, Astrolabe rings, Matrix tiers, and Multi-Zone Overkill).',
+      'Sovereign Echoes are banked immediately on every Zone Boss clear from Zone 15 onward — wear your Echo Harvest layout during dedicated Echo runs!',
+      'Swap Sovereign Warden Disciplines (Executioner, Aegis-Bearer, Harvester) anytime to counter the 6 rotating Boss Archetypes.',
+    ],
+  },
+  u3_grid: {
+    id: 'u3_grid',
+    icon: '⬡',
+    title: '3-Regime Sovereign Circuit',
+    subtitle: 'Cryo (-18..-3) · Temperate (-2..+2) · Pyro (+3..+18) & 16 Complex Nodes',
+    wikiPhase: 19,
+    summary:
+      'Your Sovereign Circuit features 3 distinct thermal regimes: Cryo (-3..-18) for Idle/Farm (Forge, Dust, Warden XP, HP), Temperate (-2..+2, peaking at 0) for peak Echo Harvest (+65% Echoes + balanced stats), and Pyro (+3..+18) for Push Combat (+85% ATK, +40% AtkSpd, +35% Super-Boss, +Overkill at the cost of Echoes)!',
+    tips: [
+      'Engineer exact 0 Heat (|H| <= 2) for your Echo Harvest loadout — Temperate is the strongest regime for banking Sovereign Echoes!',
+      'Push Pyro (+18, or +21 with Warden Lv.20) to shatter walls and Super-Bosses, and stay below Meltdown (+19 / +22) which halves Forge & Combat.',
+      'Save all 3 distinct Loadouts (Push, Farm/Idle, and Echo Harvest) and export/import layouts with AFG3 blueprint codes.',
+    ],
+  },
+  u3_conduit: {
+    id: 'u3_conduit',
+    icon: '◈',
+    title: 'Harmonic Prism Conduit Unlocked',
+    subtitle: 'Snaking Beam Chamber & Permanent Harmonic Cores (Zone 30+)',
+    wikiPhase: 20,
+    summary:
+      'Route a luminous beam through the snaking chamber to distill Lumens continuously — even offline with 100% exact parity! Spend Distilled Lumens on permanent Harmonic Core multipliers.',
+    tips: [
+      'Place Lumen Extractors early along the path, Corner Refractors on bend cells (↱), and a Resonance Sink on the terminal cell (◎).',
+      'Keep Chamber Heat <= 0 with Cryo Chillers (-4 base Heat plus -1 per 2 tile levels) — every +1 excess Heat applies an uncapped 0.75^Heat (-25%) throttle!',
+      'Mix all 7 tile types (including Prism Catalysts for distinct-tile bonuses) and defeat the Z50, Z125, and Z200 Super-Bosses to expand from 4×3 to 6×5!',
+    ],
+  },
+  u3_astrolabe: {
+    id: 'u3_astrolabe',
+    icon: '☉',
+    title: 'The Stellar Astrolabe Unlocked',
+    subtitle: 'Concentric Orbital Clockwork & Celestial Crowns (Zone 65+)',
+    wikiPhase: 21,
+    summary:
+      'Configure concentric orbital rings, distinct discrete gear ratios, and unique Celestial Bodies to trigger dynamic transit 0° Syzygy, 120° Trine, and 180° Opposition alignment pulses — generating Stellar Harmonics for permanent Celestial Crowns.',
+    tips: [
+      'Dynamic Transit: alignment pulses only fire between rings on DIFFERENT gear ratios (co-moving rings locked on the same gear never pass each other!).',
+      'Each Celestial Body is unique (max 1 copy across all rings) — avoid aligning Solar Core and Lunar Prism at 0° on the same step, which triggers Eclipse Interference!',
+      'Defeat the Zone 75, 150, and 225 Super-Bosses to unlock Rings 4, 5, and 6!',
+    ],
+  },
+  u3_ascension: {
+    id: 'u3_ascension',
+    icon: '✦',
+    title: 'Sovereign Ascension Unlocked',
+    subtitle: 'Per-Zone Banked Echoes, Progressive Perks & 8 Sovereign Trials',
+    wikiPhase: 19,
+    summary:
+      'Ascend to claim your banked Sovereign Echoes and invest them in 36 deep Sovereign Perks! Far-future Perks reveal progressively as you defeat Super-Bosses, complete Sovereign Trials, and level your minigames.',
+    tips: [
+      'Alternate between Cryo Echo Harvest runs (to bank huge Sovereign Echoes) and Pyro Push runs (to conquer Super-Bosses and unlock new Perks).',
+      'Prioritize timely Automation Perks (Auto-Forge, Auto-Armaments, Auto-Chassis, Auto-Loadout, Auto-Perks) as they reveal.',
+      'Conquer all 8 Sovereign Trials for massive permanent Forge, Combat, Echo, and Minigame multipliers!',
+    ],
+  },
 };

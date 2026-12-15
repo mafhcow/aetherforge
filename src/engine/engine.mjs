@@ -48,6 +48,7 @@ import {
   getConstructCost,
   getConstructStats,
   getEnemyStats,
+  getRelicDropBreakdown,
   getRelicUpgradeCost,
   getSector,
   setSector,
@@ -140,6 +141,7 @@ import {
   setU2AutoArmamentMode,
   getU2ConstructStats,
   getU2EnemyStats,
+  getU2DropBreakdown,
   buildU2Constructs,
   setU2Stance,
   setU2Sector,
@@ -171,6 +173,14 @@ import {
   applyU2OfflineProgress,
 } from './u2Engine.mjs';
 import {
+  tickU3,
+  applyU3OfflineProgress,
+} from './u3Engine.mjs';
+export * from './u3Grid.mjs';
+export * from './u3Conduit.mjs';
+export * from './u3Astrolabe.mjs';
+export * from './u3Engine.mjs';
+import {
   TELEMETRY_MAX_CYCLE_POINTS,
   TELEMETRY_MAX_PAST_CYCLES,
   TELEMETRY_LAYERS,
@@ -188,6 +198,9 @@ import {
 
 export function getUnlockedTelemetryLayers(state) {
   if (!state) return [TELEMETRY_LAYERS[1][0]];
+  if (state.universe === 3 && state.u3) {
+    return [TELEMETRY_LAYERS[3][0]];
+  }
   if (state.universe === 2 && state.u2) {
     const u2 = state.u2;
     const z = u2.rift?.maxZoneAll || 0;
@@ -225,6 +238,11 @@ export function getPrestigeMetricForLayer(state, layerKey = 'auto') {
     const unlocked = getUnlockedTelemetryLayers(state);
     layerKey = unlocked[unlocked.length - 1].key;
   }
+  if (state.universe === 3 && state.u3) {
+    const runHrs = Math.max(10 / 3600, (state.u3.runTime || 0) / 3600);
+    const p = state.u3.ascension?.bankedEchoes || 0;
+    return { layer: 'echoes', label: 'Sovereign Echoes', pending: p, perHr: p / runHrs };
+  }
   if (state.universe === 2 && state.u2) {
     const runHrs = Math.max(10 / 3600, (state.u2.runTime || 0) / 3600);
     if (layerKey === 'pearls') {
@@ -256,7 +274,7 @@ export function getPrestigeMetricForLayer(state, layerKey = 'auto') {
 }
 
 export function getCycleMetricForLayer(state, layerKey = 'auto') {
-  const u = state?.universe === 2 ? 2 : 1;
+  const u = state?.universe === 3 ? 3 : state?.universe === 2 ? 2 : 1;
   const unlocked = getUnlockedTelemetryLayers(state);
   const resolvedKey =
     layerKey && layerKey !== 'auto' && unlocked.some((l) => l.key === layerKey)
@@ -382,6 +400,7 @@ export {
   getConstructCost,
   getConstructStats,
   getEnemyStats,
+  getRelicDropBreakdown,
   getRelicUpgradeCost,
   getSector,
   setSector,
@@ -468,6 +487,7 @@ export {
   setU2AutoArmamentMode,
   getU2ConstructStats,
   getU2EnemyStats,
+  getU2DropBreakdown,
   buildU2Constructs,
   setU2Stance,
   setU2Sector,
@@ -875,6 +895,10 @@ function tickSingleStep(state, rawDt) {
  */
 export function tick(state, dtSeconds) {
   if (!Number.isFinite(dtSeconds) || dtSeconds <= 0) return;
+  if (state?.universe === 3) {
+    tickU3(state, dtSeconds);
+    return;
+  }
   if (state?.universe === 2) {
     tickU2(state, dtSeconds);
     return;
@@ -896,6 +920,9 @@ export function tick(state, dtSeconds) {
 }
 
 export function applyOfflineProgress(state, now = Date.now()) {
+  if (state?.universe === 3) {
+    return applyU3OfflineProgress(state, now);
+  }
   if (state?.universe === 2) {
     return applyU2OfflineProgress(state, now);
   }

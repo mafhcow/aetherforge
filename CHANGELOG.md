@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-15
+
+### Added
+- **Enriched Combat Breakdown Modal (All 3 Continua)**: Added engine-derived Drop, Boss XP, and Active Boss Mechanics breakdown sections (`getRelicDropBreakdown`, `getU2DropBreakdown`, `getU3DropBreakdown`) to the Combat Breakdown modal across the First Continuum (Relic Shards), Shattered Continuum (Void Dust, first-clear Astral Sentinel XP, Boss Archetype mechanics & Mitigation), and The Sovereign Expanse (Sovereign Dust, per-zone Banked Echoes, first-clear Sovereign Warden XP, Boss/Super-Boss Armor/Thorns/Regen/Ramp, Mitigation & Overkill threshold) with zero duplicated UI math.
+- **Part 3 — The Sovereign Expanse (Phases XIX–XXVI, Zones 1–300)**: Unlocked via a one-way **Sovereign Gate** after clearing Shattered Continuum Zone 200 (forward-only Save Schema `v6 → v7` migration), introducing:
+  - **Single Deep Prestige Layer (*Sovereign Ascension*) & Per-Zone Banked Echoes**: Bank Sovereign Echoes on every Zone Boss clear (`r = 1.08`, making dedicated Temperate Echo Harvest runs ~5.8× stronger than final-zone loadout swapping), backed by 36 progressive-disclosure **Sovereign Perks** and 8 **Sovereign Trials**.
+  - **3-Regime Thermal Resonance Circuit (`4×4 → 7×7`)**: Distinct **Pyro (`+3..+18`/`+21`)** Push, **Temperate (`|H| ≤ 2`, peaking at `H = 0`)** Echo Harvest (`+65%` Echoes), and **Cryo (`-3..-18`)** Idle/Farm (`+85%` Forge & Dust, `+65%` Warden XP, `+55%` HP) regimes (+Meltdown guard), 16 complex spatial nodes, 3 loadouts (`Push`, `Farm`, `Harvest`) with Auto-Loadout Swap, and `AFG3:` blueprints.
+  - **6 Coprime Boss Archetypes, 12 Named Super-Bosses (`Z25..Z300`), Overkill & Sovereign Warden**: 14 Sovereign Forge Tiers (`S1–S14`), 5 Sovereign Armaments (`Balanced`/`Offense`/`Defense`/`Echo`), Chassis `Mk.I–Mk.V`, Overkill & Multi-Zone Overkill, and the permanent **Sovereign Warden** (3 swappable Disciplines + 8 Milestone Traits).
+  - **Two Persistent Interactive Minigames**: **Harmonic Prism Conduit** (`Z30+`, `4×3 → 6×5` snaking optical chamber, uncapped exponential `0.75^Heat` thermal management, 7/7 diverse tiles, 5 Harmonic Cores, `AFC3:` presets) and **The Stellar Astrolabe** (`Z65+`, animated SVG `3 → 6`-ring orbital clockwork with dynamic-transit alignments & unique Celestial Bodies, 5 Celestial Crowns, `AFA3:` presets).
+  - **Codex Wiki Expansion (26 Phases, `I–XXVI`) & 6-Profile Simulator (`sim/u3_sim.mjs`)**: Expanded the spoiler-gated Codex Wiki with 5 Sovereign Expanse guides, 14 live `u3Config.mjs` reference tables, and 20 `extraDeep` solver-optimized `AFG3:` / `AFC3:` / `AFA3:` blueprints with one-click Copy Blueprint buttons, calibrated with genuine Construct survival pressure (`enemyAtkHpRatio = 0.0045` across all 6 Boss Archetypes & Super-Bosses) and a Thorns-aware / ATK-aware high-level bot (`76.42d` on Standard 2h, `19.67d–116.50d` strictly monotonic across all 6 cadences, every `Std 2h` phase `≤ 13.58d`, 0 anomalies).
+
 ## [2.4.1] - 2026-12-14
 
 ### Fixed
@@ -255,7 +266,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v2.4.1...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v3.0.0...HEAD
+[3.0.0]: https://github.com/mafhcow/aetherforge/compare/v2.4.1...v3.0.0
 [2.4.1]: https://github.com/mafhcow/aetherforge/compare/v2.4.0...v2.4.1
 [2.4.0]: https://github.com/mafhcow/aetherforge/compare/v2.3.3...v2.4.0
 [2.3.3]: https://github.com/mafhcow/aetherforge/compare/v2.3.2...v2.3.3

@@ -28,6 +28,42 @@
   color: #f3e8ff;
 }
 
+#phase-pills .chip.u3-pill {
+  border-color: rgba(245, 158, 11, 0.42);
+  color: #fde68a;
+}
+
+#phase-pills .chip.u3-pill.active {
+  background: rgba(245, 158, 11, 0.24);
+  border-color: rgba(251, 191, 36, 0.85);
+  color: #fef3c7;
+}
+
+.astrolabe-ring-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.astrolabe-ring-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(251, 191, 36, 0.28);
+  background: rgba(251, 191, 36, 0.06);
+  font-size: 0.78rem;
+}
+
+.astrolabe-ring-meta {
+  font-size: 0.72rem;
+  color: var(--muted, #94a3b8);
+  font-variant-numeric: tabular-nums;
+}
+
 .wiki-layout {
   display: grid;
   grid-template-columns: 260px 1fr;

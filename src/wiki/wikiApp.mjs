@@ -32,9 +32,26 @@ import {
   U2_BOSS_ARCHETYPES,
   U2_SENTINEL_STANCES,
 } from '../engine/u2Config.mjs';
+import {
+  U3_TIERS,
+  U3_ARMAMENTS,
+  U3_CHASSIS,
+  U3_BOSS_ARCHETYPES,
+  U3_SUPER_BOSSES,
+  U3_WARDEN_DISCIPLINES,
+  U3_WARDEN_TRAITS,
+  U3_GRID_NODES,
+  U3_PERKS,
+  U3_TRIALS,
+  U3_CONDUIT_TILES,
+  U3_CONDUIT_CORES,
+  U3_ASTROLABE_BODIES,
+  U3_ASTROLABE_CROWNS,
+} from '../engine/u3Config.mjs';
 import { formatNumber, formatDuration } from '../engine/format.mjs';
 import { encodeGridBlueprint, getThermalCap } from '../engine/grid.mjs';
 import { encodeU2GridBlueprint } from '../engine/u2Grid.mjs';
+import { evaluateU3Grid } from '../engine/u3Grid.mjs';
 import { getCurrentPhase } from '../engine/engine.mjs';
 import { loadFromCookies } from '../engine/save.mjs';
 import { PHASES, WIKI_TOPICS } from './wikiData.mjs';
@@ -80,16 +97,152 @@ function u2PhaseForUnlockZone(zone) {
   return 11;
 }
 
+function u3PhaseForUnlockZone(zone) {
+  if (zone >= 276) return 26;
+  if (zone >= 241) return 25;
+  if (zone >= 196) return 24;
+  if (zone >= 151) return 23;
+  if (zone >= 106) return 22;
+  if (zone >= 66) return 21;
+  if (zone >= 31) return 20;
+  return 19;
+}
+
+function formatU3PerkUnlock(req) {
+  if (!req || req.type === 'always') return 'Start';
+  if (req.type === 'zone') return `Clear Z${req.value}`;
+  if (req.type === 'ascensions') return `${req.value} Ascension${req.value === 1 ? '' : 's'}`;
+  if (req.type === 'superBoss') {
+    const sb = U3_SUPER_BOSSES.find((b) => b.id === req.value);
+    return sb ? `Defeat Z${sb.zone} Super-Boss` : `Super-Boss`;
+  }
+  if (req.type === 'trial') {
+    const tr = U3_TRIALS.find((t) => t.id === req.value);
+    return tr ? `Clear ${tr.name.replace('Sovereign Trial: ', '')}` : 'Sovereign Trial';
+  }
+  if (req.type === 'conduitTier') return `Conduit Core Lv.${req.value}+`;
+  if (req.type === 'astrolabeCrown') return `Astrolabe Crown Lv.${req.value}+`;
+  return 'Progression';
+}
+
+function u3PhaseForPerk(perk) {
+  const req = perk.unlockReq;
+  if (!req || req.type === 'always' || req.type === 'ascensions') return 19;
+  if (req.type === 'zone') return u3PhaseForUnlockZone(req.value);
+  if (req.type === 'superBoss') {
+    const sb = U3_SUPER_BOSSES.find((b) => b.id === req.value);
+    return sb ? u3PhaseForUnlockZone(sb.zone) : 19;
+  }
+  if (req.type === 'trial') {
+    const tr = U3_TRIALS.find((t) => t.id === req.value);
+    return tr ? u3PhaseForUnlockZone(tr.unlockZone) : 20;
+  }
+  if (req.type === 'conduitTier') return 20;
+  if (req.type === 'astrolabeCrown') return 21;
+  return 19;
+}
+
 function buildCircuitCard(circuit) {
+  // Minigame 1: Harmonic Prism Conduit preset card (AFC3)
+  if (circuit.kind === 'conduit') {
+    const cols = circuit.cols;
+    const rows = circuit.rows;
+    const blueprint = circuit.blueprint;
+    const cellHtml = circuit.cells
+      .map((id) => {
+        const tile = id ? U3_CONDUIT_TILES[id] : null;
+        if (!tile) return `<div class="circuit-cell empty" title="Empty chamber cell">·</div>`;
+        const shortName = tile.name.split(' ').slice(-1)[0];
+        const heatStr = tile.heat > 0 ? `+${tile.heat}` : `${tile.heat}`;
+        return `
+          <div class="circuit-cell filled" style="border-color:${tile.color}55;background:${tile.color}14" title="${tile.name} (Heat ${heatStr}) — ${tile.desc}">
+            <span class="circuit-sym" style="color:${tile.color}">${tile.symbol}</span>
+            <span class="circuit-lbl">${shortName}</span>
+            <span class="circuit-heat ${tile.heat < 0 ? 'cool' : tile.heat > 0 ? 'warm' : ''}">${heatStr}</span>
+          </div>
+        `;
+      })
+      .join('');
+    return `
+      <div class="circuit-card">
+        <div class="circuit-card-head">
+          <div>
+            <div class="circuit-title">${circuit.name}</div>
+            <div class="circuit-meta">
+              <span class="circuit-role">${circuit.role}</span>
+              <span class="circuit-badge cool">✦ ${cols}×${rows} Chamber</span>
+            </div>
+          </div>
+          <button class="btn-ghost circuit-copy-btn" data-copy-blueprint="${blueprint}" title="Copy AFC3 preset to paste into the Harmonic Prism Conduit">📋 Copy Blueprint</button>
+        </div>
+        <p class="circuit-note">${circuit.note}</p>
+        <div class="circuit-mini-grid dim-${cols}" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">
+          ${cellHtml}
+        </div>
+      </div>
+    `;
+  }
+
+  // Minigame 2: The Stellar Astrolabe preset card (AFA3)
+  if (circuit.kind === 'astrolabe') {
+    const blueprint = circuit.blueprint;
+    const ringsHtml = circuit.rings
+      .map((r, idx) => {
+        const body = U3_ASTROLABE_BODIES[r.body];
+        const color = body ? body.color : '#fbbf24';
+        const sym = body ? body.symbol : '◎';
+        const name = body ? body.name : r.body;
+        const desc = body ? body.desc : '';
+        return `
+          <div class="astrolabe-ring-chip" style="border-color:${color}55;background:${color}14" title="${name} — ${desc}">
+            <span><strong style="color:${color}">${sym} R${idx + 1}</strong> ${name}</span>
+            <span class="astrolabe-ring-meta">${r.gear.toUpperCase()} · Slot ${r.slot}</span>
+          </div>
+        `;
+      })
+      .join('');
+    return `
+      <div class="circuit-card">
+        <div class="circuit-card-head">
+          <div>
+            <div class="circuit-title">${circuit.name}</div>
+            <div class="circuit-meta">
+              <span class="circuit-role">${circuit.role}</span>
+              <span class="circuit-badge cool">✦ ${circuit.rings.length} Rings</span>
+            </div>
+          </div>
+          <button class="btn-ghost circuit-copy-btn" data-copy-blueprint="${blueprint}" title="Copy AFA3 preset to paste into The Stellar Astrolabe">📋 Copy Blueprint</button>
+        </div>
+        <p class="circuit-note">${circuit.note}</p>
+        <div class="astrolabe-ring-list">${ringsHtml}</div>
+      </div>
+    `;
+  }
+
   const dim = circuit.dim;
+  const isU3 = circuit.universe === 3;
   const isU2 = circuit.universe === 2;
-  const nodeCatalog = isU2 ? U2_GRID_NODES : GRID_NODES;
-  const blueprint = isU2
-    ? encodeU2GridBlueprint(circuit.cells, dim)
-    : encodeGridBlueprint(circuit.cells, dim);
+  const nodeCatalog = isU3 ? U3_GRID_NODES : isU2 ? U2_GRID_NODES : GRID_NODES;
+  const blueprint = circuit.blueprint || (isU3
+    ? `AFG3:${dim}:${circuit.cells.map((c) => c || '').join(',')}`
+    : isU2
+      ? encodeU2GridBlueprint(circuit.cells, dim)
+      : encodeGridBlueprint(circuit.cells, dim));
 
   let heatBadge = '';
-  if (isU2) {
+  if (isU3) {
+    const evalCtx = circuit.wardenLevel ? { warden: { level: circuit.wardenLevel } } : null;
+    const ev = evaluateU3Grid(evalCtx, circuit.cells, dim);
+    const netHeat = ev.netHeat;
+    const netStr = netHeat > 0 ? `+${netHeat}` : `${netHeat}`;
+    heatBadge = ev.isMeltdown
+      ? `<span class="circuit-badge hot">⚠ Meltdown (Net ${netStr})</span>`
+      : ev.thermalRegime === 'temperate'
+        ? `<span class="circuit-badge cool">✦ Temperate (Net ${netStr})</span>`
+        : ev.thermalRegime === 'cryo'
+          ? `<span class="circuit-badge cool">❄ Cryo (Net ${netStr})</span>`
+          : `<span class="circuit-badge hot">🔥 Pyro (Net ${netStr})</span>`;
+  } else if (isU2) {
     // Compute U2 Net Heat including Cryo Sink orthogonal neighbor chilling (-1 Heat each, min 0)
     let netHeat = 0;
     for (let i = 0; i < circuit.cells.length; i++) {
@@ -164,7 +317,7 @@ function buildCircuitCard(circuit) {
             ${heatBadge}
           </div>
         </div>
-        <button class="btn-ghost circuit-copy-btn" data-copy-blueprint="${blueprint}" title="Copy ${isU2 ? 'AFG2' : 'AFG1'} blueprint to paste into the ${isU2 ? 'Astral Circuit' : 'Resonance Grid'}">📋 Copy Blueprint</button>
+        <button class="btn-ghost circuit-copy-btn" data-copy-blueprint="${blueprint}" title="Copy ${isU3 ? 'AFG3' : isU2 ? 'AFG2' : 'AFG1'} blueprint to paste into the ${isU3 ? 'Sovereign Circuit' : isU2 ? 'Astral Circuit' : 'Resonance Grid'}">📋 Copy Blueprint</button>
       </div>
       <p class="circuit-note">${circuit.note}</p>
       <div class="circuit-mini-grid dim-${dim}" style="grid-template-columns:repeat(${dim},minmax(0,1fr))">
@@ -504,6 +657,221 @@ function buildDynamicTable(tableType, phaseLimit) {
     `;
   }
 
+  if (tableType === 'u3_tiers') {
+    const rows = U3_TIERS.filter((t) => u3PhaseForUnlockZone(t.unlockZone) <= phaseLimit);
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Tier</th><th>Name</th><th>Base Cost</th><th>Unlock Zone</th><th>Milestone (×/10)</th></tr></thead>
+        <tbody>
+          ${rows
+            .map(
+              (t) =>
+                `<tr><td>${t.short}</td><td><strong>${t.name}</strong></td><td>${formatNumber(t.baseCost)}</td><td>Zone ${t.unlockZone}</td><td>${t.milestoneMult}×</td></tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u3_armaments') {
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Armament</th><th>Base Cost</th><th>Max Lv</th><th>Effect</th></tr></thead>
+        <tbody>
+          ${U3_ARMAMENTS.map(
+            (a) =>
+              `<tr><td><span style="color:${a.color}">${a.symbol}</span> <strong>${a.name}</strong></td><td>${formatNumber(a.baseAether)} Aether + ${formatNumber(a.baseDust)} Dust</td><td>${Number.isFinite(a.maxLevel) ? a.maxLevel : '∞'}</td><td>${a.desc}</td></tr>`
+          ).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u3_chassis') {
+    const rows = U3_CHASSIS.filter((c) => u3PhaseForUnlockZone(c.unlockZone) <= phaseLimit);
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Chassis</th><th>Unlock</th><th>Cost</th><th>Combat &amp; Echo Ability</th></tr></thead>
+        <tbody>
+          ${rows
+            .map(
+              (c) =>
+                `<tr><td><strong>${c.name}</strong></td><td>${c.unlockZone > 1 ? `Clear Z${c.unlockZone}` : 'Start'}</td><td>${c.costAether > 0 ? `${formatNumber(c.costAether)} Aether` : 'Free'}</td><td>${c.desc}</td></tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u3_boss_archetypes') {
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Archetype</th><th>Rotation</th><th>HP / ATK</th><th>Special Mechanic</th></tr></thead>
+        <tbody>
+          ${U3_BOSS_ARCHETYPES.map(
+            (b) =>
+              `<tr><td><strong style="color:${b.color}">${b.name}</strong></td><td>Zone % 6 = ${b.zoneMod}</td><td>${b.hpMult}× HP / ${b.atkMult}× ATK</td><td>${b.desc}</td></tr>`
+          ).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u3_super_bosses') {
+    const rows = U3_SUPER_BOSSES.filter((b) => u3PhaseForUnlockZone(b.zone) <= phaseLimit);
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Zone</th><th>Super-Boss</th><th>Traits</th><th>Permanent First-Clear Reward</th></tr></thead>
+        <tbody>
+          ${rows
+            .map(
+              (b) =>
+                `<tr><td><strong>Z${b.zone}</strong></td><td><strong>${b.name}</strong></td><td>${b.desc}</td><td style="color:#34d399">${b.rewardDesc}</td></tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u3_warden_disciplines') {
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Discipline</th><th>Modifiers</th><th>Role</th></tr></thead>
+        <tbody>
+          ${U3_WARDEN_DISCIPLINES.map(
+            (d) =>
+              `<tr><td><strong>${d.name}</strong></td><td>${d.atkMult.toFixed(2)}× ATK · ${d.hpMult.toFixed(2)}× HP · ${d.echoMult.toFixed(2)}× Echoes</td><td>${d.desc}</td></tr>`
+          ).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u3_warden_traits') {
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Warden Trait</th><th>Permanent Effect</th></tr></thead>
+        <tbody>
+          ${U3_WARDEN_TRAITS.map((t) => `<tr><td><strong>${t.title}</strong></td><td>${t.desc}</td></tr>`).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u3_nodes') {
+    const rows = Object.values(U3_GRID_NODES).filter((n) => u3PhaseForUnlockZone(n.unlockZone) <= phaseLimit);
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Node</th><th>Heat</th><th>Max</th><th>Unlock</th><th>Effect</th></tr></thead>
+        <tbody>
+          ${rows
+            .map(
+              (n) =>
+                `<tr><td><span style="color:${n.color}">${n.symbol}</span> <strong>${n.name}</strong></td><td>${n.heat > 0 ? `+${n.heat}` : n.heat}</td><td>${n.maxCopies}</td><td>Zone ${n.unlockZone}</td><td>${n.desc}</td></tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u3_perks') {
+    const rows = U3_PERKS.filter((p) => u3PhaseForPerk(p) <= phaseLimit);
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Sovereign Perk</th><th>Base Cost</th><th>Max Lv</th><th>Unlock</th><th>Effect</th></tr></thead>
+        <tbody>
+          ${rows
+            .map(
+              (p) =>
+                `<tr><td><strong>${p.name}</strong></td><td>${formatNumber(p.baseCost)} SE</td><td>${p.maxLevel}</td><td>${formatU3PerkUnlock(p.unlockReq)}</td><td>${p.desc}</td></tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u3_trials') {
+    const rows = U3_TRIALS.filter((t) => u3PhaseForUnlockZone(t.unlockZone) <= phaseLimit);
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Sovereign Trial</th><th>Tier</th><th>Goal</th><th>Constraint</th><th>Permanent Reward</th></tr></thead>
+        <tbody>
+          ${rows
+            .map(
+              (t) =>
+                `<tr><td><strong>${t.name}</strong></td><td>T${t.tier}</td><td>Clear Z${t.goalZone}</td><td>${t.desc}</td><td style="color:#34d399">${t.rewardDesc}</td></tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u3_conduit_tiles') {
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Conduit Tile</th><th>Heat</th><th>Base Cost</th><th>Effect</th></tr></thead>
+        <tbody>
+          ${Object.values(U3_CONDUIT_TILES)
+            .map(
+              (t) =>
+                `<tr><td><span style="color:${t.color}">${t.symbol}</span> <strong>${t.name}</strong></td><td>${t.heat > 0 ? `+${t.heat}` : t.heat}</td><td>${formatNumber(t.baseCost)} Lumens</td><td>${t.desc}</td></tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u3_conduit_cores') {
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Harmonic Core</th><th>Base Cost</th><th>Max Lv</th><th>Effect</th></tr></thead>
+        <tbody>
+          ${U3_CONDUIT_CORES.map(
+            (c) =>
+              `<tr><td><strong>${c.name}</strong></td><td>${formatNumber(c.baseCost)} Lumens</td><td>${c.maxLevel}</td><td>${c.desc}</td></tr>`
+          ).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u3_astrolabe_bodies') {
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Celestial Body</th><th>Base Harmonics</th><th>Alignment Affinity</th></tr></thead>
+        <tbody>
+          ${Object.values(U3_ASTROLABE_BODIES)
+            .map(
+              (b) =>
+                `<tr><td><span style="color:${b.color}">${b.symbol}</span> <strong>${b.name}</strong></td><td>${b.baseHarmonics}</td><td>${b.desc}</td></tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u3_astrolabe_crowns') {
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Celestial Crown</th><th>Base Cost</th><th>Max Lv</th><th>Effect</th></tr></thead>
+        <tbody>
+          ${U3_ASTROLABE_CROWNS.map(
+            (c) =>
+              `<tr><td><strong>${c.name}</strong></td><td>${formatNumber(c.baseCost)} Harmonics</td><td>${c.maxLevel}</td><td>${c.desc}</td></tr>`
+          ).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
   return '';
 }
 
@@ -531,13 +899,13 @@ function render() {
       ? `Viewing Phase ${currentPhaseInfo.roman} (${currentPhaseInfo.name})${peekNote} · ${hiddenCount} later section${hiddenCount === 1 ? '' : 's'} hidden`
       : `Viewing All ${MAX_PHASE} Phases${peekNote}`;
 
-  // All Phase pills (Phase I–X for U1, Phase XI–XV for U2) are freely clickable so players can peek ahead anytime
+  // All Phase pills (Phases I–X First Continuum, XI–XVIII Shattered Continuum, XIX–XXVI Sovereign Expanse) are freely clickable
   $('phase-pills').innerHTML = PHASES.map((p) => {
     const isCurrent = p.id === maxUnlockedPhase;
     const isAhead = p.id > maxUnlockedPhase;
-    const u2Cls = p.universe === 2 ? ' u2-pill' : '';
+    const tierCls = p.universe === 3 ? ' u3-pill' : p.universe === 2 ? ' u2-pill' : '';
     return `
-      <button class="chip${u2Cls} ${p.id === effectivePhase ? 'active' : ''}" data-phase="${p.id}" title="${isCurrent ? 'Your current phase' : isAhead ? `Peek ahead to Phase ${p.roman} (${p.name})` : `Phase ${p.roman} (${p.name})`}">
+      <button class="chip${tierCls} ${p.id === effectivePhase ? 'active' : ''}" data-phase="${p.id}" title="${isCurrent ? 'Your current phase' : isAhead ? `Peek ahead to Phase ${p.roman} (${p.name})` : `Phase ${p.roman} (${p.name})`}">
         Phase ${p.roman}${isCurrent ? ' ★' : ''}
       </button>
     `;
