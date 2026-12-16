@@ -769,7 +769,7 @@ export function buyAllU3ArmamentsMax(state, maxBuys = 100) {
 
 export function upgradeU3Chassis(state) {
   const u3 = state?.u3;
-  if (!u3) return false;
+  if (!u3 || u3.trials?.active === 't_minimal_chassis') return false;
   const next = U3_CHASSIS.find((c) => c.tier === (u3.chassisTier || 1) + 1);
   if (!next) return false;
   if ((u3.rift.maxZoneAll || 1) < next.unlockZone || u3.aether < next.costAether) return false;
@@ -782,6 +782,8 @@ export function setU3WardenDiscipline(state, disciplineId) {
   const u3 = state?.u3;
   if (!u3 || !U3_WARDEN_DISCIPLINES.some((d) => d.id === disciplineId)) return false;
   u3.warden.discipline = disciplineId;
+  const cStats = getU3ConstructStats(state);
+  if (u3.rift.constructHp > cStats.maxHp) u3.rift.constructHp = cStats.maxHp;
   return true;
 }
 
@@ -789,6 +791,8 @@ export function setU3Stance(state, stanceId) {
   const u3 = state?.u3;
   if (!u3 || !RIFT_STANCES.some((s) => s.id === stanceId)) return false;
   u3.rift.stance = stanceId;
+  const cStats = getU3ConstructStats(state);
+  if (u3.rift.constructHp > cStats.maxHp) u3.rift.constructHp = cStats.maxHp;
   return true;
 }
 
@@ -1114,6 +1118,7 @@ function stepU3Combat(state, dt, mults) {
   }
 
   if (u3.rift.constructHp <= 0) u3.rift.constructHp = cStats.maxHp;
+  if (u3.rift.constructHp > cStats.maxHp) u3.rift.constructHp = cStats.maxHp;
   if (u3.rift.enemyMaxHp <= 0) {
     const es = getU3EnemyStats(state);
     u3.rift.enemyMaxHp = es.maxHp;

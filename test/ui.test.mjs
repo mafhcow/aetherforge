@@ -14,6 +14,11 @@ import { enterUniverse2 } from '../src/engine/u2Engine.mjs';
 import { U2_GRID_NODES } from '../src/engine/u2Config.mjs';
 import { enterUniverse3 } from '../src/engine/u3Engine.mjs';
 import { U3_GRID_NODES, U3_CONDUIT_TILES } from '../src/engine/u3Config.mjs';
+import {
+  CONTINUUM_ADAPTERS,
+  ADAPTER_REQUIRED_KEYS,
+  getContinuumAdapter,
+} from '../src/ui/continuumAdapters.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..');
@@ -232,7 +237,55 @@ function buildU3Save() {
   return encodeSave(s);
 }
 
-describe('Aetherforge Automated Browser UI & Interaction Regression Suite', { timeout: 120000 }, () => {
+const CONTINUA = [
+  {
+    universe: 1,
+    label: 'U1 (First Continuum)',
+    buildSave: buildU1Save,
+    placedGridIds: [Object.keys(GRID_NODES)[0], Object.keys(GRID_NODES)[1]],
+    prestigeBtnId: 'btn-collapse',
+    lootExpectRe: /Relic Shard/i,
+    expectedTabs: 5,
+    loadoutSaveSel: '[data-loadout-save="push"]',
+    loadoutLoadSel: '[data-loadout-load="push"]',
+    copyBpBtnId: 'btn-grid-copy-bp',
+    pasteBpBtnId: 'btn-grid-paste-bp',
+    bpPrefix: 'AFG1:',
+    chalBtnSel: '#challenges-list [data-challenge]:not([disabled])',
+  },
+  {
+    universe: 2,
+    label: 'U2 (Shattered Continuum)',
+    buildSave: buildU2Save,
+    placedGridIds: [Object.keys(U2_GRID_NODES)[0], Object.keys(U2_GRID_NODES)[1]],
+    prestigeBtnId: 'btn-u2-fracture',
+    lootExpectRe: /Void Dust/i,
+    expectedTabs: 5,
+    loadoutSaveSel: '[data-loadout-save="push"]',
+    loadoutLoadSel: '[data-loadout-load="push"]',
+    copyBpBtnId: 'btn-grid-copy-bp',
+    pasteBpBtnId: 'btn-grid-paste-bp',
+    bpPrefix: 'AFG2:',
+    chalBtnSel: '#u2-challenges-list [data-u2-challenge]:not([disabled])',
+  },
+  {
+    universe: 3,
+    label: 'U3 (The Sovereign Expanse)',
+    buildSave: buildU3Save,
+    placedGridIds: [Object.keys(U3_GRID_NODES)[0], Object.keys(U3_GRID_NODES)[1], Object.keys(U3_GRID_NODES)[2]],
+    prestigeBtnId: 'btn-u3-ascend',
+    lootExpectRe: /Echo/i,
+    expectedTabs: 7,
+    loadoutSaveSel: '[data-u3-loadout-save="push"]',
+    loadoutLoadSel: '[data-u3-loadout-load="push"]',
+    copyBpBtnId: 'btn-u3-grid-copy-bp',
+    pasteBpBtnId: 'btn-u3-grid-paste-bp',
+    bpPrefix: 'AFG3:',
+    chalBtnSel: '#u3-trials-list [data-u3-trial]:not([disabled])',
+  },
+];
+
+describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { timeout: 120000 }, () => {
   let server;
   let baseUrl;
   let chrome;
@@ -340,22 +393,117 @@ describe('Aetherforge Automated Browser UI & Interaction Regression Suite', { ti
     }
   });
 
-  it('1. Grid Drag-and-Drop & Swap works across all 3 Continua (U1, U2, U3)', async () => {
-    const cases = [
-      { label: 'U1', save: buildU1Save(), placed: [Object.keys(GRID_NODES)[0], Object.keys(GRID_NODES)[1]] },
-      { label: 'U2', save: buildU2Save(), placed: [Object.keys(U2_GRID_NODES)[0], Object.keys(U2_GRID_NODES)[1]] },
-      { label: 'U3', save: buildU3Save(), placed: [Object.keys(U3_GRID_NODES)[0], Object.keys(U3_GRID_NODES)[1], Object.keys(U3_GRID_NODES)[2]] },
-    ];
-    for (const tc of cases) {
-      await loadSave(tc.save);
-      const res = await cdp.eval(`(() => {
+  it('1. Continuum Adapter Registry Contract: U1, U2, U3 implement all required methods and fail loud on unknown universe', () => {
+    assert.ok(ADAPTER_REQUIRED_KEYS.length >= 30, `Expected >= 30 required adapter keys, got ${ADAPTER_REQUIRED_KEYS.length}`);
+    for (const u of [1, 2, 3]) {
+      const adapter = getContinuumAdapter({ universe: u });
+      assert.ok(adapter, `Missing adapter for universe ${u}`);
+      for (const key of ADAPTER_REQUIRED_KEYS) {
+        assert.equal(typeof adapter[key], 'function', `CONTINUUM_ADAPTERS[${u}].${key} must be a function`);
+      }
+      assert.equal(CONTINUUM_ADAPTERS[u], adapter);
+    }
+    assert.throws(() => getContinuumAdapter({ universe: 99 }), /Unknown continuum|adapter/i);
+  });
+
+  it('2. Parameterized [U1, U2, U3] Shared UI Parity Contract: Forge, Rift, Auto-Nebula, Breakdown, Grid D&D, Hotkeys, Tooltips & Mobile', async () => {
+    for (const ctx of CONTINUA) {
+      await loadSave(ctx.buildSave());
+
+      // A. Forge Parity + Hotkeys Parity + UI Health Sweep across all visible tabs
+      const forgeAndHealth = await cdp.eval(`(() => {
+        const closeModals = () => document.querySelectorAll('.modal-backdrop:not(.hidden)').forEach((m) => m.classList.add('hidden'));
+        const activeTab = () => document.querySelector('[data-tab].active')?.dataset?.tab;
+        const hitKey = (key, code) => {
+          closeModals();
+          window.dispatchEvent(new KeyboardEvent('keydown', { key, code: code || key, bubbles: true, cancelable: true }));
+        };
+
+        document.querySelector('[data-tab="forge"]')?.click();
+        const milestoneBars = document.querySelectorAll('#tiers-list .tier-milestone-bar .tier-milestone-fill').length;
+        const tierProds = document.querySelectorAll('#tiers-list .tier-prod').length;
+        const hasBuyModeActive = Boolean(document.querySelector('#buy-mode-group .chip.active, #buy-mode-group .active'));
+        const hasBuyAllBtn = Boolean(document.getElementById('btn-buy-all'));
+
+        // Switch buy modes (x1 -> x10 -> Max) & click individual Forge Tier 0 buy button
+        const buyModeBtns = Array.from(document.querySelectorAll('#buy-mode-group [data-buy-mode], #buy-mode-group button'));
+        const buyModesSwitched = [];
+        for (const bm of buyModeBtns) {
+          bm.click();
+          if (bm.classList.contains('active')) buyModesSwitched.push(bm.textContent.trim());
+        }
+        const tier0Btn = document.querySelector('#tiers-list [data-tier-buy="0"]');
+        const tier0Row = tier0Btn?.closest('.tier-row');
+        const tier0Before = tier0Row?.textContent || '';
+        const tier0Enabled = Boolean(tier0Btn && !tier0Btn.disabled);
+        if (tier0Enabled) tier0Btn.click();
+        const tier0After = tier0Row?.textContent || '';
+
+        const visibleTabs = [...document.querySelectorAll('#main-tabs .tab:not(.hidden)')].map((t) => t.dataset.tab);
+        const visitedTabs = [];
+        for (let i = 1; i <= visibleTabs.length; i++) {
+          hitKey(String(i), 'Digit' + i);
+          visitedTabs.push(activeTab());
+        }
+        hitKey('1', 'Digit1');
+        hitKey(' ', 'Space');
+        hitKey('o', 'KeyO');
+        hitKey('m', 'KeyM');
+
+        const unstyledButtons = [];
+        const badTooltips = [];
+        for (const tab of visibleTabs) {
+          document.querySelector('[data-tab="' + tab + '"]')?.click();
+          closeModals();
+          for (const btn of document.querySelectorAll('button')) {
+            const r = btn.getBoundingClientRect();
+            if (r.width === 0 || r.height === 0) continue;
+            const bg = getComputedStyle(btn).backgroundColor;
+            if (bg === 'rgb(255, 255, 255)' || bg === 'rgb(239, 239, 239)') {
+              unstyledButtons.push(tab + ':' + (btn.id || btn.className || btn.textContent.trim().slice(0, 20)));
+            }
+          }
+          for (const el of document.querySelectorAll('[data-tip-title], [data-tip-body], [data-tip-meta]')) {
+            const text = [el.dataset.tipTitle, el.dataset.tipBody, el.dataset.tipMeta].filter(Boolean).join(' ');
+            if (/\\bNaN\\b|\\bInfinity\\b|\\bundefined\\b|\\[object Object\\]|\\bU[123]\\b/.test(text)) {
+              badTooltips.push(tab + ':' + text.slice(0, 80));
+            }
+          }
+        }
+        return {
+          milestoneBars,
+          tierProds,
+          hasBuyModeActive,
+          hasBuyAllBtn,
+          buyModesCount: buyModesSwitched.length,
+          tier0BoughtChanged: !tier0Enabled || tier0Before !== tier0After,
+          visibleTabs,
+          visitedTabs,
+          unstyledButtons,
+          badTooltips,
+        };
+      })()`);
+
+      assert.ok(forgeAndHealth.milestoneBars >= 1, `${ctx.label}: missing Forge milestone progress bars`);
+      assert.ok(forgeAndHealth.tierProds >= 1, `${ctx.label}: missing Forge .tier-prod output spans`);
+      assert.equal(forgeAndHealth.hasBuyModeActive, true, `${ctx.label}: missing active buy-mode chip`);
+      assert.equal(forgeAndHealth.hasBuyAllBtn, true, `${ctx.label}: missing #btn-buy-all`);
+      assert.ok(forgeAndHealth.buyModesCount >= 3, `${ctx.label}: expected >= 3 buy modes switched, got ${forgeAndHealth.buyModesCount}`);
+      assert.equal(forgeAndHealth.tier0BoughtChanged, true, `${ctx.label}: clicking [data-tier-buy="0"] did not update tier row`);
+      assert.equal(forgeAndHealth.visibleTabs.length, ctx.expectedTabs, `${ctx.label}: expected ${ctx.expectedTabs} visible tabs, got ${forgeAndHealth.visibleTabs.join(',')}`);
+      assert.deepEqual(forgeAndHealth.visitedTabs, forgeAndHealth.visibleTabs, `${ctx.label}: digit hotkeys did not visit every visible tab`);
+      assert.equal(forgeAndHealth.unstyledButtons.length, 0, `${ctx.label}: unstyled white buttons: ${forgeAndHealth.unstyledButtons.join(', ')}`);
+      assert.equal(forgeAndHealth.badTooltips.length, 0, `${ctx.label}: bad tooltips: ${forgeAndHealth.badTooltips.join(', ')}`);
+
+      // B. Grid Drag-and-Drop & Swap Parity
+      const gridRes = await cdp.eval(`(() => {
         document.querySelector('[data-tab="grid"]')?.click();
         const grid = document.getElementById('resonance-grid');
         const palette = document.getElementById('node-palette');
         const getCell = (idx) => grid.querySelector('[data-cell="' + idx + '"]');
         const cellLabel = (el) => (el?.querySelector('.grid-cell-name')?.textContent?.trim() || '') + '|' + (el?.querySelector('.grid-cell-symbol')?.textContent?.trim() || '');
-
         const isFilled = (el) => Boolean(el?.draggable) && (el.classList.contains('occupied') || el.classList.contains('filled'));
+
         const c0 = getCell(0), c1 = getCell(1), c2 = getCell(2);
         const c0Before = cellLabel(c0);
         const c1Before = cellLabel(c1);
@@ -363,11 +511,10 @@ describe('Aetherforge Automated Browser UI & Interaction Regression Suite', { ti
           c0Draggable: c0?.draggable,
           c1Draggable: c1?.draggable,
           c2Draggable: c2?.draggable,
-          c0Occupied: isFilled(c0),
-          c2Empty: !isFilled(c2),
+          hasClearBtn: Boolean(document.getElementById('btn-grid-clear')),
         };
 
-        const alreadyPlaced = new Set(${JSON.stringify(tc.placed)});
+        const alreadyPlaced = new Set(${JSON.stringify(ctx.placedGridIds)});
         const palItems = Array.from(palette.querySelectorAll('[data-node-id]'));
         const unlockedPal = palItems.find((el) => !el.disabled && !el.classList.contains('locked') && !alreadyPlaced.has(el.dataset.nodeId));
         flags.unlockedPalDraggable = unlockedPal?.draggable;
@@ -380,45 +527,268 @@ describe('Aetherforge Automated Browser UI & Interaction Regression Suite', { ti
           fromEl.dispatchEvent(new DragEvent('dragend', { bubbles: true, cancelable: true, dataTransfer: dt }));
         }
 
-        // Cell <-> Cell swap
         simDragDrop(getCell(0), getCell(1));
         const c0AfterSwap = cellLabel(getCell(0));
         const c1AfterSwap = cellLabel(getCell(1));
 
-        // Cell -> Empty cell move
         simDragDrop(getCell(1), getCell(2));
-        const c1OccupiedAfterMove = isFilled(getCell(1));
+        const c1AfterMoveFilled = isFilled(getCell(1));
         const c2AfterMove = cellLabel(getCell(2));
 
-        // Palette -> Empty cell drop
         simDragDrop(unlockedPal, getCell(3));
-        const c3OccupiedAfterPal = isFilled(getCell(3));
+        const c3AfterPalFilled = isFilled(getCell(3));
 
-        // Right-click clear
         getCell(3).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }));
-        const c3OccupiedAfterClear = isFilled(getCell(3));
+        const c3AfterClearFilled = isFilled(getCell(3));
+
+        // Loadout save -> Clear Grid (disabled when empty) -> Loadout load restores -> Copy Blueprint (AFG1/2/3)
+        let copiedBp = '';
+        try {
+          Object.defineProperty(navigator, 'clipboard', {
+            configurable: true,
+            value: { writeText: async (t) => { copiedBp = t; } },
+          });
+        } catch {}
+        document.querySelector(${JSON.stringify(ctx.loadoutSaveSel)})?.click();
+        const clearBtn = document.getElementById('btn-grid-clear');
+        clearBtn?.click();
+        const clearDisabledWhenEmpty = Boolean(clearBtn?.disabled);
+        const filledAfterClear = Array.from(grid.querySelectorAll('[data-cell]')).filter(isFilled).length;
+        document.querySelector(${JSON.stringify(ctx.loadoutLoadSel)})?.click();
+        const filledAfterLoad = Array.from(grid.querySelectorAll('[data-cell]')).filter(isFilled).length;
+        document.getElementById(${JSON.stringify(ctx.copyBpBtnId)})?.click();
+        const bpInputVal = document.getElementById('bp-code-input')?.value || copiedBp;
+        const expectedLabelsBeforePaste = Array.from(grid.querySelectorAll('[data-cell]')).map(cellLabel);
+
+        // Clear Grid, then Paste Blueprint via #blueprint-modal -> Apply and verify exact nodes land on #resonance-grid
+        clearBtn?.click();
+        const filledBeforePaste = Array.from(grid.querySelectorAll('[data-cell]')).filter(isFilled).length;
+        document.getElementById(${JSON.stringify(ctx.pasteBpBtnId)})?.click();
+        const bpModal = document.getElementById('blueprint-modal');
+        const bpModalOpened = Boolean(bpModal && !bpModal.classList.contains('hidden'));
+        const bpTextarea = document.getElementById('blueprint-textarea');
+        if (bpTextarea) bpTextarea.value = bpInputVal;
+        document.getElementById('btn-apply-blueprint')?.click();
+        const bpModalClosed = Boolean(bpModal && bpModal.classList.contains('hidden'));
+        const labelsAfterPaste = Array.from(grid.querySelectorAll('[data-cell]')).map(cellLabel);
+        const pasteMatchedExact =
+          filledBeforePaste === 0 &&
+          expectedLabelsBeforePaste.length === labelsAfterPaste.length &&
+          expectedLabelsBeforePaste.every((v, idx) => v === labelsAfterPaste[idx]);
+
+        const hasSynergySvg = Boolean(document.getElementById('grid-synergy-svg'));
 
         return {
           flags,
           swapOk: c0AfterSwap === c1Before && c1AfterSwap === c0Before && c0Before !== c1Before,
-          moveOk: !c1OccupiedAfterMove && c2AfterMove === c1AfterSwap,
-          palOk: Boolean(c3OccupiedAfterPal),
-          clearOk: !c3OccupiedAfterClear,
+          moveOk: !c1AfterMoveFilled && c2AfterMove === c1AfterSwap,
+          palOk: c3AfterPalFilled,
+          clearOk: !c3AfterClearFilled,
+          clearDisabledWhenEmpty,
+          filledAfterClear,
+          filledAfterLoad,
+          copiedBp: bpInputVal,
+          bpModalOpened,
+          bpModalClosed,
+          pasteMatchedExact,
+          hasSynergySvg,
         };
       })()`);
 
-      assert.equal(res.flags.c0Draggable, true, `${tc.label}: occupied cell 0 should be draggable`);
-      assert.equal(res.flags.c1Draggable, true, `${tc.label}: occupied cell 1 should be draggable`);
-      assert.equal(res.flags.c2Draggable, false, `${tc.label}: empty cell 2 should not be draggable`);
-      assert.equal(res.flags.unlockedPalDraggable, true, `${tc.label}: unlocked palette item should be draggable`);
-      assert.equal(res.swapOk, true, `${tc.label}: cell<->cell drag swap failed`);
-      assert.equal(res.moveOk, true, `${tc.label}: cell->empty drag move failed`);
-      assert.equal(res.palOk, true, `${tc.label}: palette->cell drag drop failed`);
-      assert.equal(res.clearOk, true, `${tc.label}: right-click clear failed`);
+      assert.equal(gridRes.flags.c0Draggable, true, `${ctx.label}: occupied cell 0 must be draggable`);
+      assert.equal(gridRes.flags.c1Draggable, true, `${ctx.label}: occupied cell 1 must be draggable`);
+      assert.equal(gridRes.flags.c2Draggable, false, `${ctx.label}: empty cell 2 must not be draggable`);
+      assert.equal(gridRes.flags.unlockedPalDraggable, true, `${ctx.label}: unlocked palette item must be draggable`);
+      assert.equal(gridRes.flags.hasClearBtn, true, `${ctx.label}: missing #btn-grid-clear`);
+      assert.equal(gridRes.swapOk, true, `${ctx.label}: cell<->cell drag swap failed`);
+      assert.equal(gridRes.moveOk, true, `${ctx.label}: cell->empty drag move failed`);
+      assert.equal(gridRes.palOk, true, `${ctx.label}: palette->cell drag drop failed`);
+      assert.equal(gridRes.clearOk, true, `${ctx.label}: right-click clear failed`);
+      assert.equal(gridRes.filledAfterClear, 0, `${ctx.label}: Clear Grid did not empty all cells`);
+      assert.equal(gridRes.clearDisabledWhenEmpty, true, `${ctx.label}: #btn-grid-clear should be disabled when empty`);
+      assert.ok(gridRes.filledAfterLoad >= 2, `${ctx.label}: Loadout Load did not restore saved circuit (filled=${gridRes.filledAfterLoad})`);
+      assert.equal(gridRes.hasSynergySvg, true, `${ctx.label}: missing #grid-synergy-svg`);
+      assert.ok(gridRes.copiedBp.startsWith(ctx.bpPrefix), `${ctx.label}: Copy Blueprint did not produce ${ctx.bpPrefix} (got "${gridRes.copiedBp.slice(0, 20)}")`);
+      assert.equal(gridRes.bpModalOpened, true, `${ctx.label}: #blueprint-modal did not open`);
+      assert.equal(gridRes.bpModalClosed, true, `${ctx.label}: #btn-apply-blueprint did not close modal`);
+      assert.equal(gridRes.pasteMatchedExact, true, `${ctx.label}: Blueprint Paste did not restore exact expected nodes on #resonance-grid`);
+
+      // C. Rift Deploy Construct + Auto-Nebula + Combat Breakdown Modal + Mobile 480x800 Overflow Parity
+      await cdp.eval(`document.querySelector('[data-tab="rift"]')?.click();`);
+      await sleep(120);
+      const nebRes = await cdp.eval(`(() => {
+        const buildBtn = document.getElementById('btn-build-construct');
+        const hasBuildBtn = Boolean(buildBtn && !buildBtn.classList.contains('hidden'));
+        const row = document.getElementById('auto-nebula-row');
+        const inp = document.getElementById('input-auto-nebula');
+        const setBtn = document.getElementById('btn-auto-nebula-set');
+        const clrBtn = document.getElementById('btn-auto-nebula-clear');
+        const visible = Boolean(row && !row.classList.contains('hidden'));
+        inp.value = '20';
+        setBtn.click();
+        const enabledAfterSet = !clrBtn.disabled;
+        clrBtn.click();
+        const disabledAfterClear = clrBtn.disabled;
+
+        // Stance & Sector click-paths
+        const stanceBtns = Array.from(document.querySelectorAll('#stance-grid [data-stance]'));
+        const stancesActivated = [];
+        for (const sb of stanceBtns) {
+          sb.click();
+          if (sb.classList.contains('active')) stancesActivated.push(sb.dataset.stance);
+        }
+        const nebulaBtn = document.querySelector('#sector-grid [data-sector="nebula"]');
+        const coreBtn = document.querySelector('#sector-grid [data-sector="core"]');
+        nebulaBtn?.click();
+        const nebulaActive = Boolean(nebulaBtn?.classList.contains('active'));
+        coreBtn?.click();
+        const coreActive = Boolean(coreBtn?.classList.contains('active'));
+
+        return {
+          hasBuildBtn,
+          visible,
+          enabledAfterSet,
+          disabledAfterClear,
+          stanceCount: stanceBtns.length,
+          stancesActivated: stancesActivated.length,
+          nebulaActive,
+          coreActive,
+        };
+      })()`);
+      assert.equal(nebRes.hasBuildBtn, true, `${ctx.label}: missing #btn-build-construct`);
+      assert.equal(nebRes.visible, true, `${ctx.label}: missing #auto-nebula-row`);
+      assert.equal(nebRes.enabledAfterSet, true, `${ctx.label}: Auto-Nebula Set did not activate Clear`);
+      assert.equal(nebRes.disabledAfterClear, true, `${ctx.label}: Auto-Nebula Clear did not disable Clear`);
+      assert.ok(nebRes.stanceCount >= 3 && nebRes.stancesActivated === nebRes.stanceCount, `${ctx.label}: Stance buttons failed to activate (${nebRes.stancesActivated}/${nebRes.stanceCount})`);
+      assert.equal(nebRes.nebulaActive, true, `${ctx.label}: Sector click -> nebula did not activate`);
+      assert.equal(nebRes.coreActive, true, `${ctx.label}: Sector click -> core did not activate`);
+
+      await cdp.eval(`document.getElementById('rift-enemy-card')?.click();`);
+      await sleep(120);
+      const cbInfo = await cdp.eval(`({
+        open: !document.getElementById('combat-breakdown-modal')?.classList.contains('hidden'),
+        rows: document.querySelectorAll('#combat-breakdown-modal .breakdown-row').length,
+        lootText: document.getElementById('cb-loot-rows')?.innerText?.trim() || '',
+        fullText: document.getElementById('combat-breakdown-modal')?.innerText?.trim() || '',
+      })`);
+      assert.equal(cbInfo.open, true, `${ctx.label}: Combat Breakdown modal did not open`);
+      assert.ok(cbInfo.rows >= 3, `${ctx.label}: expected >= 3 breakdown rows, got ${cbInfo.rows}`);
+      assert.match(cbInfo.lootText, ctx.lootExpectRe, `${ctx.label}: missing expected drop text`);
+      assert.equal(/\bNaN\b|\bInfinity\b|\bundefined\b|\[object Object\]/.test(cbInfo.fullText), false, `${ctx.label}: invalid text in Breakdown modal`);
+
+      // Mobile 480x800 check (modal + every visible tab)
+      await cdp.send('Emulation.setDeviceMetricsOverride', {
+        width: 480,
+        height: 800,
+        deviceScaleFactor: 1,
+        mobile: true,
+      });
+      await sleep(120);
+      const mobRes = await cdp.eval(`(() => {
+        const modalOv = document.documentElement.scrollWidth > window.innerWidth + 2 ? ('modal:' + document.documentElement.scrollWidth + '/' + window.innerWidth) : null;
+        document.querySelectorAll('.modal-backdrop:not(.hidden)').forEach((m) => m.classList.add('hidden'));
+        const tabs = [...document.querySelectorAll('#main-tabs .tab:not(.hidden)')].map((t) => t.dataset.tab);
+        const tabOvs = [];
+        for (const tab of tabs) {
+          document.querySelector('[data-tab="' + tab + '"]')?.click();
+          const sw = document.documentElement.scrollWidth;
+          const iw = window.innerWidth;
+          if (sw > iw + 2) tabOvs.push(tab + ':' + sw + '/' + iw);
+        }
+        return { modalOv, tabOvs };
+      })()`);
+      assert.equal(mobRes.modalOv, null, `${ctx.label}: mobile 480x800 Combat Breakdown overflow (${mobRes.modalOv})`);
+      assert.equal(mobRes.tabOvs.length, 0, `${ctx.label}: mobile 480x800 tab overflow (${mobRes.tabOvs.join(', ')})`);
+
+      // D. Prestige Confirmation Modal Parity (Cancel preserves state, Confirm resets to Zone 1)
+      const prRes = await cdp.eval(`(() => {
+        document.querySelector('[data-tab="prestige"]')?.click();
+        const trigger = document.getElementById(${JSON.stringify(ctx.prestigeBtnId)});
+        const modal = document.getElementById('prestige-confirm-modal');
+        const btnCancel = document.getElementById('btn-cancel-pr-confirm');
+        const btnOk = document.getElementById('btn-ok-pr-confirm');
+        const zoneBefore = document.getElementById('hdr-zone')?.textContent?.trim() || '';
+
+        trigger.click();
+        const openedFirst = !modal.classList.contains('hidden');
+        btnCancel.click();
+        const closedAfterCancel = modal.classList.contains('hidden');
+        const zoneAfterCancel = document.getElementById('hdr-zone')?.textContent?.trim() || '';
+
+        trigger.click();
+        const openedSecond = !modal.classList.contains('hidden');
+        btnOk.click();
+        const closedAfterConfirm = modal.classList.contains('hidden');
+        const zoneAfterConfirm = document.getElementById('hdr-zone')?.textContent?.trim() || '';
+
+        return {
+          openedFirst,
+          closedAfterCancel,
+          cancelPreserved: zoneAfterCancel === zoneBefore,
+          openedSecond,
+          closedAfterConfirm,
+          confirmResetZone: zoneAfterConfirm !== zoneBefore && /\\b1\\b/.test(zoneAfterConfirm),
+          zoneBefore,
+          zoneAfterConfirm,
+        };
+      })()`);
+      assert.equal(prRes.openedFirst, true, `${ctx.label}: prestige confirm modal did not open`);
+      assert.equal(prRes.closedAfterCancel, true, `${ctx.label}: Cancel did not close prestige modal`);
+      assert.equal(prRes.cancelPreserved, true, `${ctx.label}: Cancel altered zone`);
+      assert.equal(prRes.openedSecond, true, `${ctx.label}: prestige modal failed to reopen`);
+      assert.equal(prRes.closedAfterConfirm, true, `${ctx.label}: Confirm did not close prestige modal`);
+      assert.equal(prRes.confirmResetZone, true, `${ctx.label}: Confirm did not reset to Zone 1 (${prRes.zoneBefore} -> ${prRes.zoneAfterConfirm})`);
+
+      // E. Challenge / Trial Confirmation Modal + Abandon Parity
+      const chalRes = await cdp.eval(`(() => {
+        document.querySelector('[data-tab="prestige"]')?.click();
+        const startBtn = document.querySelector(${JSON.stringify(ctx.chalBtnSel)});
+        const modal = document.getElementById('challenge-confirm-modal');
+        const okBtn = document.getElementById('btn-ok-chal-confirm');
+        if (!startBtn) return { foundBtn: false };
+        startBtn.click();
+        const opened = !modal.classList.contains('hidden');
+        okBtn.click();
+        const closed = modal.classList.contains('hidden');
+        const banner = document.getElementById('challenge-banner');
+        const bannerVisible = Boolean(banner && !banner.classList.contains('hidden'));
+        const abandonBtn = document.getElementById('btn-abandon-challenge');
+        abandonBtn?.click();
+        const bannerHiddenAfterAbandon = Boolean(banner && banner.classList.contains('hidden'));
+        return { foundBtn: true, opened, closed, bannerVisible, bannerHiddenAfterAbandon };
+      })()`);
+      assert.equal(chalRes.foundBtn, true, `${ctx.label}: no enabled Challenge/Trial button found (${ctx.chalBtnSel})`);
+      assert.equal(chalRes.opened, true, `${ctx.label}: #challenge-confirm-modal did not open`);
+      assert.equal(chalRes.closed, true, `${ctx.label}: #btn-ok-chal-confirm did not close modal`);
+      assert.equal(chalRes.bannerVisible, true, `${ctx.label}: active Challenge/Trial banner did not appear after confirm`);
+      assert.equal(chalRes.bannerHiddenAfterAbandon, true, `${ctx.label}: #btn-abandon-challenge did not clear active Challenge/Trial`);
+
+      // F. Stats Analytics Graph Metric & X-Axis Toggle Clicks (exercises renderStatsAnalytics directly)
+      const statsRes = await cdp.eval(`(() => {
+        document.querySelector('[data-tab="stats"]')?.click();
+        const metricBtns = Array.from(document.querySelectorAll('#stats-metric-group button:not(.hidden)'));
+        const xaxisBtns = Array.from(document.querySelectorAll('#stats-xaxis-group button:not(.hidden)'));
+        let metricClicks = 0;
+        for (const mb of metricBtns) {
+          mb.click();
+          if (mb.classList.contains('active')) metricClicks++;
+        }
+        let xaxisClicks = 0;
+        for (const xb of xaxisBtns) {
+          xb.click();
+          if (xb.classList.contains('active')) xaxisClicks++;
+        }
+        const svg = document.getElementById('stats-graph-svg');
+        const svgValid = Boolean(svg && svg.getAttribute('viewBox') && svg.innerHTML.trim().length > 0);
+        return { metricTotal: metricBtns.length, metricClicks, xaxisTotal: xaxisBtns.length, xaxisClicks, svgValid };
+      })()`);
+      assert.ok(statsRes.metricTotal >= 2 && statsRes.metricClicks >= 2, `${ctx.label}: Stats metric toggles failed (${statsRes.metricClicks}/${statsRes.metricTotal})`);
+      assert.ok(statsRes.xaxisTotal >= 2 && statsRes.xaxisClicks >= 2, `${ctx.label}: Stats X-axis toggles failed (${statsRes.xaxisClicks}/${statsRes.xaxisTotal})`);
+      assert.equal(statsRes.svgValid, true, `${ctx.label}: #stats-graph-svg invalid after metric/X-axis toggles`);
     }
   });
 
-  it('2. Harmonic Prism Conduit Drag-and-Drop & Swap preserves tile levels and renders SVG flow', async () => {
+  it('3. Harmonic Prism Conduit Drag-and-Drop & Swap preserves tile levels and renders SVG flow', async () => {
     await loadSave(buildU3Save());
     const res = await cdp.eval(`(() => {
       document.querySelector('[data-tab="conduit"]')?.click();
@@ -478,7 +848,7 @@ describe('Aetherforge Automated Browser UI & Interaction Regression Suite', { ti
     assert.ok(res.svgCount > 0, `Expected non-empty #u3-conduit-flow-svg, got ${res.svgCount} primitives`);
   });
 
-  it('3. Stellar Astrolabe Interactive Controls (Body/Gear/Slot, Unique Body disabling, SVG clockwork)', async () => {
+  it('4. Stellar Astrolabe Interactive Controls (Body/Gear/Slot, Unique Body disabling, SVG clockwork)', async () => {
     await loadSave(buildU3Save());
     const res = await cdp.eval(`(() => {
       document.querySelector('[data-tab="astrolabe"]')?.click();
@@ -490,22 +860,18 @@ describe('Aetherforge Automated Browser UI & Interaction Regression Suite', { ti
       const plus0 = document.querySelector('[data-ast-slot-delta="1"][data-ast-ring="0"]');
       const slotVal0 = plus0?.closest('.u3-ring-slot-ctrl')?.querySelector('.ast-slot-val');
 
-      // Pick a distinct body on ring 0
       const targetBody = Array.from(body0.options).find((o) => o.value && !o.disabled && o.value !== body1.value)?.value;
       body0.value = targetBody;
       body0.dispatchEvent(new Event('change', { bubbles: true }));
 
-      // Verify Unique Body disabling on ring 1
       const ring1Opt = Array.from(body1.options).find((o) => o.value === targetBody);
       const uniqueDisabled = Boolean(ring1Opt?.disabled);
 
-      // Change gear on ring 0
       const newGear = Array.from(gear0.options).find((o) => o.value !== gear0.value)?.value;
       gear0.value = newGear;
       gear0.dispatchEvent(new Event('change', { bubbles: true }));
       const gearUpdated = gear0.value === newGear;
 
-      // Increment start slot on ring 0
       const slotBefore = slotVal0?.textContent?.trim();
       plus0.click();
       const slotAfter = slotVal0?.textContent?.trim();
@@ -525,238 +891,44 @@ describe('Aetherforge Automated Browser UI & Interaction Regression Suite', { ti
     assert.equal(res.slotChanged, true, 'Expected slot + stepper to advance ring slot');
   });
 
-  it('4. Prestige Confirmation Modals (open, Cancel preserves state, Confirm executes reset) across U1, U2, U3', async () => {
-    const cases = [
-      { label: 'U1 Collapse', save: buildU1Save(), btnId: 'btn-collapse' },
-      { label: 'U2 Fracture', save: buildU2Save(), btnId: 'btn-u2-fracture' },
-      { label: 'U3 Ascension', save: buildU3Save(), btnId: 'btn-u3-ascend' },
-    ];
-    for (const tc of cases) {
-      await loadSave(tc.save);
-      const res = await cdp.eval(`(() => {
-        document.querySelector('[data-tab="prestige"]')?.click();
-        const trigger = document.getElementById(${JSON.stringify(tc.btnId)});
-        const modal = document.getElementById('prestige-confirm-modal');
-        const btnCancel = document.getElementById('btn-cancel-pr-confirm');
-        const btnOk = document.getElementById('btn-ok-pr-confirm');
-        const zoneBefore = document.getElementById('hdr-zone')?.textContent?.trim() || '';
-
-        trigger.click();
-        const openedFirst = !modal.classList.contains('hidden');
-        const titleText = document.getElementById('pr-confirm-title')?.textContent?.trim() || '';
-
-        btnCancel.click();
-        const closedAfterCancel = modal.classList.contains('hidden');
-        const zoneAfterCancel = document.getElementById('hdr-zone')?.textContent?.trim() || '';
-
-        trigger.click();
-        const openedSecond = !modal.classList.contains('hidden');
-        btnOk.click();
-        const closedAfterConfirm = modal.classList.contains('hidden');
-        const zoneAfterConfirm = document.getElementById('hdr-zone')?.textContent?.trim() || '';
-
-        return {
-          openedFirst,
-          titleText,
-          closedAfterCancel,
-          cancelPreserved: zoneAfterCancel === zoneBefore,
-          openedSecond,
-          closedAfterConfirm,
-          confirmResetZone: zoneAfterConfirm !== zoneBefore && /\\b1\\b/.test(zoneAfterConfirm),
-          zoneBefore,
-          zoneAfterConfirm,
-        };
-      })()`);
-
-      assert.equal(res.openedFirst, true, `${tc.label}: confirmation modal did not open`);
-      assert.equal(res.closedAfterCancel, true, `${tc.label}: Cancel did not close modal`);
-      assert.equal(res.cancelPreserved, true, `${tc.label}: Cancel altered zone (${res.zoneBefore} -> ${res.zoneAfterConfirm})`);
-      assert.equal(res.openedSecond, true, `${tc.label}: confirmation modal failed to reopen`);
-      assert.equal(res.closedAfterConfirm, true, `${tc.label}: Confirm did not close modal`);
-      assert.equal(res.confirmResetZone, true, `${tc.label}: Confirm did not reset to Zone 1 (before=${res.zoneBefore}, after=${res.zoneAfterConfirm})`);
-    }
-  });
-
-  it('5. Combat Breakdown Modal renders engine-derived rows with 0 NaN/undefined & 0 mobile overflow across U1, U2, U3', async () => {
-    const cases = [
-      { label: 'U1', save: buildU1Save(), expectRe: /Relic Shard/i },
-      { label: 'U2', save: buildU2Save(), expectRe: /Void Dust/i },
-      { label: 'U3', save: buildU3Save(), expectRe: /Echo/i },
-    ];
-    for (const tc of cases) {
-      await loadSave(tc.save);
-      await cdp.eval(`
-        document.querySelector('[data-tab="rift"]')?.click();
-      `);
-      await sleep(150);
-      await cdp.eval(`document.getElementById('rift-enemy-card')?.click();`);
-      await sleep(150);
-      const info = await cdp.eval(`({
-        open: !document.getElementById('combat-breakdown-modal')?.classList.contains('hidden'),
-        rows: document.querySelectorAll('#combat-breakdown-modal .breakdown-row').length,
-        lootText: document.getElementById('cb-loot-rows')?.innerText?.trim() || '',
-        fullText: document.getElementById('combat-breakdown-modal')?.innerText?.trim() || '',
-      })`);
-      await cdp.send('Emulation.setDeviceMetricsOverride', {
-        width: 480,
-        height: 800,
-        deviceScaleFactor: 1,
-        mobile: true,
-      });
-      await sleep(150);
-      const mob = await cdp.eval(`({ sw: document.documentElement.scrollWidth, iw: window.innerWidth })`);
-
-      assert.equal(info.open, true, `${tc.label}: Combat Breakdown modal did not open`);
-      assert.ok(info.rows >= 3, `${tc.label}: expected >= 3 breakdown rows, got ${info.rows}`);
-      assert.match(info.lootText, tc.expectRe, `${tc.label}: missing expected drop text`);
-      assert.equal(/\bNaN\b|\bInfinity\b|\bundefined\b|\[object Object\]/.test(info.fullText), false, `${tc.label}: invalid value in modal`);
-      assert.ok(mob.sw <= mob.iw + 2, `${tc.label}: mobile 480x800 overflow (${mob.sw} > ${mob.iw})`);
-    }
-  });
-
-  it('6. U3 Hotkeys (1-7 tabs, M, O, Space) execute cleanly', async () => {
+  it('5. Sovereign Expanse Unique Controls (Auto-Deploy toggle, Armaments Buy All Max, hidden redundant prestige subtabs)', async () => {
     await loadSave(buildU3Save());
     const res = await cdp.eval(`(() => {
-      const closeModals = () => document.querySelectorAll('.modal-backdrop:not(.hidden)').forEach((m) => m.classList.add('hidden'));
-      const activeTab = () => document.querySelector('[data-tab].active')?.dataset?.tab;
-      const hitKey = (key, code) => {
-        closeModals();
-        window.dispatchEvent(new KeyboardEvent('keydown', { key, code: code || key, bubbles: true, cancelable: true }));
-      };
-      const visibleTabs = [...document.querySelectorAll('#main-tabs .tab:not(.hidden)')].map((t) => t.dataset.tab);
-      const visited = [];
-      for (let i = 1; i <= 7; i++) {
-        hitKey(String(i), 'Digit' + i);
-        visited.push(activeTab());
-      }
-      hitKey('1', 'Digit1');
-      hitKey(' ', 'Space');
-      hitKey('o', 'KeyO');
-      hitKey('m', 'KeyM');
-      return { visibleTabs, visited };
-    })()`);
-
-    assert.equal(res.visibleTabs.length, 7, `Expected 7 visible U3 tabs, got ${res.visibleTabs.join(',')}`);
-    assert.deepEqual(res.visited, res.visibleTabs, 'Hotkeys 1-7 did not visit every visible U3 tab in order');
-  });
-
-  it('7. Sovereign Expanse UI Parity Controls (Forge milestone bars, Auto-Deploy toggle, Armaments Buy All Max, Auto-Nebula, Prestige subtabs)', async () => {
-    await loadSave(buildU3Save());
-    const res = await cdp.eval(`(() => {
-      // 1. Forge tab: milestone bars + .tier-prod + independent Auto-Deploy pill
       document.querySelector('[data-tab="forge"]')?.click();
-      const milestoneBars = document.querySelectorAll('#tiers-list .tier-milestone-bar .tier-milestone-fill').length;
-      const tierProds = document.querySelectorAll('#tiers-list .tier-prod').length;
       const autoForgeBtn = document.querySelector('[data-u3-auto-strip="autoForge"]:not(.hidden)');
       const autoDeployBtn = document.querySelector('[data-u3-auto-strip="autoDeploy"]:not(.hidden)');
       const deployBefore = autoDeployBtn?.classList.contains('on');
       autoDeployBtn?.click();
       const deployAfter = autoDeployBtn?.classList.contains('on');
 
-      // 2. Rift tab: Armaments Buy All Max + Auto-Nebula target zone set & clear
       document.querySelector('[data-tab="rift"]')?.click();
       const armBuyAll = document.getElementById('btn-u3-arm-buy-all');
       const armBuyAllVisible = Boolean(armBuyAll && !armBuyAll.classList.contains('hidden'));
       const armBuyAllEnabledBefore = Boolean(armBuyAll && !armBuyAll.disabled);
       if (armBuyAllEnabledBefore) armBuyAll.click();
 
-      const nebRow = document.getElementById('auto-nebula-row');
-      const nebVisible = Boolean(nebRow && !nebRow.classList.contains('hidden'));
-      const nebInput = document.getElementById('input-auto-nebula');
-      const nebSet = document.getElementById('btn-auto-nebula-set');
-      const nebClear = document.getElementById('btn-auto-nebula-clear');
-      nebInput.value = '120';
-      nebSet.click();
-      const nebClearEnabledAfterSet = !nebClear.disabled;
-      nebClear.click();
-      const nebClearDisabledAfterClear = nebClear.disabled;
-
-      // 3. Prestige tab: redundant single-pill #prestige-subtabs hidden in U3
       document.querySelector('[data-tab="prestige"]')?.click();
       const subtabsHidden = document.getElementById('prestige-subtabs')?.classList.contains('hidden');
 
       return {
-        milestoneBars,
-        tierProds,
         hasAutoForge: Boolean(autoForgeBtn),
         hasAutoDeploy: Boolean(autoDeployBtn),
         deployToggled: deployBefore !== deployAfter,
         armBuyAllVisible,
         armBuyAllEnabledBefore,
-        nebVisible,
-        nebClearEnabledAfterSet,
-        nebClearDisabledAfterClear,
         subtabsHidden,
       };
     })()`);
 
-    assert.ok(res.milestoneBars >= 1, `Expected Sovereign Forge milestone bars, got ${res.milestoneBars}`);
-    assert.ok(res.tierProds >= 1, `Expected Sovereign Forge .tier-prod spans, got ${res.tierProds}`);
     assert.equal(res.hasAutoForge, true, 'Missing Auto-Forge toggle in U3 auto-strip');
     assert.equal(res.hasAutoDeploy, true, 'Missing independent Auto-Deploy toggle in U3 auto-strip');
     assert.equal(res.deployToggled, true, 'Clicking Auto-Deploy pill did not toggle state');
     assert.equal(res.armBuyAllVisible, true, 'Missing #btn-u3-arm-buy-all in Sovereign Rift');
     assert.equal(res.armBuyAllEnabledBefore, true, 'Expected #btn-u3-arm-buy-all to be enabled with 1e12 Dust');
-    assert.equal(res.nebVisible, true, 'Missing #auto-nebula-row in Sovereign Rift');
-    assert.equal(res.nebClearEnabledAfterSet, true, 'Setting Auto-Nebula zone 120 did not activate Clear button');
-    assert.equal(res.nebClearDisabledAfterClear, true, 'Clearing Auto-Nebula did not disable Clear button');
     assert.equal(res.subtabsHidden, true, 'Expected redundant #prestige-subtabs to be hidden in Sovereign Expanse');
   });
 
-  it('8. UI Health Gate: 0 unstyled buttons, 0 bad tooltips, 0 mobile overflow, Wiki 26 Phases / 39 Blueprints / 0 Meltdowns, 0 runtime errors', async () => {
-    await loadSave(buildU3Save());
-    const health = await cdp.eval(`(() => {
-      const tabs = [...document.querySelectorAll('#main-tabs .tab:not(.hidden)')].map((t) => t.dataset.tab);
-      const unstyledButtons = [];
-      const badTooltips = [];
-      const badRe = /\\bNaN\\b|\\bInfinity\\b|\\bundefined\\b|\\[object Object\\]|\\bU1\\b|\\bU2\\b|\\bU3\\b|\\bPhase \\d+\\b/i;
-
-      for (const tab of tabs) {
-        document.querySelector('[data-tab="' + tab + '"]')?.click();
-        document.querySelectorAll('.modal-backdrop:not(.hidden)').forEach((m) => m.classList.add('hidden'));
-        for (const btn of document.querySelectorAll('button')) {
-          const r = btn.getBoundingClientRect();
-          if (r.width === 0 || r.height === 0) continue;
-          const bg = getComputedStyle(btn).backgroundColor;
-          if (bg === 'rgb(255, 255, 255)' || bg === 'rgb(239, 239, 239)') {
-            unstyledButtons.push(tab + ':' + (btn.id || btn.className || btn.textContent.trim().slice(0, 20)));
-          }
-        }
-        for (const el of document.querySelectorAll('[data-tip-title], [data-tip-body], [data-tip-meta]')) {
-          const text = [el.dataset.tipTitle, el.dataset.tipBody, el.dataset.tipMeta].filter(Boolean).join(' ');
-          if (/\\bNaN\\b|\\bInfinity\\b|\\bundefined\\b|\\[object Object\\]|\\bU[123]\\b/.test(text)) {
-            badTooltips.push(tab + ':' + text.slice(0, 80));
-          }
-        }
-      }
-      return { tabsCount: tabs.length, unstyledButtons, badTooltips };
-    })()`);
-
-    assert.equal(health.unstyledButtons.length, 0, `Unstyled default-white buttons: ${health.unstyledButtons.join(', ')}`);
-    assert.equal(health.badTooltips.length, 0, `Bad tooltips found: ${health.badTooltips.join(', ')}`);
-
-    // Mobile 480x800 overflow check across all 7 visible U3 tabs
-    await cdp.send('Emulation.setDeviceMetricsOverride', {
-      width: 480,
-      height: 800,
-      deviceScaleFactor: 1,
-      mobile: true,
-    });
-    await sleep(150);
-    const mobOverflows = await cdp.eval(`(() => {
-      const tabs = [...document.querySelectorAll('#main-tabs .tab:not(.hidden)')].map((t) => t.dataset.tab);
-      const ov = [];
-      for (const tab of tabs) {
-        document.querySelector('[data-tab="' + tab + '"]')?.click();
-        const sw = document.documentElement.scrollWidth;
-        const iw = window.innerWidth;
-        if (sw > iw + 2) ov.push(tab + ':' + sw + '/' + iw);
-      }
-      return ov;
-    })()`);
-    assert.equal(mobOverflows.length, 0, `Mobile 480x800 overflow on tabs: ${mobOverflows.join(', ')}`);
-
-    // Wiki 26 Phases & 39 Blueprints with 0 Meltdowns (select Phase XXVI & walk all topics!)
+  it('6. 26-Phase Codex Wiki (39+ Blueprints, 0 Meltdowns) & Global Runtime Error Gate', async () => {
     await loadSave(buildU3Save(), '/wiki.html');
     const wiki = await cdp.eval(`(() => {
       const phaseBtns = Array.from(document.querySelectorAll('#phase-pills [data-phase]'));
@@ -786,11 +958,10 @@ describe('Aetherforge Automated Browser UI & Interaction Regression Suite', { ti
 
     assert.equal(wiki.hasPhase26, true, 'Wiki missing Phase XXVI');
     assert.ok(wiki.phaseCount >= 26, `Expected >= 26 phases in wiki, got ${wiki.phaseCount}`);
-    assert.ok(wiki.bpCount >= 39, `Expected >= 39 blueprints in wiki, got ${wiki.bpCount}`);
+    assert.ok(wiki.bpCount >= 41, `Expected >= 41 blueprints in wiki, got ${wiki.bpCount}`);
     assert.equal(wiki.meltdownCount, 0, `Expected 0 Meltdown blueprints in wiki, got ${wiki.meltdownCount}`);
     assert.equal(wiki.hasBad, false, 'Wiki contains NaN/Infinity/undefined');
 
-    // Global runtime error gate across the entire suite
     assert.equal(consoleErrors.length, 0, `Console errors: ${consoleErrors.join(' | ')}`);
     assert.equal(pageErrors.length, 0, `Page errors: ${pageErrors.join(' | ')}`);
     assert.equal(httpErrors.length, 0, `HTTP 4xx/5xx errors: ${httpErrors.join(' | ')}`);

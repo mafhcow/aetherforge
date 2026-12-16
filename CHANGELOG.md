@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-15
+
+### Fixed
+- **Construct HP Overflow Exploit (The Sovereign Expanse)**: Clamped `u3.rift.constructHp` immediately to `cStats.maxHp` inside `setU3Stance()`, `setU3WardenDiscipline()`, and `stepU3Combat()` so spawning in `Aegis-Bearer` + `Bastion` and swapping to `Executioner` + `Vanguard` (or swapping Grid Loadouts) no longer retains overflowed Max HP.
+- **Harmonic Prism Conduit Tile-Overwrite Level Exploit**: Overwriting or clearing an upgraded Conduit tile (via `placeU3ConduitTile()` or `importU3ConduitPreset()`) now refunds 100% of spent Lumens (`getU3ConduitTileRefund()`, without inflating `totalLumens`) and resets the new tile to Lv.1, preventing cheap-tile-to-expensive-tile level smuggling while preserving levels on `swapU3ConduitCells()`.
+- **Adversarial Exploit-Probe Hardening**:
+  - `importU3AstrolabePreset()` now clears duplicate Celestial Bodies from untouched outer rings when importing a smaller preset and rejects imports before Zone 65 unlock.
+  - `importU3ConduitPreset()` now rejects imports before Zone 30 unlock.
+  - `upgradeU3Chassis()` now blocks Aether spending during `t_minimal_chassis` (`Mk.I Crucible`) so neither manual clicks nor `Auto-Chassis` waste Aether while Chassis is locked at Mk.I.
+
+### Changed
+- **Cross-Continuum Adapter Registry (`CONTINUUM_ADAPTERS`) & Parameterized UI Parity Contract**: Replaced scattered `isU3() ? ... : isU2() ? ... : ...` shared-action ternaries in `src/ui/app.mjs` with a fail-loud `CONTINUUM_ADAPTERS` registry (`src/ui/continuumAdapters.mjs`, wired into `index.html` & `wiki.html` importmaps), routed Sovereign Trials through the Challenge confirmation modal, unified the automated browser UI suite (`test/ui.test.mjs`) into a shared parameterized `[U1, U2, U3]` parity contract, added adversarial exploit-probe & invariant unit tests (`Tests #56–#62`), and codified **Rule 11 (Cross-Continuum Parity & Adapter Contract)** + **Rule 12 (Adversarial Invariant & Exploit-Probe Testing)** in `.agents/skills/aetherforge-dev/SKILL.md`.
+
 ## [3.0.2] - 2026-12-15
 
 ### Added
@@ -288,7 +301,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v3.0.2...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v3.1.0...HEAD
+[3.1.0]: https://github.com/mafhcow/aetherforge/compare/v3.0.2...v3.1.0
 [3.0.2]: https://github.com/mafhcow/aetherforge/compare/v3.0.1...v3.0.2
 [3.0.1]: https://github.com/mafhcow/aetherforge/compare/v3.0.0...v3.0.1
 [3.0.0]: https://github.com/mafhcow/aetherforge/compare/v2.4.1...v3.0.0

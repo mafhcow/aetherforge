@@ -264,7 +264,9 @@ export function encodeU3AstrolabePreset(state) {
 
 export function importU3AstrolabePreset(state, code) {
   const u3 = state?.u3;
-  if (!u3?.astrolabe || typeof code !== 'string') return { ok: false, error: 'Invalid Stellar Astrolabe preset.' };
+  if (!u3?.astrolabe || !isU3AstrolabeUnlocked(state) || typeof code !== 'string') {
+    return { ok: false, error: 'Invalid or locked Stellar Astrolabe preset.' };
+  }
   const trimmed = code.trim();
   if (!trimmed.startsWith('AFA3:')) return { ok: false, error: 'Preset must start with AFA3:.' };
   const parts = trimmed.split(':');
@@ -292,6 +294,12 @@ export function importU3AstrolabePreset(state, code) {
     const startSlot = ((Math.floor(Number(slotRaw) || 0) % U3_ASTROLABE_SLOTS) + U3_ASTROLABE_SLOTS) % U3_ASTROLABE_SLOTS;
     u3.astrolabe.rings[i] = { body, gear, startSlot };
     applied++;
+  }
+  // Ensure untouched outer rings cannot retain duplicate Celestial Bodies after importing a smaller preset
+  for (let i = tokens.length; i < ringCount; i++) {
+    if (u3.astrolabe.rings[i]?.body && usedBodies.has(u3.astrolabe.rings[i].body)) {
+      u3.astrolabe.rings[i] = { ...u3.astrolabe.rings[i], body: null };
+    }
   }
   return { ok: true, applied, skipped };
 }

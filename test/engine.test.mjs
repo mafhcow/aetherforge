@@ -11,6 +11,8 @@ import {
   buyTier,
   allocateFocus,
   buildConstructs,
+  getConstructStats,
+  setStance,
   getRelicDropBreakdown,
   setSector,
   setAutoNebulaZone,
@@ -63,6 +65,7 @@ import {
   getU2SentinelBossXp,
   hasU2SentinelMilestone,
   buildU2Constructs,
+  setU2Stance,
   setU2Sector,
   getU2ConstructStats,
   getU2EnemyStats,
@@ -115,8 +118,15 @@ import {
   getU3WardenBossXp,
   getU3DropBreakdown,
   buildU3Constructs,
+  getU3ConstructStats,
+  setU3Stance,
+  setU3WardenDiscipline,
+  buyU3Armament,
   buyU3ArmamentMax,
   buyAllU3ArmamentsMax,
+  upgradeU3Chassis,
+  toggleU3Overdrive,
+  startU3Trial,
   setU3Sector,
   setU3AutoNebulaZone,
   buyU3Perk,
@@ -124,6 +134,9 @@ import {
   doSovereignAscension,
   evaluateU3Conduit,
   placeU3ConduitTile,
+  upgradeU3ConduitTile,
+  getU3ConduitTileCost,
+  getU3ConduitTileRefund,
   swapU3ConduitCells,
   buyU3ConduitCore,
   encodeU3ConduitPreset,
@@ -3115,4 +3128,319 @@ test('Sovereign Expanse engine parity: independent autoDeploy toggle, buyAllU3Ar
   assert.equal(setU3AutoNebulaZone(s, 10), 10);
   assert.equal(s.u3.rift.sector, 'nebula', 'setU3AutoNebulaZone at current zone should enter nebula immediately');
   assert.equal(setU3AutoNebulaZone(s, 0), 0);
+});
+
+test('Exploit fixes: Construct HP clamps on Stance/Discipline/Grid swap (U2 & U3) and Conduit overwrite refunds Lumens & resets Lv.1', () => {
+  // 1. U3 Construct HP overflow exploit fix
+  const s3 = createInitialState(1000);
+  s3.transcendence.omegaCleared = true;
+  enterUniverse2(s3);
+  s3.u2.reckoning.trueOmegaCleared = true;
+  enterUniverse3(s3);
+  s3.u3.rift.constructs = 10;
+  setU3WardenDiscipline(s3, 'aegis_bearer');
+  setU3Stance(s3, 'bastion');
+  const tankMaxHp = getU3ConstructStats(s3).maxHp;
+  s3.u3.rift.constructHp = tankMaxHp;
+
+  setU3WardenDiscipline(s3, 'executioner');
+  setU3Stance(s3, 'vanguard');
+  const glassMaxHp = getU3ConstructStats(s3).maxHp;
+  assert.ok(glassMaxHp < tankMaxHp, 'Executioner + Vanguard must have lower Max HP than Aegis-Bearer + Bastion');
+  assert.ok(s3.u3.rift.constructHp <= glassMaxHp + 1e-9, 'Swapping Stance/Discipline must clamp constructHp immediately');
+
+  // Grid loadout swap clamp on next tickU3
+  placeU3GridNode(s3, 0, 'cryo_core');
+  placeU3GridNode(s3, 1, 'cryo_core');
+  const cryoMaxHp = getU3ConstructStats(s3).maxHp;
+  s3.u3.rift.constructHp = cryoMaxHp;
+  placeU3GridNode(s3, 0, 'pyro_furnace');
+  placeU3GridNode(s3, 1, 'pyro_furnace');
+  tickU3(s3, 0.1);
+  assert.ok(s3.u3.rift.constructHp <= getU3ConstructStats(s3).maxHp + 1e-9, 'Grid swap must clamp constructHp on tickU3');
+
+  // U2 Construct HP clamp parity
+  const s2 = createInitialState(1000);
+  s2.transcendence.omegaCleared = true;
+  enterUniverse2(s2);
+  s2.u2.rift.constructs = 10;
+  setU2SentinelStance(s2, 'bulwark');
+  const u2TankHp = getU2ConstructStats(s2).maxHp;
+  s2.u2.rift.constructHp = u2TankHp;
+  setU2SentinelStance(s2, 'reaper');
+  assert.ok(s2.u2.rift.constructHp <= getU2ConstructStats(s2).maxHp + 1e-9, 'U2 Sentinel stance swap must clamp constructHp');
+
+  // 2. Conduit tile overwrite / clear / preset import refund & Lv.1 reset
+  s3.u3.rift.maxZoneAll = 40;
+  s3.u3.conduit.lumens = 10000;
+  s3.u3.conduit.totalLumens = 10000;
+  placeU3ConduitTile(s3, 0, 'extractor');
+  let expectedSpent = 0;
+  for (let lv = 1; lv < 5; lv++) {
+    expectedSpent += getU3ConduitTileCost('extractor', lv);
+    assert.equal(upgradeU3ConduitTile(s3, 0), true);
+  }
+  assert.equal(s3.u3.conduit.levels[0], 5);
+  assert.equal(getU3ConduitTileRefund('extractor', 5), expectedSpent);
+  assert.equal(s3.u3.conduit.lumens, 10000 - expectedSpent);
+
+  // Overwrite Lv.5 extractor with sink -> resets to Lv.1 and refunds exact spent Lumens (no totalLumens inflation!)
+  assert.equal(placeU3ConduitTile(s3, 0, 'sink'), true);
+  assert.equal(s3.u3.conduit.cells[0], 'sink');
+  assert.equal(s3.u3.conduit.levels[0], 1);
+  assert.equal(s3.u3.conduit.lumens, 10000);
+  assert.equal(s3.u3.conduit.totalLumens, 10000);
+
+  // Upgrade sink to Lv.3, then clear cell -> refunds exact sink spend
+  let sinkSpent = 0;
+  for (let lv = 1; lv < 3; lv++) {
+    sinkSpent += getU3ConduitTileCost('sink', lv);
+    assert.equal(upgradeU3ConduitTile(s3, 0), true);
+  }
+  assert.equal(placeU3ConduitTile(s3, 0, null), true);
+  assert.equal(s3.u3.conduit.cells[0], null);
+  assert.equal(s3.u3.conduit.levels[0], 0);
+  assert.equal(s3.u3.conduit.lumens, 10000);
+
+  // Upgrade extractor at cell 0 to Lv.4, import preset with condenser at cell 0 -> refunds & resets to Lv.1
+  placeU3ConduitTile(s3, 0, 'extractor');
+  for (let lv = 1; lv < 4; lv++) assert.equal(upgradeU3ConduitTile(s3, 0), true);
+  assert.equal(s3.u3.conduit.levels[0], 4);
+  const imp = importU3ConduitPreset(s3, 'AFC3:4x3:condenser,,,,,,,,,,,');
+  assert.equal(imp.ok, true);
+  assert.equal(s3.u3.conduit.cells[0], 'condenser');
+  assert.equal(s3.u3.conduit.levels[0], 1);
+  assert.equal(s3.u3.conduit.lumens, 10000);
+  assert.equal(s3.u3.conduit.totalLumens, 10000);
+});
+
+test('Continuum Adapter Registry (CONTINUUM_ADAPTERS) implements all ADAPTER_REQUIRED_KEYS for [1, 2, 3] and fails loud on unknown universe', async () => {
+  const {
+    ADAPTER_REQUIRED_KEYS,
+    CONTINUUM_ADAPTERS,
+    getContinuumAdapter,
+  } = await import('../src/ui/continuumAdapters.mjs');
+
+  assert.ok(Array.isArray(ADAPTER_REQUIRED_KEYS) && ADAPTER_REQUIRED_KEYS.length >= 30);
+  for (const u of [1, 2, 3]) {
+    const adapter = getContinuumAdapter({ universe: u });
+    assert.equal(adapter, CONTINUUM_ADAPTERS[u]);
+    for (const key of ADAPTER_REQUIRED_KEYS) {
+      assert.equal(typeof adapter[key], 'function', `CONTINUUM_ADAPTERS[${u}].${key} must be a function`);
+    }
+  }
+  assert.throws(() => getContinuumAdapter({ universe: 99 }), /Unknown continuum|adapter/i);
+});
+
+test('Adversarial Probe 1: HP & Enemy-HP bounds across all Stance/Discipline/Loadout/Sector swaps (U1, U2, U3)', () => {
+  // U1: Stance swap clamps constructHp; switching to nebula on 1-HP enemy resets enemyHp to full
+  const s1 = createInitialState(1000);
+  s1.milestones.riftUnlocked = true;
+  s1.rift.constructs = 10;
+  setStance(s1, 'bastion');
+  s1.rift.constructHp = getConstructStats(s1).maxHp;
+  setStance(s1, 'vanguard');
+  assert.ok(s1.rift.constructHp >= 0 && s1.rift.constructHp <= getConstructStats(s1).maxHp + 1e-9);
+  s1.rift.zone = 8;
+  s1.rift.cell = 5;
+  s1.rift.enemyHp = 1;
+  assert.equal(setSector(s1, 'nebula'), 'applied');
+  assert.equal(s1.rift.enemyHp, s1.rift.enemyMaxHp, 'U1 nebula swap must reset damaged enemyHp to full');
+
+  // U2: Stance + Sentinel stance swaps clamp constructHp; nebula swap resets enemyHp
+  const s2 = createInitialState(1000);
+  s2.transcendence.omegaCleared = true;
+  enterUniverse2(s2);
+  s2.u2.rift.constructs = 10;
+  setU2Stance(s2, 'bastion');
+  setU2SentinelStance(s2, 'bulwark');
+  s2.u2.rift.constructHp = getU2ConstructStats(s2).maxHp;
+  setU2Stance(s2, 'vanguard');
+  setU2SentinelStance(s2, 'reaper');
+  assert.ok(s2.u2.rift.constructHp >= 0 && s2.u2.rift.constructHp <= getU2ConstructStats(s2).maxHp + 1e-9);
+  s2.u2.rift.zone = 12;
+  s2.u2.rift.cell = 7;
+  s2.u2.rift.enemyHp = 1;
+  assert.equal(setU2Sector(s2, 'nebula'), 'applied');
+  assert.equal(s2.u2.rift.enemyHp, s2.u2.rift.enemyMaxHp, 'U2 nebula swap must reset damaged enemyHp to full');
+
+  // U3: Stance + Discipline + Loadout swaps clamp constructHp; nebula swap resets enemyHp
+  const s3 = createInitialState(1000);
+  s3.transcendence.omegaCleared = true;
+  enterUniverse2(s3);
+  s3.u2.reckoning.trueOmegaCleared = true;
+  enterUniverse3(s3);
+  s3.u3.rift.constructs = 10;
+  setU3Stance(s3, 'bastion');
+  setU3WardenDiscipline(s3, 'aegis_bearer');
+  s3.u3.rift.constructHp = getU3ConstructStats(s3).maxHp;
+  setU3Stance(s3, 'vanguard');
+  setU3WardenDiscipline(s3, 'executioner');
+  assert.ok(s3.u3.rift.constructHp >= 0 && s3.u3.rift.constructHp <= getU3ConstructStats(s3).maxHp + 1e-9);
+  s3.u3.rift.zone = 15;
+  s3.u3.rift.cell = 10;
+  s3.u3.rift.enemyHp = 1;
+  assert.equal(setU3Sector(s3, 'nebula'), 'applied');
+  assert.equal(s3.u3.rift.enemyHp, s3.u3.rift.enemyMaxHp, 'U3 nebula swap must reset damaged enemyHp to full');
+});
+
+test('Adversarial Probe 2: 200-step Conduit fuzz conservation (Lumens & totalLumens strictly invariant)', () => {
+  const s = createInitialState(1000);
+  s.transcendence.omegaCleared = true;
+  enterUniverse2(s);
+  s.u2.reckoning.trueOmegaCleared = true;
+  enterUniverse3(s);
+  // Locked before Zone 30
+  assert.equal(importU3ConduitPreset(s, 'AFC3:4x3:extractor,,,,,,,,,,,').ok, false, 'Conduit preset import must reject before Z30');
+
+  s.u3.rift.maxZoneAll = 40; // 4x3 chamber (12 cells)
+  const startLumens = 1e9;
+  s.u3.conduit.lumens = startLumens;
+  s.u3.conduit.totalLumens = startLumens;
+  const tileIds = Object.keys(U3_CONFIG.U3_CONDUIT_TILES);
+  let seed = 424242;
+  const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+
+  const boardSpend = () => {
+    let sum = 0;
+    for (let i = 0; i < 30; i++) {
+      const tid = s.u3.conduit.cells[i];
+      const lv = s.u3.conduit.levels[i] || 0;
+      if (tid && lv > 1) sum += getU3ConduitTileRefund(tid, lv);
+    }
+    return sum;
+  };
+
+  for (let step = 0; step < 200; step++) {
+    const op = rand();
+    const idx = Math.floor(rand() * 12);
+    if (op < 0.25) {
+      placeU3ConduitTile(s, idx, tileIds[Math.floor(rand() * tileIds.length)]);
+    } else if (op < 0.55) {
+      upgradeU3ConduitTile(s, idx);
+    } else if (op < 0.75) {
+      swapU3ConduitCells(s, idx, Math.floor(rand() * 12));
+    } else if (op < 0.88) {
+      placeU3ConduitTile(s, idx, null);
+    } else {
+      // Oversized 6x5 preset imported into 4x3 chamber must still conserve Lumens!
+      const bigTokens = Array.from({ length: 30 }, () => tileIds[Math.floor(rand() * tileIds.length)]);
+      importU3ConduitPreset(s, `AFC3:6x5:${bigTokens.join(',')}`);
+    }
+    const spent = boardSpend();
+    assert.equal(startLumens - s.u3.conduit.lumens, spent, `Step ${step}: Lumens conservation violated`);
+    assert.equal(s.u3.conduit.totalLumens, startLumens, `Step ${step}: totalLumens must never inflate from refunds`);
+  }
+});
+
+test('Adversarial Probe 3: Astrolabe sanitization (unique bodies, locked rings, invalid gears, co-moving 0 pulses)', () => {
+  const s = createInitialState(1000);
+  s.transcendence.omegaCleared = true;
+  enterUniverse2(s);
+  s.u2.reckoning.trueOmegaCleared = true;
+  enterUniverse3(s);
+  // Locked before Zone 65
+  assert.equal(importU3AstrolabePreset(s, 'AFA3:3:solar_core/g1/0,void_singularity/g2/0,aether_lens/g3/0').ok, false);
+
+  s.u3.rift.maxZoneAll = 70; // 3 rings unlocked
+  // Smuggle locked ring 4, duplicate bodies, invalid gear & negative slot
+  assert.equal(setU3AstrolabeRing(s, 4, { body: 'solar_core', gear: 'g1', startSlot: 0 }), false, 'Locked ring must reject');
+  const imp = importU3AstrolabePreset(s, 'AFA3:6:solar_core/g99/-5,solar_core/g2/2,void_singularity/g2/2,aether_lens/g3/3,pendulum/g4/4,chrono_anchor/g5/5');
+  assert.equal(imp.ok, true);
+  assert.equal(s.u3.astrolabe.rings[0].body, 'solar_core');
+  assert.equal(s.u3.astrolabe.rings[0].gear, 'g1', 'Invalid gear must fallback to g1');
+  assert.equal(s.u3.astrolabe.rings[0].startSlot, 7, 'Negative slot must wrap mod 12');
+  assert.equal(s.u3.astrolabe.rings[1].body, null, 'Duplicate body in preset must be stripped');
+
+  // Unlock 6 rings, place solar_core on ring 4, then import a 3-ring preset with solar_core on ring 0 -> ring 4 cleared!
+  s.u3.superBossesCleared.sb_075 = true;
+  s.u3.superBossesCleared.sb_150 = true;
+  s.u3.superBossesCleared.sb_250 = true;
+  setU3AstrolabeRing(s, 4, { body: 'solar_core', gear: 'g5', startSlot: 0 });
+  importU3AstrolabePreset(s, 'AFA3:3:solar_core/g1/0,void_singularity/g1/0,aether_lens/g1/0');
+  const activeBodies = s.u3.astrolabe.rings.slice(0, 6).map((r) => r.body).filter(Boolean);
+  assert.equal(new Set(activeBodies).size, activeBodies.length, 'Outer ring duplicate body must be cleared on smaller preset import');
+
+  // Co-moving rings with identical gear (g1) produce ZERO dynamic alignments!
+  for (let i = 3; i < 6; i++) setU3AstrolabeRing(s, i, { body: null });
+  const ev = evaluateU3Astrolabe(s.u3);
+  assert.equal(ev.syzygyCount + ev.trineCount + ev.oppositionCount + ev.eclipseCount, 0, 'Co-moving same-gear rings must produce 0 alignments');
+});
+
+test('Adversarial Probe 4: Grid blueprint/loadout caps & Sovereign Trial restriction enforcement', () => {
+  const s = createInitialState(1000);
+  s.transcendence.omegaCleared = true;
+  enterUniverse2(s);
+  s.u2.reckoning.trueOmegaCleared = true;
+  enterUniverse3(s);
+  s.u3.rift.maxZoneAll = 5; // Only cryo_core & pyro_furnace unlocked, 4x4 grid
+
+  // Try smuggling locked void_monolith & exceeding maxCopies via blueprint
+  const smuggle = importU3GridBlueprint(s, 'AFG3:7:' + Array(49).fill('void_monolith').join(','));
+  assert.equal(smuggle.ok, true);
+  assert.equal(smuggle.placed, 0, 'Locked nodes must never be smuggled via AFG3 blueprint');
+  const spam = importU3GridBlueprint(s, 'AFG3:4:' + Array(16).fill('pyro_furnace').join(','));
+  assert.equal(spam.placed, U3_CONFIG.U3_GRID_NODES.pyro_furnace.maxCopies, 'AFG3 import must strictly enforce maxCopies');
+
+  // Trial restrictions: t_prism_trial (4x4 cap & Overdrive disabled)
+  s.u3.rift.maxZoneAll = 250;
+  s.u3.perks.grid_expand_5 = 1;
+  s.u3.perks.grid_expand_6 = 1;
+  s.u3.perks.grid_expand_7 = 1;
+  placeU3GridNode(s, 48, 'pyro_furnace'); // 7x7 corner cell
+  saveU3GridLoadout(s, 'push');
+  s.u3.overdrive.bankSeconds = 300;
+  assert.equal(startU3Trial(s, 't_prism_trial'), true);
+  loadU3GridLoadout(s, 'push');
+  assert.equal(evaluateU3Grid(s.u3).dim, 4, 't_prism_trial must cap evaluated grid to 4x4 even after loading 7x7 loadout');
+  assert.equal(toggleU3Overdrive(s), false, 't_prism_trial must forbid Overdrive');
+
+  // t_unarmed_expanse (Armaments disabled)
+  assert.equal(startU3Trial(s, 't_unarmed_expanse'), true);
+  s.u3.aether = 1e20;
+  s.u3.dust = 1e10;
+  assert.equal(buyU3Armament(s, 'edge'), false, 't_unarmed_expanse must forbid buying Armaments');
+  assert.equal(buyAllU3ArmamentsMax(s, 10), 0);
+
+  // t_minimal_chassis (Chassis locked at Mk.I & Discipline disabled)
+  assert.equal(startU3Trial(s, 't_minimal_chassis'), true);
+  s.u3.aether = 1e30;
+  assert.equal(upgradeU3Chassis(s), false, 't_minimal_chassis must block Aether spend on upgradeU3Chassis');
+  assert.equal(s.u3.chassisTier, 1);
+  assert.equal(computeU3Multipliers(s).chassis.tier, 1);
+});
+
+test('Adversarial Probe 5: Per-zone Echoes & Boss XP anti-double-claim in Relic Nebula & locked Perks', () => {
+  const s = createInitialState(1000);
+  s.transcendence.omegaCleared = true;
+  enterUniverse2(s);
+  s.u2.reckoning.trueOmegaCleared = true;
+  enterUniverse3(s);
+
+  // Locked perk cannot be bought even with infinite Echoes
+  s.u3.ascension.echoes = 1e50;
+  assert.equal(buyU3Perk(s, 'eternal_crown'), false, 'Locked Sovereign Perk must reject purchase');
+
+  // Clearing enemies in Relic Nebula at Zone 25 must NEVER bank Echoes or award Warden Boss XP
+  s.u3.rift.zone = 25;
+  s.u3.rift.cell = 20;
+  s.u3.rift.constructs = 25;
+  s.u3.perks.combat_power = 20;
+  setU3Sector(s, 'nebula');
+  const echoesBefore = s.u3.ascension.bankedEchoes;
+  const xpBefore = s.u3.warden.totalXp;
+  tickU3(s, 60);
+  assert.equal(s.u3.ascension.bankedEchoes, echoesBefore, 'Relic Nebula loops must NEVER bank Sovereign Echoes');
+  assert.equal(s.u3.warden.totalXp, xpBefore, 'Relic Nebula loops must NEVER award Warden Boss XP');
+
+  // Core clear of Zone 25 banks Echoes & awards XP once; Ascension resets cleanly with zero double-claim
+  setU3Sector(s, 'core');
+  tickU3(s, 30);
+  assert.ok(s.u3.ascension.bankedEchoes > echoesBefore, 'Core Zone 25 clear should bank Sovereign Echoes');
+  assert.ok(s.u3.warden.totalXp > xpBefore, 'Core Zone 25 clear should award Warden Boss XP');
+  const banked = s.u3.ascension.bankedEchoes;
+  const gained = doSovereignAscension(s);
+  assert.equal(gained, banked);
+  assert.equal(s.u3.ascension.bankedEchoes, 0);
+  assert.equal(doSovereignAscension(s), 0, 'Immediate second Ascension must yield 0 (zero double-claim)');
 });

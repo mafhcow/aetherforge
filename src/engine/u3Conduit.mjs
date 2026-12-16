@@ -200,19 +200,38 @@ export function stepU3Conduit(state, dtSeconds) {
   return gain;
 }
 
+export function getU3ConduitTileRefund(tileId, level) {
+  if (!tileId || !U3_CONDUIT_TILES[tileId] || !Number.isFinite(level) || level <= 1) return 0;
+  let refund = 0;
+  const lv = Math.floor(level);
+  for (let k = 1; k < lv; k++) {
+    refund += getU3ConduitTileCost(tileId, k);
+  }
+  return refund;
+}
+
 export function placeU3ConduitTile(state, cellIndex, tileId) {
   const u3 = state?.u3;
   if (!u3 || !isU3ConduitUnlocked(state)) return false;
   const { cols, rows } = getU3ConduitDimensions(u3);
   if (!Number.isInteger(cellIndex) || cellIndex < 0 || cellIndex >= cols * rows) return false;
+  const prevTile = u3.conduit.cells[cellIndex];
+  const prevLv = u3.conduit.levels[cellIndex] || 0;
+  if (tileId === prevTile) return true;
   if (tileId === null) {
+    if (prevTile && prevLv > 1) {
+      u3.conduit.lumens += getU3ConduitTileRefund(prevTile, prevLv);
+    }
     u3.conduit.cells[cellIndex] = null;
     u3.conduit.levels[cellIndex] = 0;
     return true;
   }
   if (!U3_CONDUIT_TILES[tileId]) return false;
+  if (prevTile && prevLv > 1) {
+    u3.conduit.lumens += getU3ConduitTileRefund(prevTile, prevLv);
+  }
   u3.conduit.cells[cellIndex] = tileId;
-  u3.conduit.levels[cellIndex] = Math.max(1, u3.conduit.levels[cellIndex] || 1);
+  u3.conduit.levels[cellIndex] = 1;
   return true;
 }
 
@@ -280,7 +299,9 @@ export function encodeU3ConduitPreset(state) {
 
 export function importU3ConduitPreset(state, code) {
   const u3 = state?.u3;
-  if (!u3?.conduit || typeof code !== 'string') return { ok: false, error: 'Invalid Prism Conduit preset.' };
+  if (!u3?.conduit || !isU3ConduitUnlocked(state) || typeof code !== 'string') {
+    return { ok: false, error: 'Invalid or locked Prism Conduit preset.' };
+  }
   const trimmed = code.trim();
   if (!trimmed.startsWith('AFC3:')) return { ok: false, error: 'Preset must start with AFC3:.' };
   const parts = trimmed.split(':');
@@ -307,10 +328,24 @@ export function importU3ConduitPreset(state, code) {
     }
     const dst = r * cols + c;
     nextCells[dst] = id;
-    nextLevels[dst] = Math.max(1, u3.conduit.levels[dst] || 1);
     placed++;
+  }
+  let refunded = 0;
+  for (let dst = 0; dst < U3_CONDUIT_MAX_CELLS; dst++) {
+    const prevTile = u3.conduit.cells[dst];
+    const prevLv = u3.conduit.levels[dst] || 0;
+    if (nextCells[dst] && nextCells[dst] === prevTile) {
+      nextLevels[dst] = Math.max(1, prevLv);
+    } else {
+      if (prevTile && prevLv > 1) {
+        const ref = getU3ConduitTileRefund(prevTile, prevLv);
+        u3.conduit.lumens += ref;
+        refunded += ref;
+      }
+      nextLevels[dst] = nextCells[dst] ? 1 : 0;
+    }
   }
   u3.conduit.cells = nextCells;
   u3.conduit.levels = nextLevels;
-  return { ok: true, placed, skipped };
+  return { ok: true, placed, skipped, refunded };
 }

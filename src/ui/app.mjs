@@ -5,17 +5,7 @@
 
 import { BALANCE, CHALLENGES, RIFT_SECTORS, GAME_VERSION } from '../engine/config.mjs';
 import { U2_BALANCE, U2_CHALLENGES } from '../engine/u2Config.mjs';
-import { U3_BALANCE, U3_TRIALS } from '../engine/u3Config.mjs';
-import {
-  getU3GridDimension,
-  placeU3GridNode,
-  swapU3GridCells,
-  clearU3Grid,
-  saveU3GridLoadout,
-  loadU3GridLoadout,
-  encodeU3GridBlueprint,
-  importU3GridBlueprint,
-} from '../engine/u3Grid.mjs';
+import { U3_BALANCE } from '../engine/u3Config.mjs';
 import {
   isU3ConduitUnlocked,
   placeU3ConduitTile,
@@ -36,54 +26,29 @@ import {
   canEnterUniverse3,
   enterUniverse3,
   computeU3Multipliers,
-  buyU3Tier,
-  buyMaxU3Tiers,
-  buildU3Constructs,
   buyU3Armament,
   buyU3ArmamentMax,
   buyAllU3ArmamentsMax,
   upgradeU3Chassis,
   setU3WardenDiscipline,
-  setU3Stance,
-  setU3Sector,
-  setU3AutoNebulaZone,
   setU3AutoArmamentMode,
   setU3AutoPerkMaxPct,
-  toggleU3Overdrive,
   buyU3Perk,
   canSovereignAscend,
   doSovereignAscension,
-  startU3Trial,
-  abandonU3Trial,
 } from '../engine/u3Engine.mjs';
 import { createInitialState } from '../engine/state.mjs';
 import {
   tick,
   applyOfflineProgress,
-  clickAether,
-  buyTier,
-  buyMaxTiers,
   allocateFocus,
   clearAllFocus,
   balanceAllFocus,
-  buildConstructs,
-  setStance,
-  setSector,
-  setAutoNebulaZone,
   setAutoPerkMaxPct,
   setAutoConvergenceMaxPct,
   setAutoEternityMaxPct,
   getRelicUpgradeCost,
   buyRelicUpgrade,
-  placeGridNode,
-  swapGridCells,
-  clearGrid,
-  saveGridLoadout,
-  loadGridLoadout,
-  getGridDimension,
-  encodeGridBlueprint,
-  importGridBlueprint,
-  toggleOverdrive,
   harvestIncubator,
   harvestAllReadyIncubators,
   upgradeIncubatorTier,
@@ -93,8 +58,6 @@ import {
   getCollapseReward,
   doCollapse,
   buyPerk,
-  startChallenge,
-  abandonChallenge,
   canConverge,
   getConvergenceReward,
   doConverge,
@@ -113,32 +76,16 @@ import {
   canEnterUniverse2,
   enterUniverse2,
   computeU2Multipliers,
-  clickU2Aether,
-  buyU2Tier,
-  buyMaxU2Tiers,
   allocateU2Focus,
   clearAllU2Focus,
   balanceAllU2Focus,
-  toggleU2Overdrive,
   buyU2Armament,
   isU2ModulatorsUnlocked,
   buyU2Modulator,
   setU2AutoArmamentMode,
   setU2SentinelStance,
-  buildU2Constructs,
-  setU2Stance,
-  setU2Sector,
-  setU2AutoNebulaZone,
   getU2RelicUpgradeCost,
   buyU2RelicUpgrade,
-  getU2GridDimension,
-  placeU2GridNode,
-  swapU2GridCells,
-  clearU2Grid,
-  saveU2GridLoadout,
-  loadU2GridLoadout,
-  encodeU2GridBlueprint,
-  importU2GridBlueprint,
   canVoidCollapse,
   getVoidCollapseReward,
   doVoidCollapse,
@@ -154,8 +101,6 @@ import {
   setU2AutoVoidMaxPct,
   setU2AutoPrismMaxPct,
   setU2AutoPearlMaxPct,
-  startU2Challenge,
-  abandonU2Challenge,
 } from '../engine/engine.mjs';
 import {
   encodeSave,
@@ -166,62 +111,20 @@ import {
 } from '../engine/save.mjs';
 import { formatNumber, formatDuration } from '../engine/format.mjs';
 import {
-  renderHeader,
-  renderAutomationStrip,
-  renderTabs,
-  renderForge,
   renderFocus,
-  renderRift,
-  renderCombatBreakdown,
-  renderGrid,
-  invalidateGridSynergy,
-  resetU1DomCaches,
-  renderIncubators,
-  renderCollapse,
-  renderConvergence,
-  renderEternity,
-  renderTranscendence,
-  renderStats,
   renderStatsAnalytics,
   updateStatsGraphHover,
   clearStatsGraphHover,
   renderSaveBadge,
 } from './renderers.mjs';
 import { initTooltipSystem, refreshTooltip, hideTooltip, showToast } from './tooltip.mjs';
+import { renderU2Focus } from './u2Renderers.mjs';
 import {
-  renderU2Header,
-  renderU2AutomationStrip,
-  renderU2Tabs,
-  renderU2Forge,
-  renderU2Focus,
-  renderU2Rift,
-  renderU2Sentinel,
-  renderU2Grid,
-  invalidateU2GridSynergy,
-  renderU2Void,
-  renderU2Fracture,
-  renderU2Reckoning,
-  renderU2Stats,
-  renderU2CombatBreakdown,
-  resetU2DomCaches,
-} from './u2Renderers.mjs';
-import {
-  renderU3Header,
-  renderU3AutomationStrip,
-  renderU3Tabs,
-  renderU3Forge,
-  renderU3Rift,
-  renderU3Warden,
-  renderU3Grid,
-  renderU3Ascension,
   renderU3Conduit,
   renderU3Astrolabe,
-  renderU3Stats,
-  renderU3CombatBreakdown,
-  invalidateU3GridSynergy,
   invalidateU3ConduitFlow,
-  resetU3DomCache,
 } from './u3Renderers.mjs';
+import { CONTINUUM_ADAPTERS, getContinuumAdapter } from './continuumAdapters.mjs';
 import { TUTORIALS } from './tutorials.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -263,9 +166,7 @@ function syncUniverseTheme() {
   document.body.classList.toggle('universe-3', curU === 3);
   if (curU !== lastRenderedUniverse) {
     lastRenderedUniverse = curU;
-    resetU1DomCaches();
-    resetU2DomCaches();
-    resetU3DomCache();
+    for (const adapter of Object.values(CONTINUUM_ADAPTERS)) adapter.resetDomCache();
     selectedNodeId = null;
     hoveredGridCell = null;
     selectedConduitCell = null;
@@ -599,95 +500,26 @@ function buyMaxLoop(fn, cap = 200) {
 
 function renderAll() {
   syncUniverseTheme();
-  if (isU3()) {
-    renderU3Header(state, lastSaveAt, lastSaveStorage, saveClash);
-    renderU3AutomationStrip(state);
-    renderU3Tabs(state, activeTab);
-    if (activeTab === 'forge') {
-      renderU3Forge(state, state.settings.buyMode || '1');
-    } else if (activeTab === 'rift') {
-      if (riftSubTab === 'warden') {
-        renderU3Warden(state);
-      } else {
-        renderU3Rift(state);
-      }
-    } else if (activeTab === 'grid') {
-      renderU3Grid(state, selectedNodeId, hoveredGridCell);
-    } else if (activeTab === 'conduit') {
-      renderU3Conduit(state, selectedConduitTile, selectedConduitCell, hoveredConduitCell);
-    } else if (activeTab === 'astrolabe') {
-      renderU3Astrolabe(state);
-    } else if (activeTab === 'prestige') {
-      renderU3Ascension(state, u3ShowMaxedPerks);
-    } else if (activeTab === 'stats') {
-      renderU3Stats(state);
-    }
-    renderU3CombatBreakdown(state);
-    refreshTooltip();
-    return;
-  }
-
-  if (isU2()) {
-    renderU2Header(state, { lastSaveAt, lastSaveStorage, saveClash });
-    renderU2AutomationStrip(state);
-    renderU2Tabs(state, activeTab, { riftSubTab, prestigeSubTab });
-    if (activeTab === 'forge') {
-      renderU2Forge(state);
-      renderU2Focus(state);
-    } else if (activeTab === 'rift') {
-      if (riftSubTab === 'sentinel') {
-        renderU2Sentinel(state);
-      } else {
-        renderU2Rift(state);
-      }
-    } else if (activeTab === 'grid') {
-      renderU2Grid(state, selectedNodeId, hoveredGridCell);
-    } else if (activeTab === 'prestige') {
-      if (prestigeSubTab === 'u2_void') {
-        renderU2Void(state);
-      } else if (prestigeSubTab === 'u2_fracture') {
-        renderU2Fracture(state);
-      } else if (prestigeSubTab === 'u2_reckoning') {
-        renderU2Reckoning(state);
-      }
-    } else if (activeTab === 'stats') {
-      renderU2Stats(state);
-      renderStatsAnalytics(state);
-    }
-    renderU2CombatBreakdown(state);
-    refreshTooltip();
-    return;
-  }
-
-  renderHeader(state, { lastSaveAt, lastSaveStorage, saveClash });
-  renderAutomationStrip(state);
-  renderTabs(state, activeTab, { riftSubTab, prestigeSubTab });
+  const adapter = getContinuumAdapter(state);
+  adapter.renderHeader(state, { lastSaveAt, lastSaveStorage, saveClash });
+  adapter.renderAutomationStrip(state);
+  adapter.renderTabs(state, activeTab, { riftSubTab, prestigeSubTab });
   if (activeTab === 'forge') {
-    renderForge(state);
-    renderFocus(state);
+    adapter.renderForge(state);
   } else if (activeTab === 'rift') {
-    if (riftSubTab === 'incubators') {
-      renderIncubators(state);
-    } else {
-      renderRift(state);
-    }
+    adapter.renderRift(state, { riftSubTab });
   } else if (activeTab === 'grid') {
-    renderGrid(state, selectedNodeId, hoveredGridCell);
+    adapter.renderGrid(state, selectedNodeId, hoveredGridCell);
+  } else if (activeTab === 'conduit' && isU3()) {
+    renderU3Conduit(state, selectedConduitTile, selectedConduitCell, hoveredConduitCell);
+  } else if (activeTab === 'astrolabe' && isU3()) {
+    renderU3Astrolabe(state);
   } else if (activeTab === 'prestige') {
-    if (prestigeSubTab === 'collapse') {
-      renderCollapse(state);
-    } else if (prestigeSubTab === 'convergence') {
-      renderConvergence(state);
-    } else if (prestigeSubTab === 'eternity') {
-      renderEternity(state);
-    } else if (prestigeSubTab === 'transcendence') {
-      renderTranscendence(state);
-    }
+    adapter.renderPrestige(state, { prestigeSubTab, u3ShowMaxedPerks });
   } else if (activeTab === 'stats') {
-    renderStats(state);
-    renderStatsAnalytics(state);
+    adapter.renderStats(state);
   }
-  renderCombatBreakdown(state);
+  adapter.renderCombatBreakdown(state);
   refreshTooltip();
 }
 
@@ -708,14 +540,7 @@ function bindEvents() {
   });
 
   $('btn-gather').addEventListener('click', () => {
-    if (isU3()) {
-      const m = computeU3Multipliers(state);
-      const gain = U3_BALANCE.baseClickAether * (m?.forgeMult || 1);
-      state.u3.aether += gain;
-      state.u3.totalAetherRun += gain;
-      state.u3.totalAetherAll += gain;
-    } else if (isU2()) clickU2Aether(state);
-    else clickAether(state);
+    getContinuumAdapter(state).condenseAether(state);
     renderAll();
   });
 
@@ -726,13 +551,11 @@ function bindEvents() {
     for (const el of $('buy-mode-group').querySelectorAll('[data-buy]')) {
       el.classList.toggle('active', el.dataset.buy === state.settings.buyMode);
     }
-    if (isU3()) renderU3Forge(state, state.settings.buyMode);
-    else if (isU2()) renderU2Forge(state);
-    else renderForge(state);
+    getContinuumAdapter(state).renderForge(state);
   });
 
   $('btn-buy-all').addEventListener('click', () => {
-    const n = isU3() ? buyMaxU3Tiers(state) : isU2() ? buyMaxU2Tiers(state) : buyMaxTiers(state);
+    const n = getContinuumAdapter(state).buyAllTiers(state);
     if (n > 0) {
       flashElement($('btn-buy-all'));
       showToast(`Purchased ${n} Conduit${n === 1 ? '' : 's'} (Buy All).`, 'success');
@@ -761,16 +584,9 @@ function bindEvents() {
   });
 
   $('btn-overdrive').addEventListener('click', () => {
-    if (isU3()) {
-      toggleU3Overdrive(state);
-      renderU3Header(state, lastSaveAt, lastSaveStorage, saveClash);
-    } else if (isU2()) {
-      toggleU2Overdrive(state);
-      renderU2Header(state, { lastSaveAt, lastSaveStorage, saveClash });
-    } else {
-      toggleOverdrive(state);
-      renderHeader(state, { lastSaveAt, lastSaveStorage, saveClash });
-    }
+    const adapter = getContinuumAdapter(state);
+    adapter.activateOverdrive(state);
+    adapter.renderHeader(state, { lastSaveAt, lastSaveStorage, saveClash });
   });
 
   $('save-status').addEventListener('click', () => {
@@ -801,13 +617,13 @@ function bindEvents() {
   });
 
   $('btn-build-construct').addEventListener('click', () => {
-    const n = isU3() ? buildU3Constructs(state, 1) : isU2() ? buildU2Constructs(state, 1) : buildConstructs(state, 1);
+    const n = getContinuumAdapter(state).buildConstruct(state, 1);
     if (n > 0) flashElement($('btn-build-construct'));
     renderAll();
   });
 
   $('btn-build-construct-max').addEventListener('click', () => {
-    const n = isU3() ? buildU3Constructs(state, 'max') : isU2() ? buildU2Constructs(state, 'max') : buildConstructs(state, 'max');
+    const n = getContinuumAdapter(state).buildConstruct(state, 'max');
     if (n > 0) {
       flashElement($('btn-build-construct-max'));
       showToast(`Deployed +${n} Construct${n === 1 ? '' : 's'}.`, 'success');
@@ -846,13 +662,10 @@ function bindEvents() {
   });
 
   $('btn-grid-clear').addEventListener('click', () => {
-    if (isU3()) clearU3Grid(state);
-    else if (isU2()) clearU2Grid(state);
-    else clearGrid(state);
+    const adapter = getContinuumAdapter(state);
+    adapter.clearGrid(state);
     hoveredGridCell = null;
-    if (isU3()) renderU3Grid(state, selectedNodeId, hoveredGridCell);
-    else if (isU2()) renderU2Grid(state, selectedNodeId, hoveredGridCell);
-    else renderGrid(state, selectedNodeId, hoveredGridCell);
+    adapter.renderGrid(state, selectedNodeId, hoveredGridCell);
   });
 
   $('btn-grid-traces').addEventListener('click', () => {
@@ -860,30 +673,23 @@ function bindEvents() {
     state.settings.gridTraces = cur === 'subtle' ? 'hover' : 'subtle';
     flashElement($('btn-grid-traces'));
     performSave();
-    if (isU3()) renderU3Grid(state, selectedNodeId, hoveredGridCell);
-    else if (isU2()) renderU2Grid(state, selectedNodeId, hoveredGridCell);
-    else renderGrid(state, selectedNodeId, hoveredGridCell);
+    getContinuumAdapter(state).renderGrid(state, selectedNodeId, hoveredGridCell);
   });
 
   window.addEventListener('resize', () => {
-    invalidateGridSynergy();
-    invalidateU2GridSynergy();
-    invalidateU3GridSynergy();
+    for (const adapter of Object.values(CONTINUUM_ADAPTERS)) adapter.invalidateGridSynergy();
     invalidateU3ConduitFlow();
     if (activeTab === 'grid') {
-      if (isU3()) renderU3Grid(state, selectedNodeId, hoveredGridCell);
-      else if (isU2()) renderU2Grid(state, selectedNodeId, hoveredGridCell);
-      else renderGrid(state, selectedNodeId, hoveredGridCell);
+      getContinuumAdapter(state).renderGrid(state, selectedNodeId, hoveredGridCell);
     } else if (activeTab === 'conduit' && isU3()) {
       renderU3Conduit(state, selectedConduitTile, selectedConduitCell, hoveredConduitCell);
     }
   });
 
   $('btn-grid-copy-bp').addEventListener('click', async () => {
-    const dim = isU2() ? getU2GridDimension(state) : getGridDimension(state);
-    const code = isU2()
-      ? encodeU2GridBlueprint(state.u2.grid.cells, dim)
-      : encodeGridBlueprint(state.grid.cells, dim);
+    const adapter = getContinuumAdapter(state);
+    const dim = adapter.getGridDimension(state);
+    const code = adapter.encodeGridBlueprint(state);
     try {
       await navigator.clipboard.writeText(code);
       flashElement($('btn-grid-copy-bp'));
@@ -924,7 +730,7 @@ function bindEvents() {
     const id = pendingChallengeId;
     pendingChallengeId = null;
     $('challenge-confirm-modal').classList.add('hidden');
-    const started = isU2() ? startU2Challenge(state, id) : startChallenge(state, id);
+    const started = getContinuumAdapter(state).startChallenge(state, id);
     if (started) {
       performSave();
       switchTab('forge');
@@ -940,10 +746,10 @@ function bindEvents() {
       res = importU3ConduitPreset(state, raw);
     } else if (blueprintModalMode === 'astrolabe' || raw.startsWith('AFA3:')) {
       res = importU3AstrolabePreset(state, raw);
-    } else if (isU3() || raw.startsWith('AFG3:')) {
-      res = importU3GridBlueprint(state, raw);
+    } else if (raw.startsWith('AFG3:')) {
+      res = CONTINUUM_ADAPTERS[3].importGridBlueprint(state, raw);
     } else {
-      res = isU2() ? importU2GridBlueprint(state, raw) : importGridBlueprint(state, raw);
+      res = getContinuumAdapter(state).importGridBlueprint(state, raw);
     }
     if (!res.ok) {
       fb.classList.add('error');
@@ -962,16 +768,14 @@ function bindEvents() {
   $('loadout-bar').addEventListener('click', (e) => {
     const loadBtn = e.target.closest('[data-loadout-load]');
     if (loadBtn) {
-      if (isU2()) loadU2GridLoadout(state, loadBtn.dataset.loadoutLoad);
-      else loadGridLoadout(state, loadBtn.dataset.loadoutLoad);
+      getContinuumAdapter(state).loadGridLoadout(state, loadBtn.dataset.loadoutLoad);
       showToast(`Loaded "${loadBtn.dataset.loadoutLoad.toUpperCase()}" Grid Loadout.`);
       renderAll();
       return;
     }
     const saveBtn = e.target.closest('[data-loadout-save]');
     if (saveBtn) {
-      if (isU2()) saveU2GridLoadout(state, saveBtn.dataset.loadoutSave);
-      else saveGridLoadout(state, saveBtn.dataset.loadoutSave);
+      getContinuumAdapter(state).saveGridLoadout(state, saveBtn.dataset.loadoutSave);
       showToast(`Saved "${saveBtn.dataset.loadoutSave.toUpperCase()}" Grid Loadout.`, 'success');
       renderAll();
     }
@@ -1126,8 +930,7 @@ function bindEvents() {
     const chalWarn = $('pr-confirm-chal-warn');
     const activeChalId = isU3Layer ? state.u3?.trials?.active : isU2Layer ? state.u2?.challenges?.active : state.challenges?.active;
     if (activeChalId) {
-      const chalList = isU3Layer ? U3_TRIALS : isU2Layer ? U2_CHALLENGES : CHALLENGES;
-      const ch = chalList.find((c) => c.id === activeChalId);
+      const ch = getContinuumAdapter(state).getChallengeById(activeChalId);
       chalWarn.textContent = `⚠ Warning: Active ${isU3Layer || isU2Layer ? 'Trial' : 'Challenge'} (${ch?.name || activeChalId}) will be aborted!`;
       chalWarn.classList.remove('hidden');
     } else {
@@ -1204,9 +1007,7 @@ function bindEvents() {
   });
 
   $('btn-abandon-challenge').addEventListener('click', () => {
-    if (isU3()) abandonU3Trial(state);
-    else if (isU2()) abandonU2Challenge(state);
-    else abandonChallenge(state);
+    getContinuumAdapter(state).abandonChallenge(state);
     renderAll();
   });
 
@@ -1330,14 +1131,14 @@ function bindEvents() {
     if (!isU3()) return;
     const loadBtn = e.target.closest('[data-u3-loadout-load]');
     if (loadBtn) {
-      loadU3GridLoadout(state, loadBtn.dataset.u3LoadoutLoad);
+      getContinuumAdapter(state).loadGridLoadout(state, loadBtn.dataset.u3LoadoutLoad);
       showToast(`Loaded "${loadBtn.dataset.u3LoadoutLoad.toUpperCase()}" Sovereign Loadout.`);
       renderAll();
       return;
     }
     const saveBtn = e.target.closest('[data-u3-loadout-save]');
     if (saveBtn) {
-      saveU3GridLoadout(state, saveBtn.dataset.u3LoadoutSave);
+      getContinuumAdapter(state).saveGridLoadout(state, saveBtn.dataset.u3LoadoutSave);
       showToast(`Saved "${saveBtn.dataset.u3LoadoutSave.toUpperCase()}" Sovereign Loadout.`, 'success');
       performSave();
       renderAll();
@@ -1361,7 +1162,7 @@ function bindEvents() {
 
   $('btn-u3-grid-copy-bp')?.addEventListener('click', () => {
     if (!isU3()) return;
-    copyPresetCode(encodeU3GridBlueprint(state), $('btn-u3-grid-copy-bp'), 'AFG3 Sovereign Circuit Blueprint');
+    copyPresetCode(getContinuumAdapter(state).encodeGridBlueprint(state), $('btn-u3-grid-copy-bp'), 'AFG3 Sovereign Circuit Blueprint');
   });
   $('btn-u3-grid-paste-bp')?.addEventListener('click', () => {
     blueprintModalMode = 'grid';
@@ -1426,11 +1227,23 @@ function bindEvents() {
     if (!isU3()) return;
     const btn = e.target.closest('[data-u3-trial]');
     if (!btn || btn.disabled) return;
-    if (startU3Trial(state, btn.dataset.u3Trial)) {
-      performSave();
-      switchTab('forge');
-      renderAll();
+    const tr = getContinuumAdapter(state).getChallengeById(btn.dataset.u3Trial);
+    if (!tr) return;
+    pendingChallengeId = tr.id;
+    $('chal-confirm-title').textContent = `⚠ Enter ${tr.name}`;
+    $('chal-confirm-desc').textContent = tr.desc;
+    $('chal-confirm-goal').textContent = `Goal: Clear Sovereign Zone ${tr.goalZone}`;
+    $('chal-confirm-reward').textContent = `Permanent Reward: ${tr.rewardDesc}`;
+    const notice = $('chal-confirm-shards');
+    const banked = state.u3?.ascension?.bankedEchoes || 0;
+    if (banked > 0) {
+      notice.className = 'chal-shard-notice safe';
+      notice.textContent = `You will automatically claim +${formatNumber(banked, state.settings.notation || 'standard', 0)} Sovereign Echoes via Sovereign Ascension before entering this Trial.`;
+    } else {
+      notice.className = 'chal-shard-notice';
+      notice.textContent = `Warning: You have 0 banked Sovereign Echoes — entering now resets your current run for 0 Echoes!`;
     }
+    $('challenge-confirm-modal').classList.remove('hidden');
   });
 
   // Minigame 1: Harmonic Prism Conduit
@@ -2051,9 +1864,7 @@ function bindEvents() {
   // Rift Combat Breakdown modal triggers
   const openCombatBreakdown = () => {
     $('combat-breakdown-modal').classList.remove('hidden');
-    if (isU3()) renderU3CombatBreakdown(state);
-    else if (isU2()) renderU2CombatBreakdown(state);
-    else renderCombatBreakdown(state);
+    getContinuumAdapter(state).renderCombatBreakdown(state);
   };
   for (const id of ['rift-construct-card', 'rift-enemy-card']) {
     const el = $(id);
@@ -2229,8 +2040,9 @@ function bindEvents() {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
 
     const key = e.key.toLowerCase();
+    const adapter = getContinuumAdapter(state);
     if (key === 'm') {
-      const n = isU3() ? buyMaxU3Tiers(state) : isU2() ? buyMaxU2Tiers(state) : buyMaxTiers(state);
+      const n = adapter.buyAllTiers(state);
       if (n > 0) showToast(`Purchased ${n} Conduit${n === 1 ? '' : 's'} (Buy All).`, 'success');
       renderAll();
     } else if (key === 'b' && !isU3() && (isU2() || state.milestones.focusUnlocked)) {
@@ -2243,23 +2055,14 @@ function bindEvents() {
       }
       showToast('Balanced Focus Pool evenly across channels.');
     } else if (key === 'o') {
-      const on = isU3() ? toggleU3Overdrive(state) : isU2() ? toggleU2Overdrive(state) : toggleOverdrive(state);
+      const on = adapter.activateOverdrive(state);
       showToast(on ? 'Temporal Overdrive ENGAGED (3.5×).' : 'Temporal Overdrive paused.');
-      if (isU3()) renderU3Header(state, lastSaveAt, lastSaveStorage, saveClash);
-      else if (isU2()) renderU2Header(state, { lastSaveAt, lastSaveStorage, saveClash });
-      else renderHeader(state, { lastSaveAt, lastSaveStorage, saveClash });
+      adapter.renderHeader(state, { lastSaveAt, lastSaveStorage, saveClash });
     } else if (e.code === 'Space' && activeTab === 'forge') {
       e.preventDefault();
-      if (isU3()) {
-        const m = computeU3Multipliers(state);
-        const gain = U3_BALANCE.baseClickAether * (m?.forgeMult || 1);
-        state.u3.aether += gain;
-        state.u3.totalAetherRun += gain;
-        state.u3.totalAetherAll += gain;
-      } else if (isU2()) clickU2Aether(state);
-      else clickAether(state);
+      adapter.condenseAether(state);
       renderAll();
-    } else if (key >= '1' && key <= '7') {
+    } else if (key >= '1' && key <= String(adapter.getTabHotkeys(state).length)) {
       const visibleTabs = [...document.querySelectorAll('#main-tabs .tab:not(.hidden)')];
       const idx = Number(key) - 1;
       if (visibleTabs[idx]) switchTab(visibleTabs[idx].dataset.tab);
@@ -2322,9 +2125,7 @@ function bindEvents() {
   $('tiers-list').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-tier-buy]');
     if (!btn) return;
-    if (isU3()) buyU3Tier(state, Number(btn.dataset.tierBuy), state.settings.buyMode);
-    else if (isU2()) buyU2Tier(state, Number(btn.dataset.tierBuy), state.settings.buyMode);
-    else buyTier(state, Number(btn.dataset.tierBuy), state.settings.buyMode);
+    getContinuumAdapter(state).buyTier(state, Number(btn.dataset.tierBuy), state.settings.buyMode);
     renderAll();
   });
 
@@ -2344,8 +2145,9 @@ function bindEvents() {
     const btn = e.target.closest('[data-sector]');
     if (!btn) return;
     const secId = btn.dataset.sector;
-    const res = isU3() ? setU3Sector(state, secId) : isU2() ? setU2Sector(state, secId) : setSector(state, secId);
-    const curZ = isU3() ? state.u3.rift.zone : isU2() ? state.u2.rift.zone : state.rift.zone;
+    const adapter = getContinuumAdapter(state);
+    const res = adapter.setSector(state, secId);
+    const curZ = adapter.getRiftZone(state);
     const secName = RIFT_SECTORS.find((s) => s.id === secId)?.name || secId;
     if (res === 'queued') {
       flashElement(btn);
@@ -2359,20 +2161,14 @@ function bindEvents() {
         'success'
       );
     }
-    if (isU3()) renderU3Rift(state);
-    else if (isU2()) renderU2Rift(state);
-    else renderRift(state);
+    adapter.renderRift(state, { riftSubTab });
   });
 
   const applyAutoNebulaInput = () => {
     const input = $('input-auto-nebula');
     const raw = input.value.trim();
     const val = raw === '' ? 0 : Number(raw);
-    const stored = isU3()
-      ? setU3AutoNebulaZone(state, val)
-      : isU2()
-        ? setU2AutoNebulaZone(state, val)
-        : setAutoNebulaZone(state, val);
+    const stored = getContinuumAdapter(state).setAutoNebulaZone(state, val);
     input.value = stored > 0 ? String(stored) : '';
     input.blur();
     flashElement($('btn-auto-nebula-set'));
@@ -2392,9 +2188,7 @@ function bindEvents() {
     }
   });
   $('btn-auto-nebula-clear').addEventListener('click', () => {
-    if (isU3()) setU3AutoNebulaZone(state, 0);
-    else if (isU2()) setU2AutoNebulaZone(state, 0);
-    else setAutoNebulaZone(state, 0);
+    getContinuumAdapter(state).setAutoNebulaZone(state, 0);
     $('input-auto-nebula').value = '';
     flashElement($('btn-auto-nebula-clear'));
     showToast('Auto-Nebula turned OFF.', 'info');
@@ -2405,16 +2199,9 @@ function bindEvents() {
   $('stance-grid').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-stance]');
     if (!btn) return;
-    if (isU3()) {
-      setU3Stance(state, btn.dataset.stance);
-      renderU3Rift(state);
-    } else if (isU2()) {
-      setU2Stance(state, btn.dataset.stance);
-      renderU2Rift(state);
-    } else {
-      setStance(state, btn.dataset.stance);
-      renderRift(state);
-    }
+    const adapter = getContinuumAdapter(state);
+    adapter.setStance(state, btn.dataset.stance);
+    adapter.renderRift(state, { riftSubTab });
   });
 
   $('relic-list').addEventListener('click', (e) => {
@@ -2440,9 +2227,7 @@ function bindEvents() {
     if (!item || item.classList.contains('locked')) return;
     const id = item.dataset.nodeId;
     selectedNodeId = selectedNodeId === id ? null : id;
-    if (isU3()) renderU3Grid(state, selectedNodeId, hoveredGridCell);
-    else if (isU2()) renderU2Grid(state, selectedNodeId, hoveredGridCell);
-    else renderGrid(state, selectedNodeId, hoveredGridCell);
+    getContinuumAdapter(state).renderGrid(state, selectedNodeId, hoveredGridCell);
   });
 
   $('resonance-grid').addEventListener('pointerover', (e) => {
@@ -2450,18 +2235,14 @@ function bindEvents() {
     const next = cell ? Number(cell.dataset.cell) : null;
     if (next !== hoveredGridCell) {
       hoveredGridCell = next;
-      if (isU3()) renderU3Grid(state, selectedNodeId, hoveredGridCell);
-      else if (isU2()) renderU2Grid(state, selectedNodeId, hoveredGridCell);
-      else renderGrid(state, selectedNodeId, hoveredGridCell);
+      getContinuumAdapter(state).renderGrid(state, selectedNodeId, hoveredGridCell);
     }
   });
 
   $('resonance-grid').addEventListener('pointerleave', () => {
     if (hoveredGridCell !== null) {
       hoveredGridCell = null;
-      if (isU3()) renderU3Grid(state, selectedNodeId, hoveredGridCell);
-      else if (isU2()) renderU2Grid(state, selectedNodeId, hoveredGridCell);
-      else renderGrid(state, selectedNodeId, hoveredGridCell);
+      getContinuumAdapter(state).renderGrid(state, selectedNodeId, hoveredGridCell);
     }
   });
 
@@ -2480,7 +2261,7 @@ function bindEvents() {
     const cell = e.target.closest('[data-cell]');
     if (!cell) return;
     const idx = Number(cell.dataset.cell);
-    const cellsArr = isU3() ? state.u3.grid.cells : isU2() ? state.u2.grid.cells : state.grid.cells;
+    const cellsArr = getContinuumAdapter(state).getGridCells(state);
     if (!cellsArr[idx]) {
       e.preventDefault();
       return;
@@ -2548,24 +2329,17 @@ function bindEvents() {
     if (!payload) return;
 
     let changed = false;
+    const adapter = getContinuumAdapter(state);
     if (payload.type === 'cell' && Number.isInteger(payload.idx)) {
-      changed = isU3()
-        ? swapU3GridCells(state, payload.idx, toIdx)
-        : isU2()
-        ? swapU2GridCells(state, payload.idx, toIdx)
-        : swapGridCells(state, payload.idx, toIdx);
+      changed = adapter.swapGridCells(state, payload.idx, toIdx);
       if (changed) {
         flashElement(cell);
         const srcCell = $('resonance-grid').querySelector(`[data-cell="${payload.idx}"]`);
-        const cellsArr = isU3() ? state.u3.grid.cells : isU2() ? state.u2.grid.cells : state.grid.cells;
+        const cellsArr = adapter.getGridCells(state);
         if (srcCell && cellsArr[payload.idx]) flashElement(srcCell);
       }
     } else if (payload.type === 'palette' && payload.nodeId) {
-      changed = isU3()
-        ? placeU3GridNode(state, toIdx, payload.nodeId)
-        : isU2()
-        ? placeU2GridNode(state, toIdx, payload.nodeId)
-        : placeGridNode(state, toIdx, payload.nodeId);
+      changed = adapter.placeGridNode(state, toIdx, payload.nodeId);
       if (changed) flashElement(cell);
     }
 
@@ -2583,10 +2357,10 @@ function bindEvents() {
     const cell = e.target.closest('[data-cell]');
     if (!cell) return;
     const idx = Number(cell.dataset.cell);
-    const cellsArr = isU3() ? state.u3.grid.cells : isU2() ? state.u2.grid.cells : state.grid.cells;
-    const placeFn = isU3() ? placeU3GridNode : isU2() ? placeU2GridNode : placeGridNode;
-    if (selectedNodeId) placeFn(state, idx, selectedNodeId);
-    else if (cellsArr[idx]) placeFn(state, idx, null);
+    const adapter = getContinuumAdapter(state);
+    const cellsArr = adapter.getGridCells(state);
+    if (selectedNodeId) adapter.placeGridNode(state, idx, selectedNodeId);
+    else if (cellsArr[idx]) adapter.placeGridNode(state, idx, null);
     renderAll();
   });
 
@@ -2594,9 +2368,7 @@ function bindEvents() {
     const cell = e.target.closest('[data-cell]');
     if (!cell) return;
     e.preventDefault();
-    if (isU3()) placeU3GridNode(state, Number(cell.dataset.cell), null);
-    else if (isU2()) placeU2GridNode(state, Number(cell.dataset.cell), null);
-    else placeGridNode(state, Number(cell.dataset.cell), null);
+    getContinuumAdapter(state).placeGridNode(state, Number(cell.dataset.cell), null);
     renderAll();
   });
 
