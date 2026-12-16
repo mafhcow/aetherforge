@@ -66,6 +66,7 @@ import {
 } from '../engine/u3Engine.mjs';
 import { formatNumber, formatDuration } from '../engine/format.mjs';
 import { renderSaveBadge, renderStatsAnalytics } from './renderers.mjs';
+import { buildResonanceGridBoard, renderCellHeat, renderGridSummaryBoxes } from './gridShared.mjs';
 
 const $ = (id) => document.getElementById(id);
 
@@ -1159,6 +1160,8 @@ export function renderU3Grid(state, selectedNodeId = null, hoveredCell = null) {
   }
 
   $('grid-title').textContent = `${dim}×${dim} Sovereign Circuit`;
+  const palSub = $('grid-palette-sub');
+  if (palSub) palSub.textContent = 'Defeat Sovereign Zone Bosses to discover new Nodes. Expand to 4×4, 5×5, 6×6 & 7×7 via Ascension!';
   const clrGridBtn = $('btn-grid-clear');
   if (clrGridBtn) clrGridBtn.disabled = !u3.grid.cells.slice(0, dim * dim).some(Boolean);
   $('grid-anomaly-label').textContent =
@@ -1267,58 +1270,56 @@ export function renderU3Grid(state, selectedNodeId = null, hoveredCell = null) {
     }
   }
 
-  // Build grid cells lazily when dim changes
+  // Build grid cells lazily when dim changes (shared unified DOM anatomy across all 3 Continua)
   const gridEl = $('resonance-grid');
   if (u3Dom.gridDim !== dim) {
     u3Dom.gridDim = dim;
-    gridEl.className = `resonance-grid dim-${dim}`;
-    gridEl.style.gridTemplateColumns = `repeat(${dim}, 1fr)`;
-    gridEl.innerHTML = '';
-    u3Dom.gridCells = [];
-    for (let i = 0; i < dim * dim; i++) {
-      const btn = document.createElement('button');
-      btn.className = 'grid-cell';
-      btn.dataset.cell = String(i);
-      btn.draggable = true;
-      btn.innerHTML = `<span class="grid-cell-symbol"></span><span class="grid-cell-name"></span><span class="cell-rel-tag hidden"></span>`;
-      gridEl.appendChild(btn);
-      u3Dom.gridCells.push({
-        btn,
-        sym: btn.querySelector('.grid-cell-symbol'),
-        name: btn.querySelector('.grid-cell-name'),
-        relTag: btn.querySelector('.cell-rel-tag'),
-      });
-    }
+    u3Dom.gridCells = buildResonanceGridBoard(gridEl, dim);
+    u3Dom.lastSynergySig = '';
   }
 
   for (let i = 0; i < dim * dim; i++) {
     const nid = u3.grid.cells[i];
     const node = nid ? U3_GRID_NODES[nid] : null;
     const refs = u3Dom.gridCells[i];
-    refs.btn.classList.toggle('occupied', Boolean(node));
+    const pwr = g.cellMults?.[i] || 0;
+    const effHeat = node ? (g.cellHeats?.[i] ?? node.heat ?? 0) : null;
+    refs.btn.classList.toggle('filled', Boolean(node));
     refs.btn.draggable = Boolean(node);
     refs.btn.style.borderColor = node ? node.color : '';
-    refs.sym.textContent = node ? node.symbol : '+';
-    refs.sym.style.color = node ? node.color : '';
-    refs.name.textContent = node ? node.name.split(' ')[0] : '';
     if (node) {
-      setTip(refs.btn, `${node.symbol} ${node.name}`, node.desc, `Heat: ${node.heat >= 0 ? '+' : ''}${node.heat} · Click to remove/replace`);
+      renderCellHeat(refs.heat, effHeat);
+      refs.power.textContent = pwr > 0 ? `×${pwr.toFixed(1)}` : '';
+      refs.sym.textContent = node.symbol;
+      refs.sym.style.color = node.color;
+      refs.name.textContent = node.name.split(' ')[0];
+      setTip(
+        refs.btn,
+        `${node.symbol} ${node.name} (Slot #${i + 1})`,
+        `${node.desc} Right-click to clear.`,
+        `Effective Heat: ${effHeat >= 0 ? `+${effHeat}` : effHeat} · Power: ×${pwr.toFixed(2)}`
+      );
     } else {
-      setTip(refs.btn, 'Empty Circuit Cell', 'Select a Sovereign Node from the palette and click here to place it.');
+      renderCellHeat(refs.heat, null);
+      refs.power.textContent = '';
+      refs.sym.textContent = '';
+      refs.sym.style.color = '';
+      refs.name.textContent = selectedNodeId ? '+ Place' : 'Empty';
+      setTip(refs.btn, `Empty Sovereign Slot #${i + 1}`, 'Select or drag a Sovereign Resonance Node here.');
     }
   }
 
   renderU3GridTraces(state, g, dim, hoveredCell);
 
-  // Summary
-  $('grid-summary').innerHTML = `
-    <span class="badge">Forge ${fmt(state, g.forgeMult, 2)}×</span>
-    <span class="badge amber">ATK ${fmt(state, g.atkMult, 2)}×</span>
-    <span class="badge">HP ${fmt(state, g.hpMult, 2)}×</span>
-    <span class="badge rose">Dust ${fmt(state, g.dustMult, 2)}×</span>
-    <span class="badge purple">Echoes ${fmt(state, g.echoMult, 2)}×</span>
-    <span class="badge cosmic">Warden XP ${fmt(state, g.wardenXpMult, 2)}×</span>
-  `;
+  // Unified persistent .stat-box Summary (zero 50ms .innerHTML thrashing)
+  renderGridSummaryBoxes($('grid-summary'), [
+    { key: 'u3-forge', label: 'Sovereign Forge', value: `${fmt(state, g.forgeMult, 2)}×`, color: 'var(--cyan)' },
+    { key: 'u3-combat', label: 'Construct ATK / HP', value: `${fmt(state, g.atkMult, 2)}× / ${fmt(state, g.hpMult, 2)}×`, color: 'var(--amber)' },
+    { key: 'u3-dust', label: 'Sovereign Dust', value: `${fmt(state, g.dustMult, 2)}×`, color: 'var(--rose)' },
+    { key: 'u3-echo', label: 'Sovereign Echoes', value: `${fmt(state, g.echoMult, 2)}×`, color: '#c084fc' },
+    { key: 'u3-warden', label: 'Warden XP', value: `${fmt(state, g.wardenXpMult, 2)}×`, color: '#818cf8' },
+    { key: 'u3-heat', label: 'Thermal Regime', value: `${g.netHeat >= 0 ? '+' : ''}${g.netHeat} (${g.thermalRegime.toUpperCase()})` },
+  ]);
 
   // Palette (persistent DOM)
   if (!u3Dom.paletteBuilt) {

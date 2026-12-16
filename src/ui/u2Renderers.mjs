@@ -71,6 +71,7 @@ import {
 } from '../engine/engine.mjs';
 import { formatNumber, formatDuration } from '../engine/format.mjs';
 import { renderSaveBadge } from './renderers.mjs';
+import { buildResonanceGridBoard, renderCellHeat, renderGridSummaryBoxes } from './gridShared.mjs';
 
 const $ = (id) => document.getElementById(id);
 
@@ -1474,29 +1475,7 @@ export function renderU2Grid(state, selectedNodeId, hoveredCell = null) {
   const dim = getU2GridDimension(state);
 
   if (u2Dom.gridDimBuilt !== dim) {
-    const wrapEl = $('resonance-grid-wrap');
-    const gridEl = $('resonance-grid');
-    gridEl.innerHTML = '';
-    gridEl.style.gridTemplateColumns = `repeat(${dim}, 1fr)`;
-    if (wrapEl) wrapEl.style.maxWidth = dim >= 7 ? '580px' : dim === 6 ? '540px' : dim === 5 ? '500px' : dim === 4 ? '440px' : '380px';
-    gridEl.style.maxWidth = '100%';
-    gridEl.classList.toggle('dim-6', dim >= 6);
-    gridEl.classList.toggle('dim-7', dim >= 7);
-    u2Dom.gridCellNodes = [];
-    for (let i = 0; i < dim * dim; i++) {
-      const btn = document.createElement('button');
-      btn.className = 'grid-cell';
-      btn.dataset.cell = String(i);
-      btn.innerHTML = `<span class="grid-cell-power"></span><span class="grid-cell-symbol"></span><span class="grid-cell-name"></span><span class="cell-rel-tag hidden"></span>`;
-      gridEl.appendChild(btn);
-      u2Dom.gridCellNodes.push({
-        btn,
-        power: btn.querySelector('.grid-cell-power'),
-        symbol: btn.querySelector('.grid-cell-symbol'),
-        name: btn.querySelector('.grid-cell-name'),
-        relTag: btn.querySelector('.cell-rel-tag'),
-      });
-    }
+    u2Dom.gridCellNodes = buildResonanceGridBoard($('resonance-grid'), dim);
     u2Dom.gridDimBuilt = dim;
     u2Dom.lastSynergySig = '';
   }
@@ -1555,6 +1534,8 @@ export function renderU2Grid(state, selectedNodeId, hoveredCell = null) {
   $('btn-grid-traces').textContent = gridTraces === 'subtle' ? 'Traces: Subtle' : 'Traces: Hover';
   $('btn-grid-traces').classList.toggle('active', gridTraces === 'subtle');
   $('grid-title').textContent = `${dim}×${dim} Astral Circuit`;
+  const palSub = $('grid-palette-sub');
+  if (palSub) palSub.textContent = 'Defeat Astral Zone Bosses to discover new Nodes. Expand to 4×4, 5×5, 6×6 & 7×7 via Prestige!';
   $('btn-grid-clear').disabled = !u2.grid.cells.slice(0, dim * dim).some(Boolean);
   $('grid-anomaly-label').textContent = 'Geometric Astral Circuit: Orthogonal Amps, Diagonal Prisms, Row/Col Beams, Isolated Hermits & Two-Sided Heat!';
 
@@ -1602,12 +1583,13 @@ export function renderU2Grid(state, selectedNodeId, hoveredCell = null) {
     const id = u2.grid.cells[i];
     const node = id ? U2_GRID_NODES[id] : null;
     const pwr = g.cellPower[i] || 0;
-    const effHeat = g.cellHeat[i] ?? 0;
+    const effHeat = g.cellHeats?.[i] ?? g.cellHeat?.[i] ?? (node ? node.heat : null);
     refs.btn.classList.toggle('filled', Boolean(node));
     refs.btn.draggable = Boolean(node);
     refs.btn.style.borderColor = node ? node.color : '';
     if (node) {
       const hermNote = node.isHermit ? (g.hermitIsolated[i] ? '★' : '✗') : '';
+      renderCellHeat(refs.heat, effHeat);
       refs.power.textContent = pwr > 0 ? `×${pwr.toFixed(1)}` : '';
       refs.symbol.textContent = node.symbol;
       refs.symbol.style.color = node.color;
@@ -1632,6 +1614,7 @@ export function renderU2Grid(state, selectedNodeId, hoveredCell = null) {
       }
       setTip(refs.btn, `${node.name} (Slot #${i + 1})`, `${node.desc} Right-click to clear.`, cellExtra);
     } else {
+      renderCellHeat(refs.heat, null);
       refs.power.textContent = '';
       refs.symbol.textContent = '';
       refs.name.textContent = selectedNodeId ? '+ Place' : 'Empty';
@@ -1641,32 +1624,14 @@ export function renderU2Grid(state, selectedNodeId, hoveredCell = null) {
 
   renderU2GridSynergyOverlay(state, dim, g.links || {}, hoveredCell, gridTraces);
 
-  if (!u2Dom.gridSummaryBuilt) {
-    const sumEl = $('grid-summary');
-    sumEl.innerHTML = `
-      <div>Astral Forge: <strong style="color:var(--cyan)" data-u2gs="forge"></strong></div>
-      <div>Construct ATK / HP: <strong style="color:var(--amber)" data-u2gs="combat"></strong></div>
-      <div>Void Dust / Focus: <strong style="color:var(--rose)" data-u2gs="dust"></strong></div>
-      <div>Armament Cost Div: <strong style="color:#2dd4bf" data-u2gs="arm"></strong></div>
-      <div>Sentinel XP / Prestige: <strong style="color:#c084fc" data-u2gs="sent"></strong></div>
-      <div>Net Thermal Load: <strong data-u2gs="heat"></strong></div>
-    `;
-    u2Dom.gridSummaryNodes = {
-      forge: sumEl.querySelector('[data-u2gs="forge"]'),
-      combat: sumEl.querySelector('[data-u2gs="combat"]'),
-      dust: sumEl.querySelector('[data-u2gs="dust"]'),
-      arm: sumEl.querySelector('[data-u2gs="arm"]'),
-      sent: sumEl.querySelector('[data-u2gs="sent"]'),
-      heat: sumEl.querySelector('[data-u2gs="heat"]'),
-    };
-    u2Dom.gridSummaryBuilt = true;
-  }
-  u2Dom.gridSummaryNodes.forge.textContent = `${fmt(state, g.forgeMult)}×`;
-  u2Dom.gridSummaryNodes.combat.textContent = `${fmt(state, g.atkMult)}× / ${fmt(state, g.hpMult)}×`;
-  u2Dom.gridSummaryNodes.dust.textContent = `${fmt(state, g.dustMult)}× / ${fmt(state, g.focusMult)}×`;
-  u2Dom.gridSummaryNodes.arm.textContent = `÷${fmt(state, g.armCostDiv)}`;
-  u2Dom.gridSummaryNodes.sent.textContent = `${fmt(state, g.sentinelXpMult)}× / ${fmt(state, g.prestigeMult)}×`;
-  u2Dom.gridSummaryNodes.heat.textContent = `${g.netHeat > 0 ? `+${g.netHeat}` : g.netHeat} (${thKey} · Raw +${g.rawHeat ?? 0})`;
+  renderGridSummaryBoxes($('grid-summary'), [
+    { key: 'u2-forge', label: 'Astral Forge', value: `${fmt(state, g.forgeMult)}×`, color: 'var(--cyan)' },
+    { key: 'u2-combat', label: 'Construct ATK / HP', value: `${fmt(state, g.atkMult)}× / ${fmt(state, g.hpMult)}×`, color: 'var(--amber)' },
+    { key: 'u2-dust', label: 'Void Dust / Focus', value: `${fmt(state, g.dustMult)}× / ${fmt(state, g.focusMult)}×`, color: 'var(--rose)' },
+    { key: 'u2-arm', label: 'Armament Cost Div', value: `÷${fmt(state, g.armCostDiv)}`, color: '#2dd4bf' },
+    { key: 'u2-sent', label: 'Sentinel XP / Prestige', value: `${fmt(state, g.sentinelXpMult)}× / ${fmt(state, g.prestigeMult)}×`, color: '#c084fc' },
+    { key: 'u2-heat', label: 'Net Thermal Load', value: `${g.netHeat > 0 ? `+${g.netHeat}` : g.netHeat} (${thKey} · Raw +${g.rawHeat ?? 0})` },
+  ]);
 
   let lockedShown = 0;
   for (const node of Object.values(U2_GRID_NODES)) {

@@ -499,18 +499,34 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
       const gridRes = await cdp.eval(`(() => {
         document.querySelector('[data-tab="grid"]')?.click();
         const grid = document.getElementById('resonance-grid');
+        const gridWrap = grid?.closest('.resonance-grid-wrap');
         const palette = document.getElementById('node-palette');
         const getCell = (idx) => grid.querySelector('[data-cell="' + idx + '"]');
         const cellLabel = (el) => (el?.querySelector('.grid-cell-name')?.textContent?.trim() || '') + '|' + (el?.querySelector('.grid-cell-symbol')?.textContent?.trim() || '');
-        const isFilled = (el) => Boolean(el?.draggable) && (el.classList.contains('occupied') || el.classList.contains('filled'));
+        const isFilled = (el) => Boolean(el?.draggable) && el.classList.contains('filled');
 
+        const dim = Math.round(Math.sqrt(grid.querySelectorAll('[data-cell]').length));
+        const wrapHasDimClass = Boolean(gridWrap && gridWrap.classList.contains('dim-' + dim));
+        const powerSpanCount = grid.querySelectorAll('.grid-cell .grid-cell-power').length;
+        const heatSpanCount = grid.querySelectorAll('.grid-cell .grid-cell-heat').length;
+        const summaryStatBoxCount = document.querySelectorAll('#grid-summary .stat-box').length;
         const c0 = getCell(0), c1 = getCell(1), c2 = getCell(2);
         const c0Before = cellLabel(c0);
         const c1Before = cellLabel(c1);
+        const c0HeatText = c0?.querySelector('.grid-cell-heat')?.textContent?.trim() ?? '';
+        const c2HeatText = c2?.querySelector('.grid-cell-heat')?.textContent?.trim() ?? '';
         const flags = {
           c0Draggable: c0?.draggable,
           c1Draggable: c1?.draggable,
           c2Draggable: c2?.draggable,
+          c0FilledClass: Boolean(c0?.classList.contains('filled')),
+          wrapHasDimClass,
+          powerSpanCount,
+          heatSpanCount,
+          c0HeatText,
+          c2HeatText,
+          summaryStatBoxCount,
+          dim,
           hasClearBtn: Boolean(document.getElementById('btn-grid-clear')),
         };
 
@@ -598,6 +614,13 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
       assert.equal(gridRes.flags.c0Draggable, true, `${ctx.label}: occupied cell 0 must be draggable`);
       assert.equal(gridRes.flags.c1Draggable, true, `${ctx.label}: occupied cell 1 must be draggable`);
       assert.equal(gridRes.flags.c2Draggable, false, `${ctx.label}: empty cell 2 must not be draggable`);
+      assert.equal(gridRes.flags.c0FilledClass, true, `${ctx.label}: occupied cell 0 must use unified .grid-cell.filled class`);
+      assert.equal(gridRes.flags.wrapHasDimClass, true, `${ctx.label}: .resonance-grid-wrap missing .dim-${gridRes.flags.dim} class`);
+      assert.equal(gridRes.flags.powerSpanCount, gridRes.flags.dim * gridRes.flags.dim, `${ctx.label}: expected ${gridRes.flags.dim * gridRes.flags.dim} .grid-cell-power spans, got ${gridRes.flags.powerSpanCount}`);
+      assert.equal(gridRes.flags.heatSpanCount, gridRes.flags.dim * gridRes.flags.dim, `${ctx.label}: expected ${gridRes.flags.dim * gridRes.flags.dim} .grid-cell-heat spans, got ${gridRes.flags.heatSpanCount}`);
+      assert.match(gridRes.flags.c0HeatText, /^[+-]?\d+$/, `${ctx.label}: placed cell 0 .grid-cell-heat should show signed heat, got "${gridRes.flags.c0HeatText}"`);
+      assert.equal(gridRes.flags.c2HeatText, '', `${ctx.label}: empty cell 2 .grid-cell-heat should be empty, got "${gridRes.flags.c2HeatText}"`);
+      assert.ok(gridRes.flags.summaryStatBoxCount >= 4, `${ctx.label}: expected >= 4 unified #grid-summary .stat-box cards, got ${gridRes.flags.summaryStatBoxCount}`);
       assert.equal(gridRes.flags.unlockedPalDraggable, true, `${ctx.label}: unlocked palette item must be draggable`);
       assert.equal(gridRes.flags.hasClearBtn, true, `${ctx.label}: missing #btn-grid-clear`);
       assert.equal(gridRes.swapOk, true, `${ctx.label}: cell<->cell drag swap failed`);

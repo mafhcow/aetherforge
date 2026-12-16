@@ -510,6 +510,7 @@ function evaluateSingleU2Grid(cells, dim, globalGridMult = 1.0, activeChallenge 
     prestigeMult: 1 + prestigeAdd,
     sentinelXpMult: 1 + sentinelXpAdd,
     cellHeat,
+    cellHeats: Array.from({ length: n }, (_, i) => (cells[i] && U2_GRID_NODES[cells[i]] ? cellHeat[i] : null)),
     cellPower,
     cellEffective,
     hermitIsolated,

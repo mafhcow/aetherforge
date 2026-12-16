@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.1.2] - 2026-12-16
+
+### Added
+- **Live Per-Cell Effective Heat Badges (All 3 Continua)**: Added color-coded `.grid-cell-heat` corner readouts (`+N` warm amber, `-N` cool cyan, `0` muted) inside every placed `.grid-cell` across the First Continuum, Shattered Continuum, and Sovereign Expanse, driven directly by engine-computed `cellHeats` (post-modifier effective heat including Cryo Sink chilling, Phase Inverter extra heat, and Polarity Inverter sign flips).
+
+### Fixed
+- **Unified Cross-Continuum Grid Board & Summary Module (`src/ui/gridShared.mjs`)**: Extracted shared persistent-DOM helpers (`buildResonanceGridBoard`, `renderGridSummaryBoxes`) used across all 3 Continua (`renderers.mjs`, `u2Renderers.mjs`, `u3Renderers.mjs`), fixing The Sovereign Expanse's `7×7` Sovereign Circuit width (`.resonance-grid-wrap.dim-7` expanding cleanly to `580px` instead of `380px`), switching `.occupied` → `.filled` with live `.grid-cell-power` badges from `evaluateU3Grid().cellMults`, unifying `#grid-summary` into persistent `.stat-box` cards (eliminating 50ms tick `.innerHTML` thrashing), and syncing the `#grid-palette-sub` expansion subtitle per Continuum (`6×6` in First Continuum, `7×7` in Shattered Continuum & Sovereign Expanse).
+
 ## [3.1.1] - 2026-12-16
 
 ### Fixed
@@ -307,7 +315,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v3.1.1...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v3.1.2...HEAD
+[3.1.2]: https://github.com/mafhcow/aetherforge/compare/v3.1.1...v3.1.2
 [3.1.1]: https://github.com/mafhcow/aetherforge/compare/v3.1.0...v3.1.1
 [3.1.0]: https://github.com/mafhcow/aetherforge/compare/v3.0.2...v3.1.0
 [3.0.2]: https://github.com/mafhcow/aetherforge/compare/v3.0.1...v3.0.2

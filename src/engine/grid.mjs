@@ -218,11 +218,18 @@ function evaluateCells(cells, dim, maxZone, zone, globalGridMult, thermalFlux = 
   }
 
   const cellEffective = Array(totalCells).fill(null);
+  const cellHeats = Array(totalCells).fill(null);
 
   for (let i = 0; i < totalCells; i++) {
     const nodeId = cells[i];
-    if (!nodeId || !GRID_NODES[nodeId] || frozenCells[i]) continue;
-    totalHeat += GRID_NODES[nodeId].heat || 0;
+    if (!nodeId || !GRID_NODES[nodeId]) continue;
+    if (frozenCells[i]) {
+      cellHeats[i] = 0;
+      continue;
+    }
+    const h = GRID_NODES[nodeId].heat || 0;
+    cellHeats[i] = h;
+    totalHeat += h;
 
     if (nodeId === 'mirror') {
       const candidates = getNeighbors(i, dim)
@@ -340,6 +347,7 @@ function evaluateCells(cells, dim, maxZone, zone, globalGridMult, thermalFlux = 
     incubatorSpeedMult: (1 + incubatorAdd) * thermalIdleMult,
     chronoGen,
     cellPower,
+    cellHeats,
     cellEffective,
     links,
   };
@@ -378,6 +386,7 @@ export function evaluateGrid(state, globalGridMult = 1.0) {
       parallelHarvestActive: false,
       parallelHarvestWeight: 0,
       cellPower: Array(totalCells).fill(0),
+      cellHeats: Array(totalCells).fill(null),
       cellEffective: Array(totalCells).fill(null),
       links: { amp: [], mirror: [], thaw: [], catalyst: [] },
     };

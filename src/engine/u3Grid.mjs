@@ -404,6 +404,8 @@ export function evaluateU3Grid(stateOrU3, overrideCells = null, overrideDim = nu
     isMeltdown,
     thermalRegime,
     distinctCount: distinctTypes.size,
+    cellMults: amp.map((a, i) => (cells[i] ? a * globalStrength : 0)),
+    cellHeats: cells.map((id, i) => (id ? (U3_GRID_NODES[id].heat || 0) * heatSign[i] : null)),
     links,
   };
 }

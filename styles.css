@@ -1955,6 +1955,11 @@ body.universe-2 .bd-group-hdr {
   margin: 0 auto 14px;
 }
 
+.resonance-grid-wrap.dim-4 { max-width: 440px; }
+.resonance-grid-wrap.dim-5 { max-width: 500px; }
+.resonance-grid-wrap.dim-6 { max-width: 540px; }
+.resonance-grid-wrap.dim-7 { max-width: 580px; }
+
 .grid-synergy-svg {
   pointer-events: none;
   position: absolute;
@@ -2156,9 +2161,17 @@ body.universe-2 .bd-group-hdr {
   font-size: 9px;
 }
 
+.resonance-grid.dim-6 .grid-cell-heat {
+  top: 2px;
+  left: 4px;
+  font-size: 8.5px;
+}
+
 .grid-cell {
   aspect-ratio: 1;
   background: var(--bg-elev);
+  color: var(--text);
+  font-family: inherit;
   border: 2px dashed var(--border);
   border-radius: 12px;
   display: flex;
@@ -2170,6 +2183,10 @@ body.universe-2 .bd-group-hdr {
   text-align: center;
   transition: all 0.15s ease;
   position: relative;
+}
+
+.grid-cell:not(.filled) .grid-cell-name {
+  color: var(--muted);
 }
 
 .grid-cell:hover {
@@ -2199,18 +2216,58 @@ body.universe-2 .bd-group-hdr {
   right: 6px;
   font-size: 10px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   color: #67e8f9;
+}
+
+.grid-cell-heat {
+  position: absolute;
+  top: 5px;
+  left: 6px;
+  font-size: 9.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.grid-cell-heat.cool {
+  color: #38bdf8;
+}
+
+.grid-cell-heat.warm {
+  color: #fb923c;
 }
 
 .grid-summary {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   background: var(--bg-elev);
   border: 1px solid var(--border);
   border-radius: 10px;
-  padding: 10px 12px;
+  padding: 10px;
   font-size: 12px;
+}
+
+.grid-summary .stat-box {
+  background: rgba(15, 23, 42, 0.55);
+  padding: 7px 10px;
+  min-width: 0;
+}
+
+.grid-summary .stat-box .label {
+  font-size: 10.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.grid-summary .stat-box .val {
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .node-palette {
@@ -2786,6 +2843,11 @@ textarea {
     top: 1px;
     right: 2px;
   }
+  .resonance-grid.dim-6 .grid-cell-heat {
+    font-size: 7.5px;
+    top: 1px;
+    left: 2px;
+  }
   .grid-summary,
   .stats-grid {
     grid-template-columns: 1fr;
@@ -2936,6 +2998,9 @@ textarea {
 }
 .resonance-grid.dim-7 .grid-cell-power {
   font-size: 8.5px;
+}
+.resonance-grid.dim-7 .grid-cell-heat {
+  font-size: 8px;
 }
 
 .legend-swatch.bridge { background: #fb923c; }
@@ -4226,5 +4291,10 @@ body.universe-3 {
     font-size: 7px;
     top: 1px;
     right: 1px;
+  }
+  .resonance-grid.dim-7 .grid-cell-heat {
+    font-size: 7px;
+    top: 1px;
+    left: 1px;
   }
 }

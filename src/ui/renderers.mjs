@@ -70,6 +70,7 @@ import {
 } from '../engine/engine.mjs';
 import { countPlacedNode } from '../engine/grid.mjs';
 import { formatNumber, formatDuration } from '../engine/format.mjs';
+import { buildResonanceGridBoard, renderCellHeat, renderGridSummaryBoxes } from './gridShared.mjs';
 
 const $ = (id) => document.getElementById(id);
 
@@ -1220,34 +1221,7 @@ export function renderRift(state) {
 }
 
 function buildGridDom(dim) {
-  const wrapEl = $('resonance-grid-wrap');
-  const gridEl = $('resonance-grid');
-  gridEl.innerHTML = '';
-  gridEl.style.gridTemplateColumns = `repeat(${dim}, 1fr)`;
-  const maxW = dim === 6 ? '540px' : dim === 5 ? '500px' : dim === 4 ? '440px' : '380px';
-  if (wrapEl) wrapEl.style.maxWidth = maxW;
-  gridEl.style.maxWidth = '100%';
-  gridEl.classList.toggle('dim-6', dim >= 6);
-  dom.gridCellNodes = [];
-  for (let i = 0; i < dim * dim; i++) {
-    const btn = document.createElement('button');
-    btn.className = 'grid-cell';
-    btn.dataset.cell = String(i);
-    btn.innerHTML = `
-      <span class="grid-cell-power"></span>
-      <span class="grid-cell-symbol"></span>
-      <span class="grid-cell-name"></span>
-      <span class="cell-rel-tag hidden"></span>
-    `;
-    gridEl.appendChild(btn);
-    dom.gridCellNodes.push({
-      btn,
-      power: btn.querySelector('.grid-cell-power'),
-      symbol: btn.querySelector('.grid-cell-symbol'),
-      name: btn.querySelector('.grid-cell-name'),
-      relTag: btn.querySelector('.cell-rel-tag'),
-    });
-  }
+  dom.gridCellNodes = buildResonanceGridBoard($('resonance-grid'), dim);
   dom.gridDimBuilt = dim;
   dom.lastSynergySig = '';
 }
@@ -1488,6 +1462,8 @@ export function renderGrid(state, selectedNodeId, hoveredCell = null) {
 
   const gridDisabled = state.challenges.active === 'hollow_circuit' || state.challenges.active === 'void_eclipse';
   $('grid-title').textContent = `${dim}×${dim} Resonance Circuit${gridDisabled ? ' (DISABLED)' : ''}`;
+  const palSub = $('grid-palette-sub');
+  if (palSub) palSub.textContent = 'Defeat Rift Zone Bosses to discover new Nodes. Expand to 4×4, 5×5 & 6×6 via Prestige!';
   const gridHasNodes = state.grid.cells.slice(0, dim * dim).some(Boolean);
   $('btn-grid-clear').disabled = !gridHasNodes;
   const hazardText = g.hazard && g.hazard.id !== 'none' ? ` · ⚠ Boss Hazard: ${g.hazard.name}` : '';
@@ -1554,6 +1530,8 @@ export function renderGrid(state, selectedNodeId, hoveredCell = null) {
 
     if (node) {
       const copyNote = id === 'mirror' && eff?.copied ? `→ ${GRID_NODES[eff.copied].symbol}` : '';
+      const effHeat = g.cellHeats?.[i] ?? node.heat ?? 0;
+      renderCellHeat(refs.heat, effHeat);
       refs.power.textContent = isFrozen ? '❄' : pwr > 0 ? `×${pwr.toFixed(1)}` : '';
       refs.symbol.textContent = node.symbol;
       refs.symbol.style.color = node.color;
@@ -1562,9 +1540,10 @@ export function renderGrid(state, selectedNodeId, hoveredCell = null) {
         refs.btn,
         `${node.name} (Slot #${i + 1})`,
         `${isFrozen ? 'FROZEN by Cryo Lock Boss! Place a Coolant adjacent to thaw. ' : ''}${node.desc} Right-click to clear this slot.`,
-        `Heat: ${node.heat > 0 ? `+${node.heat}` : node.heat} · Effective Power: ×${pwr.toFixed(2)}${isAnomaly ? ' (Zone Flux Boosted!)' : ''}`
+        `Heat: ${effHeat > 0 ? `+${effHeat}` : effHeat} · Effective Power: ×${pwr.toFixed(2)}${isAnomaly ? ' (Zone Flux Boosted!)' : ''}`
       );
     } else {
+      renderCellHeat(refs.heat, null);
       refs.power.textContent = '';
       refs.symbol.textContent = '';
       refs.name.textContent = isFrozen ? '❄ Frozen' : selectedNodeId ? '+ Place' : isAnomaly ? '✦ Flux' : 'Empty';
@@ -1578,41 +1557,16 @@ export function renderGrid(state, selectedNodeId, hoveredCell = null) {
 
   renderGridSynergyOverlay(state, dim, g.links || { amp: [], mirror: [], thaw: [], catalyst: [] }, hoveredCell, gridTraces);
 
-  if (!dom.gridSummaryBuilt) {
-    const sumEl = $('grid-summary');
-    sumEl.innerHTML = `
-      <div>Forge Output: <strong style="color:var(--cyan)" data-gs="forge"></strong></div>
-      <div>Construct Power: <strong style="color:var(--amber)" data-gs="combat"></strong></div>
-      <div>Focus Speed: <strong style="color:#67e8f9" data-gs="focus"></strong></div>
-      <div>Forge Cost Div: <strong style="color:var(--purple)" data-gs="costDiv"></strong></div>
-      <div>Shards / Chronons: <strong style="color:var(--emerald)" data-gs="prestige"></strong></div>
-      <div>Incubator / Overdrive: <strong style="color:var(--cyan)" data-gs="time"></strong></div>
-      <div class="hidden" data-gs-wrap="cosmic">Essence / Cores: <strong style="color:#c7d2fe" data-gs="cosmic"></strong></div>
-    `;
-    dom.gridSummaryNodes = {
-      forge: sumEl.querySelector('[data-gs="forge"]'),
-      combat: sumEl.querySelector('[data-gs="combat"]'),
-      focus: sumEl.querySelector('[data-gs="focus"]'),
-      costDiv: sumEl.querySelector('[data-gs="costDiv"]'),
-      prestige: sumEl.querySelector('[data-gs="prestige"]'),
-      time: sumEl.querySelector('[data-gs="time"]'),
-      cosmicWrap: sumEl.querySelector('[data-gs-wrap="cosmic"]'),
-      cosmic: sumEl.querySelector('[data-gs="cosmic"]'),
-    };
-    dom.gridSummaryBuilt = true;
-  }
-
-  dom.gridSummaryNodes.forge.textContent = `${fmt(state, g.forgeMult)}×`;
-  dom.gridSummaryNodes.combat.textContent = `${fmt(state, g.combatMult)}×`;
-  dom.gridSummaryNodes.focus.textContent = `${fmt(state, g.focusSpeedMult)}×`;
-  dom.gridSummaryNodes.costDiv.textContent = `÷${fmt(state, g.costDivisor)}`;
-  dom.gridSummaryNodes.prestige.textContent = `${fmt(state, g.shardMult)}× / ${fmt(state, g.chrononMult)}×`;
-  dom.gridSummaryNodes.time.textContent = `${fmt(state, g.incubatorSpeedMult)}× / +${g.chronoGen.toFixed(2)}s/s`;
   const showCosmicSummary = (g.essenceMult || 1) > 1 || (g.coreMult || 1) > 1 || (state.transcendence?.count || 0) > 0;
-  dom.gridSummaryNodes.cosmicWrap.classList.toggle('hidden', !showCosmicSummary);
-  if (showCosmicSummary) {
-    dom.gridSummaryNodes.cosmic.textContent = `${fmt(state, g.essenceMult || 1)}× / ${fmt(state, g.coreMult || 1)}×`;
-  }
+  renderGridSummaryBoxes($('grid-summary'), [
+    { key: 'u1-forge', label: 'Forge Output', value: `${fmt(state, g.forgeMult)}×`, color: 'var(--cyan)' },
+    { key: 'u1-combat', label: 'Construct Power', value: `${fmt(state, g.combatMult)}×`, color: 'var(--amber)' },
+    { key: 'u1-focus', label: 'Focus Speed', value: `${fmt(state, g.focusSpeedMult)}×`, color: '#67e8f9' },
+    { key: 'u1-costDiv', label: 'Forge Cost Div', value: `÷${fmt(state, g.costDivisor)}`, color: 'var(--purple)' },
+    { key: 'u1-prestige', label: 'Shards / Chronons', value: `${fmt(state, g.shardMult)}× / ${fmt(state, g.chrononMult)}×`, color: 'var(--emerald)' },
+    { key: 'u1-time', label: 'Incubator / Overdrive', value: `${fmt(state, g.incubatorSpeedMult)}× / +${g.chronoGen.toFixed(2)}s/s`, color: 'var(--cyan)' },
+    { key: 'u1-cosmic', label: 'Essence / Cores', value: `${fmt(state, g.essenceMult || 1)}× / ${fmt(state, g.coreMult || 1)}×`, color: '#c7d2fe', hidden: !showCosmicSummary },
+  ]);
 
   if (!dom.loadoutTipsSet) {
     const loadoutBar = $('loadout-bar');
