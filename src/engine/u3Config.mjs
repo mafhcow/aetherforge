@@ -306,7 +306,7 @@ export const U3_PERKS = [
   { id: 'conduit_speed_1',    name: 'Prism Cadence',          baseCost: 400,   costScale: 8.0,  maxLevel: 5,  unlockReq: { type: 'conduitTier', value: 2 },           desc: '+3% Prism Conduit speed per level (subject to 1.25× total speed cap).' },
   { id: 'grid_expand_5',      name: 'Sovereign Matrix V (5×5)', baseCost: 600, costScale: 1,    maxLevel: 1,  unlockReq: { type: 'superBoss', value: 'sb_050' },      desc: 'Expands the Sovereign Circuit to 5×5 (25 cells).' },
   { id: 'auto_chassis',       name: 'Auto-Chassis',           baseCost: 1200,  costScale: 1,    maxLevel: 1,  unlockReq: { type: 'superBoss', value: 'sb_050' }, isAutomation: true, desc: 'Automatically upgrades Construct Chassis Evolutions as soon as affordable.' },
-  { id: 'zone_skip_1',        name: 'Momentum Leap',          baseCost: 2500,  costScale: 12.0, maxLevel: 4,  unlockReq: { type: 'trial', value: 't_cold_iron' },     desc: 'Grants +1 bonus Zone Skip on one-shot Boss clears when not facing a Super-Boss.' },
+  { id: 'zone_skip_1',        name: 'Momentum Leap',          baseCost: 2500,  costScale: 12.0, maxLevel: 4,  unlockReq: { type: 'trial', value: 't_cold_iron' },     desc: 'Grants +1 bonus Zone Skip on one-shot Boss clears (up to 50% of Highest Zone) when not facing a Super-Boss.' },
   { id: 'auto_conduit',       name: 'Auto-Conduit Cores',     baseCost: 8000,  costScale: 1,    maxLevel: 1,  unlockReq: { type: 'conduitTier', value: 4 }, isAutomation: true, desc: 'Automatically purchases affordable Harmonic Core upgrades.' },
 
   // Stellar Astrolabe Era (Z66–105)

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.1.1] - 2026-12-16
+
+### Fixed
+- **Zero-Jitter Layout Stabilization (All 3 Continua)**: Eliminated vertical & horizontal UI layout shifts during Rift combat, Boss/Super-Boss transitions, and fast-ticking resource updates by locking fixed heights / single-line ellipsis on `.u3-superboss-banner` (54px + 2-line clamp + hover tooltip), `.rift-hazard-banner` (36px), `.u2-boss-arch-row` / `.u2-arch-badge` (24px), `.combat-arena` (`minmax(0, 1fr) auto minmax(0, 1fr)` + `.combatant { min-width: 0 }`), `.hp-text`, `#rift-zone-sub`, `#auto-nebula-status`, header `.res-val`/`.res-rate`/`.save-badge`/`.btn-overdrive` (`tabular-nums` + `nowrap`), Grid `.u3-tg-effects` (34px), Conduit `.u3-conduit-selected-bar` (46px), and Astrolabe `#u3-ast-eclipse-badge` (switched from `.hidden` to `.slot-empty` visibility), enforced by permanent `Δ0px` Zero-Jitter Pixel-Shift Test #6 in `test/ui.test.mjs`.
+- **Multi-Zone Overkill Cascade & Momentum Leap 50% Cap (The Sovereign Expanse)**: Fixed `stepU3Combat()` in `src/engine/u3Engine.mjs` so Multi-Zone Overkill now cascades across up to `1 + multiZoneOverkillCap` consecutive zones on a single massive strike (crediting Sovereign Echoes & Sovereign Warden XP for every cleared zone and halting cleanly before uncleared Super-Bosses or `autoNebulaZone`), and capped `Momentum Leap` (`zone_skip_1`) zone skipping at `50%` of Highest Zone (`Math.floor(maxZoneAll / 2)`) so fast early climbs never forfeit upper-half Sovereign Echoes or Warden Boss XP.
+
 ## [3.1.0] - 2026-12-15
 
 ### Fixed
@@ -301,7 +307,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v3.1.0...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v3.1.1...HEAD
+[3.1.1]: https://github.com/mafhcow/aetherforge/compare/v3.1.0...v3.1.1
 [3.1.0]: https://github.com/mafhcow/aetherforge/compare/v3.0.2...v3.1.0
 [3.0.2]: https://github.com/mafhcow/aetherforge/compare/v3.0.1...v3.0.2
 [3.0.1]: https://github.com/mafhcow/aetherforge/compare/v3.0.0...v3.0.1

@@ -3444,3 +3444,85 @@ test('Adversarial Probe 5: Per-zone Echoes & Boss XP anti-double-claim in Relic 
   assert.equal(s.u3.ascension.bankedEchoes, 0);
   assert.equal(doSovereignAscension(s), 0, 'Immediate second Ascension must yield 0 (zero double-claim)');
 });
+
+test('Multi-Zone Overkill cascades >= 3 zones crediting Echoes/XP and Momentum Leap caps at 50% of Highest Zone', () => {
+  // 1. Multi-Zone Overkill cascade across 5 zones on a single massive strike (Z16 -> Z21)
+  const s = createInitialState(1000);
+  s.transcendence.omegaCleared = true;
+  enterUniverse2(s);
+  s.u2.reckoning.trueOmegaCleared = true;
+  enterUniverse3(s);
+  s.u3.rift.maxZoneAll = 100;
+  s.u3.rift.zone = 16;
+  s.u3.rift.cell = 10;
+  s.u3.rift.constructs = 40;
+  s.u3.perks.combat_power = 40;
+  s.u3.perks.overkill_surge = 12;
+  s.u3.perks.multi_overkill = 4; // maxZonesThisHit = 5
+  s.u3.perks.zone_skip_1 = 0; // isolate pure Multi-Zone Overkill
+  const m = computeU3Multipliers(s);
+  const expectedEchoes =
+    getU3ZoneEchoReward(s, 16, m) +
+    getU3ZoneEchoReward(s, 17, m) +
+    getU3ZoneEchoReward(s, 18, m) +
+    getU3ZoneEchoReward(s, 19, m) +
+    getU3ZoneEchoReward(s, 20, m);
+
+  // Advance exactly 1 swing (dt = 1 / attackSpeed)
+  tickU3(s, 1 / m.attackSpeed + 0.001);
+  assert.equal(s.u3.rift.zone, 21, 'Single massive strike with multi_overkill=4 should cascade 5 zones (Z16 -> Z21)');
+  assert.equal(s.u3.ascension.bankedEchoes, expectedEchoes, 'Every cascaded zone (Z16..Z20) must credit Sovereign Echoes');
+  for (let z = 16; z <= 20; z++) {
+    assert.equal(s.u3.rift.bossClearedZonesRun[z], true, `Cascaded Zone ${z} must credit Warden Boss XP`);
+  }
+
+  // 2. Multi-Zone Overkill halts cleanly before an uncleared Super-Boss (Z25)
+  s.u3.rift.zone = 23;
+  s.u3.rift.cell = 10;
+  s.u3.superBossesCleared.sb_025 = false;
+  tickU3(s, 1 / m.attackSpeed + 0.001);
+  assert.equal(s.u3.rift.zone, 25, 'Cascade must halt at uncleared Super-Boss Z25');
+  assert.equal(s.u3.rift.cell, 1);
+
+  // 3. Multi-Zone Overkill halts cleanly at autoNebulaZone
+  s.u3.rift.zone = 10;
+  s.u3.rift.cell = 10;
+  setU3AutoNebulaZone(s, 12);
+  tickU3(s, 1 / m.attackSpeed + 0.001);
+  assert.equal(s.u3.rift.zone, 12, 'Cascade must halt at configured autoNebulaZone');
+  assert.equal(s.u3.rift.sector, 'nebula');
+  setU3AutoNebulaZone(s, 0);
+  setU3Sector(s, 'core');
+
+  // 4. Momentum Leap (zone_skip_1) skips below floor(maxZoneAll / 2) and does NOT skip at/above 50%
+  const sLeap = createInitialState(1000);
+  sLeap.transcendence.omegaCleared = true;
+  enterUniverse2(sLeap);
+  sLeap.u2.reckoning.trueOmegaCleared = true;
+  enterUniverse3(sLeap);
+  sLeap.u3.rift.maxZoneAll = 40; // 50% cap = Zone 20
+  sLeap.u3.rift.constructs = 40;
+  sLeap.u3.perks.combat_power = 40;
+  sLeap.u3.perks.overkill_surge = 0;
+  sLeap.u3.perks.multi_overkill = 0;
+  sLeap.u3.perks.zone_skip_1 = 4; // +4 bonus skip
+  const mL = computeU3Multipliers(sLeap);
+
+  // Below 50% cap (Z10 Boss -> Z15, +1 base +4 leap = +5)
+  sLeap.u3.rift.zone = 10;
+  sLeap.u3.rift.cell = 20;
+  tickU3(sLeap, 1 / mL.attackSpeed + 0.001);
+  assert.equal(sLeap.u3.rift.zone, 15, 'Momentum Leap must skip +4 zones below 50% of Highest Zone');
+
+  // Near 50% cap (Z18 Boss -> clamped to Z20, never overshooting floor(40/2) = 20)
+  sLeap.u3.rift.zone = 18;
+  sLeap.u3.rift.cell = 20;
+  tickU3(sLeap, 1 / mL.attackSpeed + 0.001);
+  assert.equal(sLeap.u3.rift.zone, 20, 'Momentum Leap must clamp cleanly at 50% of Highest Zone (Z20)');
+
+  // At/above 50% cap (Z20 Boss -> Z21 only, NO skip!)
+  sLeap.u3.rift.zone = 20;
+  sLeap.u3.rift.cell = 20;
+  tickU3(sLeap, 1 / mL.attackSpeed + 0.001);
+  assert.equal(sLeap.u3.rift.zone, 21, 'Momentum Leap must NOT skip at or above 50% of Highest Zone');
+});

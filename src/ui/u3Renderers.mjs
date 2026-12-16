@@ -607,21 +607,27 @@ export function renderU3Rift(state) {
     el.classList.toggle('current', c === u3.rift.cell);
   }
 
-  // Super-Boss Banner
+  // Super-Boss Banner (fixed-height 2-line clamp + full hover tooltip for Δ0px layout stability)
   const sbBanner = $('u3-superboss-banner');
   const zoneSb = getU3SuperBoss(u3.rift.zone);
   if (sbBanner) {
     if (zoneSb) {
       sbBanner.classList.remove('hidden');
       sbBanner.classList.toggle('active-sb', eStats.isBoss);
-      sbBanner.innerHTML = `<strong>♛ SUPER-BOSS ZONE ${zoneSb.zone}: ${zoneSb.name}</strong> · ${zoneSb.desc} <span style="color:#fde68a;">(${zoneSb.rewardDesc})</span>`;
+      sbBanner.innerHTML = `<div class="u3-sb-text"><strong>♛ SUPER-BOSS ZONE ${zoneSb.zone}: ${zoneSb.name}</strong> · ${zoneSb.desc} <span style="color:#fde68a;">(${zoneSb.rewardDesc})</span></div>`;
+      setTip(sbBanner, `♛ Super-Boss Zone ${zoneSb.zone}: ${zoneSb.name}`, zoneSb.desc, `Reward: ${zoneSb.rewardDesc}`);
     } else {
       const nextSb = U3_SUPER_BOSSES.find((s) => s.zone > u3.rift.zone);
       sbBanner.classList.remove('hidden');
       sbBanner.classList.remove('active-sb');
       sbBanner.innerHTML = nextSb
-        ? `Next Super-Boss in <strong>${nextSb.zone - u3.rift.zone} zones</strong>: <strong>Z${nextSb.zone} ${nextSb.name}</strong> — <span class="muted">${nextSb.rewardDesc}</span>`
-        : `<strong>♛ Beyond the Sovereign Apex</strong> — Endless Sovereign scaling active!`;
+        ? `<div class="u3-sb-text">Next Super-Boss in <strong>${nextSb.zone - u3.rift.zone} zones</strong>: <strong>Z${nextSb.zone} ${nextSb.name}</strong> — <span class="muted">${nextSb.rewardDesc}</span></div>`
+        : `<div class="u3-sb-text"><strong>♛ Beyond the Sovereign Apex</strong> — Endless Sovereign scaling active!</div>`;
+      if (nextSb) {
+        setTip(sbBanner, `Upcoming Super-Boss — Zone ${nextSb.zone}: ${nextSb.name}`, nextSb.desc, `Reward: ${nextSb.rewardDesc}`);
+      } else {
+        setTip(sbBanner, '♛ Beyond the Sovereign Apex', 'All 12 Named Super-Bosses defeated. Endless Sovereign scaling is active!');
+      }
     }
   }
 
@@ -1823,7 +1829,7 @@ export function renderU3Astrolabe(state) {
   }
   const eclB = $('u3-ast-eclipse-badge');
   if (eclB) {
-    eclB.classList.toggle('hidden', ev.eclipseCount <= 0);
+    eclB.classList.toggle('slot-empty', ev.eclipseCount <= 0);
     eclB.textContent = `⚠ ${ev.eclipseCount} Eclipse`;
     setTip(
       eclB,

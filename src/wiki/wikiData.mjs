@@ -809,10 +809,10 @@ export const WIKI_TOPICS = [
       {
         minPhase: 19,
         heading: 'Crossing the Sovereign Gate (Phases XIX–XXVI · Zones 1–300)',
-        body: 'Conquering <strong>Astral Zone 200</strong> in the Shattered Continuum opens the one-way <strong>Sovereign Gate</strong> into <strong>The Sovereign Expanse</strong> — an epic 8-phase, 300-Zone campaign anchored by a <strong>single deep Prestige layer</strong> (<em>Sovereign Ascension</em>), <strong>Per-Zone Banked Echoes</strong>, a <strong>Dual-Polarity Cryo/Pyro Circuit</strong>, <strong>12 Named Super-Bosses</strong>, and two interactive puzzle minigames (<em>Harmonic Prism Conduit</em> and <em>The Stellar Astrolabe</em>).',
+        body: 'Conquering <strong>Astral Zone 200</strong> in the Shattered Continuum opens the one-way <strong>Sovereign Gate</strong> into <strong>The Sovereign Expanse</strong> — an epic 8-phase, 300-Zone campaign anchored by a <strong>single deep Prestige layer</strong> (<em>Sovereign Ascension</em>), <strong>Per-Zone Banked Echoes</strong>, a <strong>3-Regime Thermal Circuit</strong>, <strong>12 Named Super-Bosses</strong>, and two interactive puzzle minigames (<em>Harmonic Prism Conduit</em> and <em>The Stellar Astrolabe</em>).',
         tips: [
-          'Zones contain <strong>20 cells</strong> (Cells 1–19 normal enemies, Cell 20 Zone Boss). Excess lethal damage triggers <strong>Overkill</strong>, splashing into subsequent cells — and after defeating Zone 100’s Super-Boss, <strong>Multi-Zone Overkill</strong> carries momentum across entire consecutive Zones!',
-          '<strong>14 Sovereign Forge Tiers (S1–S14)</strong> cascade from Sovereign Spark through Eternity Throne alongside 4 Focus Channels.',
+          'Zones contain <strong>20 cells</strong> (Cells 1–19 normal enemies, Cell 20 Zone Boss). Excess lethal damage triggers <strong>Overkill</strong>, splashing into subsequent cells — and after defeating Zone 100’s Super-Boss, <strong>Multi-Zone Overkill</strong> cascades across up to <code>1 + cap</code> consecutive Zones (crediting full Sovereign Echoes &amp; Warden XP for every cleared Zone and halting cleanly before uncleared Super-Bosses or Auto-Nebula). <strong>Momentum Leap</strong> skips zones up to <strong>50% of your Highest Zone</strong> so upper-half Echoes and Warden XP are never forfeited!',
+          '<strong>14 Sovereign Forge Tiers (S1–S14)</strong> cascade from Sovereign Spark through Eternity Throne.',
         ],
         tableType: 'u3_tiers',
       },

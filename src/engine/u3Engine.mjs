@@ -1177,6 +1177,7 @@ function stepU3Combat(state, dt, mults) {
         const nextCellHp = Math.max(1, eStats.maxHp);
         const extraCells = Math.min(mults.overkillCells, Math.floor(remainingExcess / nextCellHp));
         cellAdvances += extraCells;
+        remainingExcess = Math.max(0, remainingExcess - extraCells * nextCellHp);
       }
 
       if (u3.rift.sector === 'nebula') {
@@ -1198,13 +1199,20 @@ function stepU3Combat(state, dt, mults) {
           creditU3ZoneClear(state, clearedZone, mults);
           zonesClearedThisHit++;
 
-          // Zone skip (Anomaly Breach + Momentum Leap) when not stopping on an uncleared Super-Boss
+          // Zone skip (Anomaly Breach + Momentum Leap capped at 50% of Highest Zone)
           let zoneStep = 1;
           if (u3.rift.sector === 'breach' && !getU3SuperBoss(clearedZone + 1)) {
             zoneStep += 1;
           }
-          if (mults.zoneSkipBonus > 0 && hitDamage >= eStats.maxHp * 2 && !getU3SuperBoss(clearedZone + zoneStep)) {
-            zoneStep += mults.zoneSkipBonus;
+          const leapCapZone = Math.floor((u3.rift.maxZoneAll || 0) / 2);
+          if (
+            mults.zoneSkipBonus > 0 &&
+            clearedZone < leapCapZone &&
+            hitDamage >= eStats.maxHp * 2 &&
+            !getU3SuperBoss(clearedZone + zoneStep)
+          ) {
+            const maxLeapStep = Math.max(1, leapCapZone - clearedZone);
+            zoneStep = Math.min(maxLeapStep, zoneStep + mults.zoneSkipBonus);
           }
           // Never skip past an uncleared Super-Boss
           for (let k = 1; k < zoneStep; k++) {
@@ -1214,9 +1222,17 @@ function stepU3Combat(state, dt, mults) {
               break;
             }
           }
+          // Never skip past configured Auto-Nebula target zone
+          if (
+            u3.rift.autoNebulaZone > 0 &&
+            clearedZone < u3.rift.autoNebulaZone &&
+            clearedZone + zoneStep > u3.rift.autoNebulaZone
+          ) {
+            zoneStep = u3.rift.autoNebulaZone - clearedZone;
+          }
 
           u3.rift.zone = Math.min(U3_BALANCE.maxZone + 50, clearedZone + zoneStep);
-          newCell -= U3_BALANCE.cellsPerZone;
+          u3.rift.constructHp = Math.min(cStats.maxHp, u3.rift.constructHp + cStats.maxHp * 0.40);
 
           // Apply queued sector swap on zone boundary
           if (u3.rift.pendingSector) {
@@ -1233,19 +1249,30 @@ function stepU3Combat(state, dt, mults) {
             newCell = 1;
             break;
           }
-          u3.rift.constructHp = Math.min(cStats.maxHp, u3.rift.constructHp + cStats.maxHp * 0.40);
 
-          // Stop multi-zone cascade if next zone's boss is an uncleared Super-Boss or too strong
+          // Stop multi-zone cascade at Zone 300 ceiling, uncleared Super-Boss, or cap
+          if (clearedZone >= U3_BALANCE.maxZone || zonesClearedThisHit >= maxZonesThisHit) {
+            newCell = 1;
+            break;
+          }
           const nextZoneStats = getU3EnemyStats(state, u3.rift.zone, U3_BALANCE.cellsPerZone);
           if (nextZoneStats.superBoss && !u3.superBossesCleared[nextZoneStats.superBoss.id]) {
             newCell = 1;
             break;
           }
+
+          remainingExcess *= mults.overkillCarry;
           if (remainingExcess < nextZoneStats.maxHp) {
-            newCell = Math.min(U3_BALANCE.cellsPerZone, Math.max(1, newCell));
+            const nextCell1Hp = Math.max(1, getU3EnemyStats(state, u3.rift.zone, 1).maxHp);
+            const spillCells =
+              mults.overkillCells > 0
+                ? Math.min(mults.overkillCells, U3_BALANCE.cellsPerZone - 1, Math.floor(remainingExcess / nextCell1Hp))
+                : 0;
+            newCell = 1 + spillCells;
             break;
           }
-          remainingExcess *= mults.overkillCarry;
+          remainingExcess = Math.max(0, remainingExcess - nextZoneStats.maxHp);
+          newCell = U3_BALANCE.cellsPerZone + 1;
         }
         u3.rift.cell = Math.min(U3_BALANCE.cellsPerZone, Math.max(1, newCell));
       }

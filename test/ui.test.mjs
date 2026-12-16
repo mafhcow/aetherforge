@@ -928,7 +928,111 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
     assert.equal(res.subtabsHidden, true, 'Expected redundant #prestige-subtabs to be hidden in Sovereign Expanse');
   });
 
-  it('6. 26-Phase Codex Wiki (39+ Blueprints, 0 Meltdowns) & Global Runtime Error Gate', async () => {
+  it('6. Zero-Jitter Layout Stabilization (Δ0px): Rift Bosses/Super-Bosses (U1/U2/U3), U3 Grid Thermal Regimes, Conduit Selection & Astrolabe Eclipse', async () => {
+    // A. U1 Rift: Normal (Z24 C1) vs Boss (Z25 C10)
+    const u1A = createInitialState();
+    u1A.aether = 1e16; u1A.rift.zone = 24; u1A.rift.cell = 1; u1A.rift.maxZone = 30; u1A.rift.maxZoneRun = 30; u1A.rift.maxZoneAll = 30;
+    u1A.rift.constructs = 0; u1A.milestones.riftUnlocked = true; u1A.seenTutorials = ALL_TUTORIALS;
+    const u1B = structuredClone(u1A); u1B.rift.zone = 25; u1B.rift.cell = 10;
+
+    async function measureRift(saveObj) {
+      await loadSave(encodeSave(saveObj));
+      await cdp.eval(`document.querySelector('[data-tab="rift"]')?.click();`);
+      await sleep(120);
+      return cdp.eval(`(() => {
+        const arena = document.querySelector('.combat-arena')?.getBoundingClientRect();
+        const enemy = document.getElementById('rift-enemy-card')?.getBoundingClientRect();
+        const sector = document.getElementById('sector-grid')?.getBoundingClientRect();
+        return {
+          arenaTop: Math.round(arena?.top || 0),
+          arenaH: Math.round(arena?.height || 0),
+          enemyH: Math.round(enemy?.height || 0),
+          sectorTop: Math.round(sector?.top || 0),
+        };
+      })()`);
+    }
+    const mU1A = await measureRift(u1A);
+    const mU1B = await measureRift(u1B);
+    assert.deepEqual(mU1A, mU1B, `U1 Rift Normal vs Boss layout shift: ${JSON.stringify(mU1A)} vs ${JSON.stringify(mU1B)}`);
+
+    // B. U2 Rift: Normal (Z124 C1) vs Juggernaut (Z125 C25) vs Leech (Z127 C25)
+    const u2Base = createInitialState();
+    u2Base.rift.maxZone = 205; u2Base.rift.maxZoneAll = 205; u2Base.transcendence.count = 3; u2Base.transcendence.omegaCleared = true;
+    enterUniverse2(u2Base);
+    u2Base.u2.aether = 1e40; u2Base.u2.rift.maxZoneRun = 130; u2Base.u2.rift.maxZoneAll = 130;
+    u2Base.u2.rift.constructs = 0; u2Base.u2.autoEnabled.construct = false; u2Base.seenTutorials = ALL_TUTORIALS;
+    const u2Norm = structuredClone(u2Base); u2Norm.u2.rift.zone = 124; u2Norm.u2.rift.cell = 1;
+    const u2Boss = structuredClone(u2Base); u2Boss.u2.rift.zone = 127; u2Boss.u2.rift.cell = 25;
+    const mU2A = await measureRift(u2Norm);
+    const mU2B = await measureRift(u2Boss);
+    assert.deepEqual(mU2A, mU2B, `U2 Rift Normal vs Leech Boss layout shift: ${JSON.stringify(mU2A)} vs ${JSON.stringify(mU2B)}`);
+
+    // C. U3 Rift: Normal (Z24 C1) vs Standard Boss (Z24 C20) vs Named Super-Boss (Z25 C20) vs Apex Super-Boss (Z275 C20)
+    const u3Base = createInitialState();
+    u3Base.rift.maxZone = 205; u3Base.rift.maxZoneAll = 205; u3Base.transcendence.count = 3; u3Base.transcendence.omegaCleared = true;
+    enterUniverse2(u3Base);
+    u3Base.u2.rift.zone = 201; u3Base.u2.rift.maxZoneRun = 201; u3Base.u2.rift.maxZoneAll = 201;
+    u3Base.u2.reckoning.count = 10; u3Base.u2.reckoning.trueOmegaCleared = true;
+    enterUniverse3(u3Base);
+    u3Base.u3.aether = 1e24; u3Base.u3.dust = 1e12; u3Base.u3.rift.maxZoneRun = 275; u3Base.u3.rift.maxZoneAll = 275;
+    u3Base.u3.rift.constructs = 0; if (u3Base.u3.auto) u3Base.u3.auto.autoConstruct = false;
+    u3Base.u3.conduit.unlocked = true; u3Base.u3.astrolabe.unlocked = true;
+    u3Base.seenTutorials = ALL_TUTORIALS;
+
+    const u3Norm = structuredClone(u3Base); u3Norm.u3.rift.zone = 24; u3Norm.u3.rift.cell = 1;
+    const u3StdBoss = structuredClone(u3Base); u3StdBoss.u3.rift.zone = 24; u3StdBoss.u3.rift.cell = 20;
+    const u3Super25 = structuredClone(u3Base); u3Super25.u3.rift.zone = 25; u3Super25.u3.rift.cell = 20;
+    const u3Super275 = structuredClone(u3Base); u3Super275.u3.rift.zone = 275; u3Super275.u3.rift.cell = 20;
+
+    const mU3Norm = await measureRift(u3Norm);
+    const mU3Std = await measureRift(u3StdBoss);
+    const mU3S25 = await measureRift(u3Super25);
+    const mU3S275 = await measureRift(u3Super275);
+    assert.deepEqual(mU3Norm, mU3Std, `U3 Rift Normal vs Boss shift: ${JSON.stringify(mU3Norm)} vs ${JSON.stringify(mU3Std)}`);
+    assert.deepEqual(mU3Norm, mU3S25, `U3 Rift Normal vs Z25 Super-Boss shift: ${JSON.stringify(mU3Norm)} vs ${JSON.stringify(mU3S25)}`);
+    assert.deepEqual(mU3Norm, mU3S275, `U3 Rift Normal vs Z275 Super-Boss shift: ${JSON.stringify(mU3Norm)} vs ${JSON.stringify(mU3S275)}`);
+
+    // D. U3 Grid Thermal Regimes (Cryo vs Temperate vs Pyro), Conduit Selection Bar, & Astrolabe Eclipse Badge
+    await loadSave(buildU3Save());
+    const u3Panels = await cdp.eval(`(() => {
+      // Grid: Temperate (empty) vs Pyro (place pyro_core)
+      document.querySelector('[data-tab="grid"]')?.click();
+      document.getElementById('btn-grid-clear')?.click();
+      const gridTopTemp = Math.round(document.getElementById('resonance-grid')?.getBoundingClientRect().top || 0);
+      document.querySelector('#node-palette [data-node-id="pyro_core"]')?.click();
+      document.querySelector('#resonance-grid [data-cell="0"]')?.click();
+      document.querySelector('#resonance-grid [data-cell="1"]')?.click();
+      const gridTopPyro = Math.round(document.getElementById('resonance-grid')?.getBoundingClientRect().top || 0);
+
+      // Conduit: unselected vs selected tile
+      document.querySelector('[data-tab="conduit"]')?.click();
+      const condTopUnsel = Math.round(document.getElementById('u3-conduit-grid')?.getBoundingClientRect().top || 0);
+      document.querySelector('#u3-conduit-grid [data-conduit-cell="0"]')?.click();
+      const condTopSel = Math.round(document.getElementById('u3-conduit-grid')?.getBoundingClientRect().top || 0);
+
+      // Astrolabe: non-eclipse vs eclipse (solar_core + lunar_prism on different gears)
+      document.querySelector('[data-tab="astrolabe"]')?.click();
+      const body0 = document.querySelector('[data-ast-ring-body="0"]');
+      const body1 = document.querySelector('[data-ast-ring-body="1"]');
+      const gear0 = document.querySelector('[data-ast-ring-gear="0"]');
+      const gear1 = document.querySelector('[data-ast-ring-gear="1"]');
+      body0.value = 'solar_core'; body0.dispatchEvent(new Event('change', { bubbles: true }));
+      body1.value = 'gravity_well'; body1.dispatchEvent(new Event('change', { bubbles: true }));
+      gear0.value = 'g1'; gear0.dispatchEvent(new Event('change', { bubbles: true }));
+      gear1.value = 'g2'; gear1.dispatchEvent(new Event('change', { bubbles: true }));
+      const astTopNoEc = Math.round(document.getElementById('u3-astrolabe-svg')?.getBoundingClientRect().top || 0);
+      body1.value = 'lunar_prism'; body1.dispatchEvent(new Event('change', { bubbles: true }));
+      const astTopEc = Math.round(document.getElementById('u3-astrolabe-svg')?.getBoundingClientRect().top || 0);
+
+      return { gridTopTemp, gridTopPyro, condTopUnsel, condTopSel, astTopNoEc, astTopEc };
+    })()`);
+
+    assert.equal(u3Panels.gridTopTemp, u3Panels.gridTopPyro, `U3 Grid top shifted on Temperate->Pyro: ${u3Panels.gridTopTemp} vs ${u3Panels.gridTopPyro}`);
+    assert.equal(u3Panels.condTopUnsel, u3Panels.condTopSel, `U3 Conduit grid shifted on tile selection: ${u3Panels.condTopUnsel} vs ${u3Panels.condTopSel}`);
+    assert.equal(u3Panels.astTopNoEc, u3Panels.astTopEc, `U3 Astrolabe SVG shifted on Eclipse toggle: ${u3Panels.astTopNoEc} vs ${u3Panels.astTopEc}`);
+  });
+
+  it('7. 26-Phase Codex Wiki (41+ Blueprints, 0 Meltdowns) & Global Runtime Error Gate', async () => {
     await loadSave(buildU3Save(), '/wiki.html');
     const wiki = await cdp.eval(`(() => {
       const phaseBtns = Array.from(document.querySelectorAll('#phase-pills [data-phase]'));

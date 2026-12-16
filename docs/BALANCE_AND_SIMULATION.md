@@ -116,14 +116,14 @@ Unlocked via a one-way **Sovereign Gate** after clearing Shattered Continuum Zon
 
 | Phase | Name | Active 5m | Active 10m | Active 15m | Active 30m | **Std (2h)** | Idle (4h) | Std MeanRun |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Phase XIX** | **Sovereign Awakening** (Z1–30) | `0.43 d` | `1.34 d` | `1.61 d` | `1.40 d` | **`5.17 d`** | `9.00 d` | `11.00h (10)` |
-| **Phase XX** | **The Prism Conduit** (Z31–65) | `2.68 d` | `3.41 d` | `3.57 d` | `4.33 d` | **`8.33 d`** | `15.17 d` | `5.89h (35)` |
-| **Phase XXI** | **The Stellar Astrolabe** (Z66–105) | `1.52 d` | `1.85 d` | `2.62 d` | `4.06 d` | **`9.00 d`** | `12.50 d` | `5.38h (39)` |
-| **Phase XXII** | **Harmonic Convergence** (Z106–150) | `2.99 d` | `3.05 d` | `3.06 d` | `5.13 d` | **`11.00 d`** | `17.00 d` | `5.82h (44)` |
-| **Phase XXIII** | **Celestial Crucible** (Z151–195) | `2.70 d` | `3.27 d` | `3.52 d` | `4.73 d` | **`9.83 d`** | `14.16 d` | `5.95h (39)` |
-| **Phase XXIV** | **Sovereign Dominion** (Z196–240) | `3.34 d` | `3.18 d` | `3.67 d` | `4.52 d` | **`9.92 d`** | `15.50 d` | `6.56h (36)` |
-| **Phase XXV** | **Astral Zenith** (Z241–275) | `3.86 d` | `3.78 d` | `5.31 d` | `4.25 d` | **`13.58 d`** | `15.67 d` | `5.03h (64)` |
-| **Phase XXVI** | **The Sovereign Crown** (Z276–300) | `2.15 d` | `2.14 d` | `2.25 d` | `2.96 d` | **`9.59 d`** | `17.50 d` | `4.51h (59)` |
-| **TOTAL** | **Zone 300 Completion** | **`19.67 d`** | **`22.02 d`** | **`25.61 d`** | **`31.38 d`** | **`76.42 d`** | **`116.50 d`** | `334 Asc` |
+| **Phase XIX** | **Sovereign Awakening** (Z1–30) | `0.81 d` | `0.64 d` | `1.77 d` | `1.40 d` | **`5.17 d`** | `9.00 d` | `11.00h (10)` |
+| **Phase XX** | **The Prism Conduit** (Z31–65) | `2.17 d` | `2.72 d` | `3.15 d` | `4.04 d` | **`7.33 d`** | `14.67 d` | `5.74h (31)` |
+| **Phase XXI** | **The Stellar Astrolabe** (Z66–105) | `1.26 d` | `1.48 d` | `1.73 d` | `2.62 d` | **`6.83 d`** | `8.66 d` | `5.40h (30)` |
+| **Phase XXII** | **Harmonic Convergence** (Z106–150) | `1.99 d` | `1.86 d` | `2.36 d` | `3.92 d` | **`8.42 d`** | `14.00 d` | `5.49h (35)` |
+| **Phase XXIII** | **Celestial Crucible** (Z151–195) | `1.70 d` | `1.65 d` | `1.98 d` | `3.17 d` | **`6.92 d`** | `11.00 d` | `5.79h (28)` |
+| **Phase XXIV** | **Sovereign Dominion** (Z196–240) | `1.73 d` | `1.97 d` | `2.39 d` | `3.25 d` | **`7.08 d`** | `12.17 d` | `6.22h (27)` |
+| **Phase XXV** | **Astral Zenith** (Z241–275) | `2.08 d` | `2.03 d` | `2.47 d` | `2.91 d` | **`7.75 d`** | `11.33 d` | `5.11h (36)` |
+| **Phase XXVI** | **The Sovereign Crown** (Z276–300) | `1.02 d` | `1.64 d` | `1.12 d` | `2.04 d` | **`5.42 d`** | `10.00 d` | `4.47h (34)` |
+| **TOTAL** | **Zone 300 Completion** | **`12.76 d`** | **`13.99 d`** | **`16.97 d`** | **`23.35 d`** | **`54.92 d`** | **`90.83 d`** | `239 Asc` |
 
-- **All 4 Simulator Gates PASS**: Anti-Swap Invariant (`5.76×`), 0 `NaN`/`Infinity` across all 6 profiles, **100% strict monotonicity** (`19.67d < 22.02d < 25.61d < 31.38d < 76.42d < 116.50d`), every `Std (2h)` phase `≤ 14.0d` (`5.17d – 13.58d`, Total `76.42d`, 334 Ascensions), and genuine Construct survival pressure (`enemyAtkHpRatio = 0.0045`) across all 6 Boss Archetypes & Super-Bosses with Thorns-aware / ATK-aware `Bastion` & `Aegis-Bearer` counter-play.
+- **All 4 Simulator Gates PASS**: Anti-Swap Invariant (`5.76×`), 0 `NaN`/`Infinity` across all 6 profiles, **100% strict monotonicity** (`12.76d < 13.99d < 16.97d < 23.35d < 54.92d < 90.83d`), every `Std (2h)` phase `≤ 8.42d` (Total `54.92d`, 239 Ascensions), genuine Construct survival pressure (`enemyAtkHpRatio = 0.0045`) across all 6 Boss Archetypes & Super-Bosses, full Multi-Zone Overkill cascading (crediting Echoes & Warden XP per cleared zone), and `Momentum Leap` capped at `50%` of Highest Zone.

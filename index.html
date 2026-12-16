@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AETHERFORGE — Incremental Stellar Engine</title>
-  <link rel="stylesheet" href="styles.css?v=3.1.0" />
+  <link rel="stylesheet" href="styles.css?v=3.1.1" />
 </head>
 <body>
   <div id="app">
@@ -14,7 +14,7 @@
         <div>
           <div class="brand-title-row">
             <h1>AETHERFORGE</h1>
-            <button type="button" id="btn-open-changelog" class="version-badge version-pill" data-tip-title="View Changelog" data-tip-body="Click to inspect Aetherforge's release history and recent changes."><span id="game-version">v3.1.0</span></button>
+            <button type="button" id="btn-open-changelog" class="version-badge version-pill" data-tip-title="View Changelog" data-tip-body="Click to inspect Aetherforge's release history and recent changes."><span id="game-version">v3.1.1</span></button>
             <span class="badge u2-badge hidden" id="hdr-u2-badge">✦ Shattered Continuum</span>
             <span class="badge u3-badge hidden" id="hdr-u3-badge">♛ Sovereign Expanse</span>
           </div>
@@ -1088,7 +1088,7 @@
               <span class="badge amber" id="u3-ast-syzygy-badge">0 Syzygy</span>
               <span class="badge" id="u3-ast-trine-badge">0 Trine</span>
               <span class="badge purple" id="u3-ast-opp-badge">0 Opp</span>
-              <span class="badge rose hidden" id="u3-ast-eclipse-badge">0 Eclipse</span>
+              <span class="badge rose slot-empty" id="u3-ast-eclipse-badge">0 Eclipse</span>
             </div>
             <div class="u3-astrolabe-stage" id="u3-astrolabe-stage">
               <svg id="u3-astrolabe-svg" class="u3-astrolabe-svg" viewBox="0 0 360 360" role="img" aria-label="Stellar Astrolabe orbital clockwork"></svg>
@@ -1498,7 +1498,7 @@
       <div class="modal-head">
         <div class="changelog-head-title">
           <h3>✦ Aetherforge Changelog</h3>
-          <span class="badge" id="changelog-current-ver">v3.1.0</span>
+          <span class="badge" id="changelog-current-ver">v3.1.1</span>
         </div>
         <button id="btn-close-changelog" class="chip">✕</button>
       </div>
@@ -1529,38 +1529,38 @@
   <script type="importmap">
   {
     "imports": {
-      "./src/engine/config.mjs": "./src/engine/config.mjs?v=3.1.0",
-      "./src/engine/engine.mjs": "./src/engine/engine.mjs?v=3.1.0",
-      "./src/engine/format.mjs": "./src/engine/format.mjs?v=3.1.0",
-      "./src/engine/grid.mjs": "./src/engine/grid.mjs?v=3.1.0",
-      "./src/engine/incubators.mjs": "./src/engine/incubators.mjs?v=3.1.0",
-      "./src/engine/migrations.mjs": "./src/engine/migrations.mjs?v=3.1.0",
-      "./src/engine/multipliers.mjs": "./src/engine/multipliers.mjs?v=3.1.0",
-      "./src/engine/prestige.mjs": "./src/engine/prestige.mjs?v=3.1.0",
-      "./src/engine/rift.mjs": "./src/engine/rift.mjs?v=3.1.0",
-      "./src/engine/save.mjs": "./src/engine/save.mjs?v=3.1.0",
-      "./src/engine/state.mjs": "./src/engine/state.mjs?v=3.1.0",
-      "./src/engine/telemetry.mjs": "./src/engine/telemetry.mjs?v=3.1.0",
-      "./src/engine/u2Config.mjs": "./src/engine/u2Config.mjs?v=3.1.0",
-      "./src/engine/u2Engine.mjs": "./src/engine/u2Engine.mjs?v=3.1.0",
-      "./src/engine/u2Grid.mjs": "./src/engine/u2Grid.mjs?v=3.1.0",
-      "./src/engine/u3Astrolabe.mjs": "./src/engine/u3Astrolabe.mjs?v=3.1.0",
-      "./src/engine/u3Conduit.mjs": "./src/engine/u3Conduit.mjs?v=3.1.0",
-      "./src/engine/u3Config.mjs": "./src/engine/u3Config.mjs?v=3.1.0",
-      "./src/engine/u3Engine.mjs": "./src/engine/u3Engine.mjs?v=3.1.0",
-      "./src/engine/u3Grid.mjs": "./src/engine/u3Grid.mjs?v=3.1.0",
-      "./src/ui/app.mjs": "./src/ui/app.mjs?v=3.1.0",
-      "./src/ui/continuumAdapters.mjs": "./src/ui/continuumAdapters.mjs?v=3.1.0",
-      "./src/ui/renderers.mjs": "./src/ui/renderers.mjs?v=3.1.0",
-      "./src/ui/tooltip.mjs": "./src/ui/tooltip.mjs?v=3.1.0",
-      "./src/ui/tutorials.mjs": "./src/ui/tutorials.mjs?v=3.1.0",
-      "./src/ui/u2Renderers.mjs": "./src/ui/u2Renderers.mjs?v=3.1.0",
-      "./src/ui/u3Renderers.mjs": "./src/ui/u3Renderers.mjs?v=3.1.0",
-      "./src/wiki/wikiApp.mjs": "./src/wiki/wikiApp.mjs?v=3.1.0",
-      "./src/wiki/wikiData.mjs": "./src/wiki/wikiData.mjs?v=3.1.0"
+      "./src/engine/config.mjs": "./src/engine/config.mjs?v=3.1.1",
+      "./src/engine/engine.mjs": "./src/engine/engine.mjs?v=3.1.1",
+      "./src/engine/format.mjs": "./src/engine/format.mjs?v=3.1.1",
+      "./src/engine/grid.mjs": "./src/engine/grid.mjs?v=3.1.1",
+      "./src/engine/incubators.mjs": "./src/engine/incubators.mjs?v=3.1.1",
+      "./src/engine/migrations.mjs": "./src/engine/migrations.mjs?v=3.1.1",
+      "./src/engine/multipliers.mjs": "./src/engine/multipliers.mjs?v=3.1.1",
+      "./src/engine/prestige.mjs": "./src/engine/prestige.mjs?v=3.1.1",
+      "./src/engine/rift.mjs": "./src/engine/rift.mjs?v=3.1.1",
+      "./src/engine/save.mjs": "./src/engine/save.mjs?v=3.1.1",
+      "./src/engine/state.mjs": "./src/engine/state.mjs?v=3.1.1",
+      "./src/engine/telemetry.mjs": "./src/engine/telemetry.mjs?v=3.1.1",
+      "./src/engine/u2Config.mjs": "./src/engine/u2Config.mjs?v=3.1.1",
+      "./src/engine/u2Engine.mjs": "./src/engine/u2Engine.mjs?v=3.1.1",
+      "./src/engine/u2Grid.mjs": "./src/engine/u2Grid.mjs?v=3.1.1",
+      "./src/engine/u3Astrolabe.mjs": "./src/engine/u3Astrolabe.mjs?v=3.1.1",
+      "./src/engine/u3Conduit.mjs": "./src/engine/u3Conduit.mjs?v=3.1.1",
+      "./src/engine/u3Config.mjs": "./src/engine/u3Config.mjs?v=3.1.1",
+      "./src/engine/u3Engine.mjs": "./src/engine/u3Engine.mjs?v=3.1.1",
+      "./src/engine/u3Grid.mjs": "./src/engine/u3Grid.mjs?v=3.1.1",
+      "./src/ui/app.mjs": "./src/ui/app.mjs?v=3.1.1",
+      "./src/ui/continuumAdapters.mjs": "./src/ui/continuumAdapters.mjs?v=3.1.1",
+      "./src/ui/renderers.mjs": "./src/ui/renderers.mjs?v=3.1.1",
+      "./src/ui/tooltip.mjs": "./src/ui/tooltip.mjs?v=3.1.1",
+      "./src/ui/tutorials.mjs": "./src/ui/tutorials.mjs?v=3.1.1",
+      "./src/ui/u2Renderers.mjs": "./src/ui/u2Renderers.mjs?v=3.1.1",
+      "./src/ui/u3Renderers.mjs": "./src/ui/u3Renderers.mjs?v=3.1.1",
+      "./src/wiki/wikiApp.mjs": "./src/wiki/wikiApp.mjs?v=3.1.1",
+      "./src/wiki/wikiData.mjs": "./src/wiki/wikiData.mjs?v=3.1.1"
     }
   }
   </script>
-  <script type="module" src="src/ui/app.mjs?v=3.1.0"></script>
+  <script type="module" src="src/ui/app.mjs?v=3.1.1"></script>
 </body>
 </html>
