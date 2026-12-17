@@ -995,6 +995,7 @@ export function renderRift(state) {
   if (u2BossRow) u2BossRow.classList.add('hidden');
   const u2ExpAura = $('u2-expedition-aura-section');
   if (u2ExpAura) u2ExpAura.classList.add('hidden');
+  $('u3-expedition-warden-section')?.classList.add('hidden');
 
   const mults = computeMultipliers(state);
   const cStats = getConstructStats(state, mults);

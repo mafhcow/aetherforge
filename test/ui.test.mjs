@@ -532,8 +532,10 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
 
         const alreadyPlaced = new Set(${JSON.stringify(ctx.placedGridIds)});
         const palItems = Array.from(palette.querySelectorAll('[data-node-id]'));
+        const visibleLockedCount = palItems.filter((el) => el.classList.contains('locked') && !el.classList.contains('hidden')).length;
         const unlockedPal = palItems.find((el) => !el.disabled && !el.classList.contains('locked') && !alreadyPlaced.has(el.dataset.nodeId));
         flags.unlockedPalDraggable = unlockedPal?.draggable;
+        flags.visibleLockedCount = visibleLockedCount;
 
         function simDragDrop(fromEl, toEl) {
           const dt = new DataTransfer();
@@ -622,6 +624,7 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
       assert.equal(gridRes.flags.c2HeatText, '', `${ctx.label}: empty cell 2 .grid-cell-heat should be empty, got "${gridRes.flags.c2HeatText}"`);
       assert.ok(gridRes.flags.summaryStatBoxCount >= 4, `${ctx.label}: expected >= 4 unified #grid-summary .stat-box cards, got ${gridRes.flags.summaryStatBoxCount}`);
       assert.equal(gridRes.flags.unlockedPalDraggable, true, `${ctx.label}: unlocked palette item must be draggable`);
+      assert.ok(gridRes.flags.visibleLockedCount <= 2, `${ctx.label}: expected <= 2 visible locked Grid nodes, got ${gridRes.flags.visibleLockedCount}`);
       assert.equal(gridRes.flags.hasClearBtn, true, `${ctx.label}: missing #btn-grid-clear`);
       assert.equal(gridRes.swapOk, true, `${ctx.label}: cell<->cell drag swap failed`);
       assert.equal(gridRes.moveOk, true, `${ctx.label}: cell->empty drag move failed`);
@@ -914,7 +917,7 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
     assert.equal(res.slotChanged, true, 'Expected slot + stepper to advance ring slot');
   });
 
-  it('5. Sovereign Expanse Unique Controls (Auto-Deploy toggle, Armaments Buy All Max, hidden redundant prestige subtabs)', async () => {
+  it('5. Sovereign Expanse Unique Controls (Auto-Deploy, Armaments Buy All Max, Aegis Formula, Chassis Aether, Conduit Lumens, Grid <= 2 Locked)', async () => {
     await loadSave(buildU3Save());
     const res = await cdp.eval(`(() => {
       document.querySelector('[data-tab="forge"]')?.click();
@@ -930,6 +933,28 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
       const armBuyAllEnabledBefore = Boolean(armBuyAll && !armBuyAll.disabled);
       if (armBuyAllEnabledBefore) armBuyAll.click();
 
+      // Chassis upgrade button explicitly mentions Aether
+      const chassisBtnText = document.getElementById('btn-u3-upgrade-chassis')?.textContent?.trim() || '';
+
+      // Expedition Panel Sovereign Warden Discipline switcher (3 disciplines, clickable, updates active)
+      const wardenSec = document.getElementById('u3-expedition-warden-section');
+      const wardenSecVisible = Boolean(wardenSec && !wardenSec.classList.contains('hidden'));
+      const wardenBtns = Array.from(document.querySelectorAll('#u3-expedition-warden-grid [data-u3-discipline], #u3-expedition-warden-grid button'));
+      let wardenActivated = 0;
+      for (const wb of wardenBtns) {
+        wb.click();
+        if (wb.classList.contains('active')) wardenActivated++;
+      }
+
+      // Sovereign Aegis hover tooltip includes diminishing-returns formula
+      const aegisRow = document.querySelector('[data-u3-arm="aegis"]')?.closest('[data-tip-meta], .upgrade-row');
+      const aegisTipText = [aegisRow?.dataset?.tipTitle, aegisRow?.dataset?.tipBody, aegisRow?.dataset?.tipMeta].filter(Boolean).join(' ');
+
+      // Conduit Harmonic Core buy buttons explicitly mention Lumens
+      document.querySelector('[data-tab="conduit"]')?.click();
+      const coreBtnTexts = Array.from(document.querySelectorAll('#u3-conduit-cores-list button[data-u3-conduit-core]')).map((b) => b.textContent.trim());
+      const coresMentionLumens = coreBtnTexts.length > 0 && coreBtnTexts.every((t) => /Lumens|MAXED/i.test(t));
+
       document.querySelector('[data-tab="prestige"]')?.click();
       const subtabsHidden = document.getElementById('prestige-subtabs')?.classList.contains('hidden');
 
@@ -939,6 +964,12 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
         deployToggled: deployBefore !== deployAfter,
         armBuyAllVisible,
         armBuyAllEnabledBefore,
+        chassisBtnText,
+        wardenSecVisible,
+        wardenCount: wardenBtns.length,
+        wardenActivated,
+        aegisTipText,
+        coresMentionLumens,
         subtabsHidden,
       };
     })()`);
@@ -948,7 +979,32 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
     assert.equal(res.deployToggled, true, 'Clicking Auto-Deploy pill did not toggle state');
     assert.equal(res.armBuyAllVisible, true, 'Missing #btn-u3-arm-buy-all in Sovereign Rift');
     assert.equal(res.armBuyAllEnabledBefore, true, 'Expected #btn-u3-arm-buy-all to be enabled with 1e12 Dust');
+    assert.match(res.chassisBtnText, /Aether/i, `Expected Chassis button to explicitly state Aether, got "${res.chassisBtnText}"`);
+    assert.equal(res.wardenSecVisible, true, 'Missing #u3-expedition-warden-section in Sovereign Rift');
+    assert.equal(res.wardenCount, 3, `Expected 3 Sovereign Warden Discipline buttons in Expedition panel, got ${res.wardenCount}`);
+    assert.equal(res.wardenActivated, 3, `Expected all 3 Warden Discipline buttons to activate on click, got ${res.wardenActivated}`);
+    assert.match(res.aegisTipText, /lv\s*\/\s*\(lv\s*\+\s*25\)|45%/i, `Expected Sovereign Aegis hover tooltip formula, got "${res.aegisTipText}"`);
+    assert.equal(res.coresMentionLumens, true, 'Expected Conduit Harmonic Core buttons to explicitly state Lumens');
     assert.equal(res.subtabsHidden, true, 'Expected redundant #prestige-subtabs to be hidden in Sovereign Expanse');
+
+    // Early U3 (Zone 10): prove progressive disclosure caps 10+ locked Grid nodes to <= 2 visible
+    const earlyU3 = createInitialState();
+    earlyU3.rift.maxZone = 205; earlyU3.rift.maxZoneAll = 205; earlyU3.transcendence.count = 3; earlyU3.transcendence.omegaCleared = true;
+    enterUniverse2(earlyU3);
+    earlyU3.u2.rift.zone = 201; earlyU3.u2.rift.maxZoneRun = 201; earlyU3.u2.rift.maxZoneAll = 201;
+    earlyU3.u2.reckoning.count = 10; earlyU3.u2.reckoning.trueOmegaCleared = true;
+    enterUniverse3(earlyU3);
+    earlyU3.u3.rift.zone = 10; earlyU3.u3.rift.maxZoneRun = 10; earlyU3.u3.rift.maxZoneAll = 10;
+    earlyU3.seenTutorials = ALL_TUTORIALS;
+    await loadSave(encodeSave(earlyU3));
+    const earlyLocked = await cdp.eval(`(() => {
+      document.querySelector('[data-tab="grid"]')?.click();
+      const hiddenCount = document.querySelectorAll('#node-palette [data-node-id].hidden').length;
+      const visibleLocked = document.querySelectorAll('#node-palette [data-node-id].locked:not(.hidden)').length;
+      return { hiddenCount, visibleLocked };
+    })()`);
+    assert.ok(earlyLocked.hiddenCount >= 5, `Expected >= 5 hidden future U3 Grid nodes at Z10, got ${earlyLocked.hiddenCount}`);
+    assert.equal(earlyLocked.visibleLocked, 2, `Expected exactly 2 visible locked U3 Grid nodes at Z10, got ${earlyLocked.visibleLocked}`);
   });
 
   it('6. Zero-Jitter Layout Stabilization (Δ0px): Rift Bosses/Super-Bosses (U1/U2/U3), U3 Grid Thermal Regimes, Conduit Selection & Astrolabe Eclipse', async () => {

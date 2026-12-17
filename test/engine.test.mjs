@@ -2671,6 +2671,20 @@ test('Automated Tooltip & Copy Guardrails: single-source constants, non-empty de
       if (m[2].trim()) assertCleanCopy(m[2], `${rel} setTip()`);
     }
   }
+
+  // 5. Grid node registries across all 3 Continua must be strictly non-decreasing by unlockZone
+  for (const [label, reg] of [
+    ['GRID_NODES', CONFIG.GRID_NODES],
+    ['U2_GRID_NODES', U2_CONFIG.U2_GRID_NODES],
+    ['U3_GRID_NODES', U3_CONFIG.U3_GRID_NODES],
+  ]) {
+    let prev = -Infinity;
+    for (const node of Object.values(reg)) {
+      const z = node.unlockZone || 0;
+      assert.ok(z >= prev, `${label}[${node.id}].unlockZone (${z}) must be >= previous (${prev})`);
+      prev = z;
+    }
+  }
 });
 
 test('v6 -> v7 migration preserves U1 & U2 saves, enterUniverse3 transitions cleanly, and Save Clash ranks U3 above U2', () => {

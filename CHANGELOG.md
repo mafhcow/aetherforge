@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.1.3] - 2026-12-16
+
+### Added
+- **Expedition Panel Sovereign Warden Discipline Switcher**: Added a compact **Sovereign Warden Discipline** selector (`Executioner`, `Aegis-Bearer`, `Harvester`) directly inside The Sovereign Expanse Rift Expeditions panel (matching the Shattered Continuum's Astral Sentinel Aura switcher), with live active highlight, `Mk.I Crucible` trial disabled state, and config-derived hover tooltips.
+
+### Fixed
+- **Sovereign Expanse Progressive Disclosure, Currency Labels & Armament Hover Formulas (`src/ui/u3Renderers.mjs`)**:
+  - Capped visible locked nodes in the Sovereign Circuit `#node-palette` to **at most 2** (matching First & Shattered Continua progressive disclosure) and ordered `U3_GRID_NODES` strictly by `unlockZone` (`corner_anchor` Z5 before `thermal_valve` Z10, locked by a permanent guardrail across all 3 Continua).
+  - Explicitly labeled **`Aether`** on the Construct Chassis upgrade button, locked Chassis row badges, and hover tooltips (plus disabled state during `Mk.I Crucible`), and explicitly labeled **`Lumens`** on Conduit Tile upgrade & Harmonic Core buy buttons.
+  - Added exact engine-derived hover-only formulas + live `Now → Next` readouts to all 5 Sovereign Armaments (including **Sovereign Aegis** `(lv / (lv + 25)) × 45%` + Warden Lv.35 `+10%` mitigation, **Chrono Thrusters** asymptotic Attack Speed & Crit, **Dust Siphon** Armor Shred cap, **Sovereign Edge**, and **Echo Capacitor**) as well as Celestial Crown `Now → Next` hover tooltips.
+
 ## [3.1.2] - 2026-12-16
 
 ### Added
@@ -315,7 +326,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v3.1.2...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v3.1.3...HEAD
+[3.1.3]: https://github.com/mafhcow/aetherforge/compare/v3.1.2...v3.1.3
 [3.1.2]: https://github.com/mafhcow/aetherforge/compare/v3.1.1...v3.1.2
 [3.1.1]: https://github.com/mafhcow/aetherforge/compare/v3.1.0...v3.1.1
 [3.1.0]: https://github.com/mafhcow/aetherforge/compare/v3.0.2...v3.1.0

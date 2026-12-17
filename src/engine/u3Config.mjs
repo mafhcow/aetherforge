@@ -161,17 +161,17 @@ export const U3_GRID_NODES = {
     atkBonus: 0.55, forgeBonus: 0.50,
     desc: 'Generates +4 Heat (Pyro). Grants +55% Construct ATK and +50% Forge Output.',
   },
-  thermal_valve: {
-    id: 'thermal_valve', name: 'Thermal Valve', symbol: '⚖', color: '#14b8a6',
-    heat: 0, maxCopies: 2, unlockZone: 10,
-    heatDampen: 2, allBonus: 0.25,
-    desc: 'Pulls Net Heat 2 degrees closer to 0 (preventing Meltdown) and grants +25% Forge, ATK, and HP.',
-  },
   corner_anchor: {
     id: 'corner_anchor', name: 'Corner Anchor', symbol: '◰', color: '#eab308',
     heat: 1, maxCopies: 4, unlockZone: 5,
     cornerMult: 0.85, nonCornerMult: 0.15,
     desc: 'Grants +85% Forge & Construct Power when placed in a grid corner (+15% elsewhere). +1 Heat.',
+  },
+  thermal_valve: {
+    id: 'thermal_valve', name: 'Thermal Valve', symbol: '⚖', color: '#14b8a6',
+    heat: 0, maxCopies: 2, unlockZone: 10,
+    heatDampen: 2, allBonus: 0.25,
+    desc: 'Pulls Net Heat 2 degrees closer to 0 (preventing Meltdown) and grants +25% Forge, ATK, and HP.',
   },
   perimeter_bastion: {
     id: 'perimeter_bastion', name: 'Perimeter Bastion', symbol: '⬚', color: '#60a5fa',

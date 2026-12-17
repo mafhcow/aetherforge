@@ -158,6 +158,8 @@ const u3Dom = {
   chassisNodes: {},
   wardenDiscBuilt: false,
   wardenDiscNodes: {},
+  expWardenDiscBuilt: false,
+  expWardenDiscNodes: {},
   wardenTraitsBuilt: false,
   wardenTraitNodes: {},
   gridDim: 0,
@@ -202,6 +204,7 @@ export function resetU3DomCache() {
   u3Dom.autoArmBuilt = false;
   u3Dom.chassisBuilt = false;
   u3Dom.wardenDiscBuilt = false;
+  u3Dom.expWardenDiscBuilt = false;
   u3Dom.wardenTraitsBuilt = false;
   u3Dom.gridDim = 0;
   u3Dom.lastSynergySig = '';
@@ -576,6 +579,7 @@ export function renderU3Rift(state) {
   $('u2-modulators-card')?.classList.add('hidden');
   $('rift-hazard-banner')?.classList.add('hidden');
   $('u2-expedition-aura-section')?.classList.add('hidden');
+  $('u3-expedition-warden-section')?.classList.remove('hidden');
   $('relic-list')?.closest('.card')?.classList.add('hidden');
   $('u3-rift-right-card')?.classList.remove('hidden');
 
@@ -680,6 +684,35 @@ export function renderU3Rift(state) {
   }
   for (const st of RIFT_STANCES) {
     u3Dom.stanceNodes[st.id]?.classList.toggle('active', u3.rift.stance === st.id);
+  }
+
+  // Expedition Panel Sovereign Warden Discipline quick-switcher (matches U2 Sentinel Aura UX)
+  if (!u3Dom.expWardenDiscBuilt) {
+    const host = $('u3-expedition-warden-grid');
+    if (host) {
+      host.innerHTML = '';
+      u3Dom.expWardenDiscNodes = {};
+      for (const d of U3_WARDEN_DISCIPLINES) {
+        const btn = document.createElement('button');
+        btn.className = 'chip u2-aura-btn';
+        btn.dataset.u3WardenDisc = d.id;
+        btn.innerHTML = `<span class="u2-aura-name">${d.name}</span><span class="u2-aura-sub">${d.desc}</span>`;
+        setTip(btn, `Warden Discipline: ${d.name}`, d.desc);
+        host.appendChild(btn);
+        u3Dom.expWardenDiscNodes[d.id] = btn;
+      }
+      u3Dom.expWardenDiscBuilt = true;
+    }
+  }
+  const discLocked = u3.trials?.active === 't_minimal_chassis';
+  const expWardenStatus = $('u3-exp-warden-status');
+  if (expWardenStatus) expWardenStatus.textContent = discLocked ? '— DISABLED (Mk.I Crucible Trial)' : '';
+  const curWardenDisc = u3.warden?.discipline || 'executioner';
+  for (const d of U3_WARDEN_DISCIPLINES) {
+    const btn = u3Dom.expWardenDiscNodes[d.id];
+    if (!btn) continue;
+    btn.classList.toggle('active', curWardenDisc === d.id);
+    btn.disabled = discLocked;
   }
 
   if (!u3Dom.sectorBuilt) {
@@ -850,6 +883,10 @@ export function renderU3Rift(state) {
   }
 
   const unarmed = u3.trials?.active === 't_unarmed_expanse';
+  const armExp = u3.trials?.completed?.t_unarmed_expanse ? 1.35 : 1.0;
+  const wardenLv = u3.warden?.level || 0;
+  const chTier = u3.chassisTier || 1;
+  const expTag = armExp > 1 ? '^1.35' : '';
   let anyArmAff = false;
   for (const arm of U3_ARMAMENTS) {
     const refs = u3Dom.armamentNodes[arm.id];
@@ -865,23 +902,68 @@ export function renderU3Rift(state) {
     refs.btnMax.classList.toggle('hidden', maxed);
     refs.btnMax.disabled = maxCnt <= 0;
     refs.btnMax.textContent = maxCnt > 0 ? `Max (+${maxCnt})` : 'Max';
-    setTip(refs.row, `${arm.symbol} ${arm.name} (Lv.${lv})`, arm.desc, maxed ? 'Maxed' : `Cost: ${fmt(state, cost.aether)} Aether + ${fmt(state, cost.dust, 0)} Dust`);
+
+    const nxtLv = maxed ? lv : lv + 1;
+    let formulaLine = '';
+    if (arm.id === 'edge') {
+      const curA = lv > 0 ? Math.pow((1 + 0.22 * lv) * Math.pow(1.07, lv), armExp) : 1;
+      const nxtA = Math.pow((1 + 0.22 * nxtLv) * Math.pow(1.07, nxtLv), armExp);
+      formulaLine = `ATK = ((1 + 0.22×lv) × 1.07^lv)${expTag} · Now: ${fmt(state, curA, 2)}× → Next: ${fmt(state, nxtA, 2)}×`;
+    } else if (arm.id === 'aegis') {
+      const curH = lv > 0 ? Math.pow((1 + 0.24 * lv) * Math.pow(1.075, lv), armExp) : 1;
+      const nxtH = Math.pow((1 + 0.24 * nxtLv) * Math.pow(1.075, nxtLv), armExp);
+      const wMit = wardenLv >= 35 ? 0.10 : 0;
+      const curM = Math.min(0.55, (lv / (lv + 25)) * 0.45 + wMit) * 100;
+      const nxtM = Math.min(0.55, (nxtLv / (nxtLv + 25)) * 0.45 + wMit) * 100;
+      formulaLine = `Mitigation = (lv / (lv + 25)) × 45% (+10% at Warden Lv.35, 55% cap) · HP: ${fmt(state, curH, 2)}× → ${fmt(state, nxtH, 2)}× · Mit: ${curM.toFixed(1)}% → ${nxtM.toFixed(1)}%`;
+    } else if (arm.id === 'thrusters') {
+      const gSpd = mults.grid?.attackSpeedMult || 1;
+      const curS = (1 + 1.80 * (1 - Math.exp(-lv / 18))) * gSpd;
+      const nxtS = (1 + 1.80 * (1 - Math.exp(-nxtLv / 18))) * gSpd;
+      const curC = Math.min(60, lv * 2);
+      const nxtC = Math.min(60, nxtLv * 2);
+      const cMult = chTier >= 5 ? 3.5 : 2.5;
+      formulaLine = `AtkSpd = (1 + 1.80×(1 − e^(−lv/18))) · Crit = min(60%, 2%×lv) @ ${cMult}× · Now: ${curS.toFixed(2)}/s (${curC}%) → Next: ${nxtS.toFixed(2)}/s (${nxtC}%)`;
+    } else if (arm.id === 'siphon') {
+      const curD = Math.pow(1.10, lv);
+      const nxtD = Math.pow(1.10, nxtLv);
+      const shredCap = chTier >= 4 ? 63 : 48;
+      formulaLine = `Dust = 1.10^lv · Armor Shred = +4%/hit (cap ${shredCap}%${chTier >= 4 ? ' w/ Mk.IV' : ', 63% at Mk.IV'}) · Now: ${fmt(state, curD, 2)}× → Next: ${fmt(state, nxtD, 2)}×`;
+    } else if (arm.id === 'capacitor') {
+      const curE = Math.pow(1.035, lv);
+      const nxtE = Math.pow(1.035, nxtLv);
+      formulaLine = `Echoes = 1.035^lv · Overkill Carry = +1%/lv · Now: ${fmt(state, curE, 2)}× (+${lv}% carry) → Next: ${fmt(state, nxtE, 2)}× (+${nxtLv}% carry)`;
+    }
+    const costLine = maxed ? 'MAXED' : `Cost: ${fmt(state, cost.aether)} Aether + ${fmt(state, cost.dust, 0)} Dust`;
+    setTip(refs.row, `${arm.symbol} ${arm.name} (Lv.${lv})`, arm.desc, `${formulaLine} · ${costLine}`);
   }
   const armBuyAllBtn = $('btn-u3-arm-buy-all');
   if (armBuyAllBtn) armBuyAllBtn.disabled = !anyArmAff;
 
   // Overkill & Chassis
   $('u3-overkill-readout').textContent = `Overkill: ${mults.overkillCells} cells · ${Math.round(mults.overkillCarry * 100)}% carry${mults.multiZoneOverkillCap > 0 ? ` · +${mults.multiZoneOverkillCap} Multi-Zone` : ''}${mults.zoneSkipBonus > 0 ? ` · +${mults.zoneSkipBonus} Skip` : ''}`;
-  const nextCh = U3_CHASSIS.find((c) => c.tier === (u3.chassisTier || 1) + 1);
+  const nextCh = U3_CHASSIS.find((c) => c.tier === chTier + 1);
+  const minimalTrial = u3.trials?.active === 't_minimal_chassis';
   const upChBtn = $('btn-u3-upgrade-chassis');
   if (upChBtn) {
     if (!nextCh) {
       upChBtn.disabled = true;
       upChBtn.textContent = 'Max Chassis (Mk.V)';
+      setTip(upChBtn, 'Construct Chassis Maxed', 'Your Sovereign Constructs are running the Mk.V Sovereign Frame.');
+    } else if (minimalTrial) {
+      upChBtn.disabled = true;
+      upChBtn.textContent = `DISABLED (Mk.I Trial)`;
+      setTip(upChBtn, `${nextCh.name} — Disabled`, 'Chassis Evolutions are locked to Mk.I during the Mk.I Crucible Trial.', `Requires Z${nextCh.unlockZone} · Cost: ${fmt(state, nextCh.costAether)} Sovereign Aether`);
     } else {
       const canCh = (u3.rift.maxZoneAll || 1) >= nextCh.unlockZone && u3.aether >= nextCh.costAether;
       upChBtn.disabled = !canCh;
-      upChBtn.textContent = `Upgrade → ${nextCh.name.split(' ')[0]} (${fmt(state, nextCh.costAether)})`;
+      upChBtn.textContent = `Evolve ${nextCh.name.split(' ')[0]} (${fmt(state, nextCh.costAether)} Aether)`;
+      setTip(
+        upChBtn,
+        `Evolve Construct Chassis → ${nextCh.name}`,
+        nextCh.desc,
+        `Requires: Sovereign Zone ${nextCh.unlockZone} · Cost: ${fmt(state, nextCh.costAether)} Sovereign Aether`
+      );
     }
   }
 
@@ -900,10 +982,16 @@ export function renderU3Rift(state) {
   }
   for (const ch of U3_CHASSIS) {
     const refs = u3Dom.chassisNodes[ch.id];
-    const active = (u3.chassisTier || 1) >= ch.tier;
+    const active = chTier >= ch.tier;
     refs.row.classList.toggle('unlocked', active);
     refs.badge.className = `badge ${active ? '' : 'amber'}`;
-    refs.badge.textContent = active ? 'ACTIVE' : `Z${ch.unlockZone} · ${fmt(state, ch.costAether)}`;
+    refs.badge.textContent = active ? 'ACTIVE' : `Z${ch.unlockZone} · ${fmt(state, ch.costAether)} Aether`;
+    setTip(
+      refs.row,
+      ch.name,
+      ch.desc,
+      active ? 'Currently Active' : `Unlock: Sovereign Zone ${ch.unlockZone} · Cost: ${fmt(state, ch.costAether)} Sovereign Aether`
+    );
   }
 }
 
@@ -1350,9 +1438,18 @@ export function renderU3Grid(state, selectedNodeId = null, hoveredCell = null) {
     if (id) placedCounts[id] = (placedCounts[id] || 0) + 1;
   }
   const unlockedSet = new Set(u3.grid.unlockedNodes || []);
+  let lockedNodesShown = 0;
   for (const node of Object.values(U3_GRID_NODES)) {
     const refs = u3Dom.paletteNodes[node.id];
     const unl = unlockedSet.has(node.id) || (u3.rift.maxZoneAll || 1) >= node.unlockZone;
+    if (!unl) {
+      if (lockedNodesShown >= 2) {
+        refs.btn.classList.add('hidden');
+        continue;
+      }
+      lockedNodesShown++;
+    }
+    refs.btn.classList.remove('hidden');
     const placed = placedCounts[node.id] || 0;
     const cap = getU3NodeMaxCopies(u3, node.id);
     refs.btn.classList.toggle('locked', !unl);
@@ -1679,7 +1776,7 @@ export function renderU3Conduit(state, selectedTileId = 'extractor', selectedCel
     const cost = getU3ConduitTileCost(selTileId, lv);
     $('u3-conduit-sel-info').textContent = `Selected: ${selTile.symbol} ${selTile.name} (Lv.${lv}) — Upgrade cost: ${fmt(state, cost, 0)} Lumens`;
     upBtn.disabled = u3.conduit.lumens < cost;
-    upBtn.textContent = `Upgrade → Lv.${lv + 1} (${fmt(state, cost, 0)})`;
+    upBtn.textContent = `Upgrade → Lv.${lv + 1} (${fmt(state, cost, 0)} Lumens)`;
     clrBtn.disabled = false;
   } else {
     $('u3-conduit-sel-info').textContent = 'Select a tile from the palette below to place, or click a placed cell to upgrade.';
@@ -1771,7 +1868,7 @@ export function renderU3Conduit(state, selectedTileId = 'extractor', selectedCel
     if (refs.bar) refs.bar.style.width = `${Math.min(100, (lv / Math.max(1, core.maxLevel)) * 100).toFixed(1)}%`;
     refs.btn.disabled = maxed || u3.conduit.lumens < cost;
     refs.btn.classList.toggle('is-maxed', maxed);
-    refs.btn.textContent = maxed ? 'MAXED' : `${fmt(state, cost, 0)} L`;
+    refs.btn.textContent = maxed ? 'MAXED' : `${fmt(state, cost, 0)} Lumens`;
     refs.btnMax.classList.toggle('hidden', maxed);
     refs.btnMax.disabled = mInfo.count <= 0;
     refs.btnMax.textContent = mInfo.count > 0 ? `Max (+${mInfo.count})` : 'Max';
@@ -2010,7 +2107,16 @@ export function renderU3Astrolabe(state) {
     refs.btnMax.classList.toggle('hidden', maxed);
     refs.btnMax.disabled = mInfo.count <= 0;
     refs.btnMax.textContent = mInfo.count > 0 ? `Max (+${mInfo.count})` : 'Max';
-    setTip(refs.row, `${cr.name} (Lv.${lv}/${cr.maxLevel})`, cr.desc, `Current: ${fmt(state, Math.pow(cr.perLevelMult, lv), 2)}×`);
+    const curM = Math.pow(cr.perLevelMult, lv);
+    const nxtM = Math.pow(cr.perLevelMult, Math.min(cr.maxLevel, lv + 1));
+    setTip(
+      refs.row,
+      `${cr.name} (Lv.${lv}/${cr.maxLevel})`,
+      cr.desc,
+      maxed
+        ? `Maxed: ×${fmt(state, curM, 2)}`
+        : `Now: ×${fmt(state, curM, 2)} → Next: ×${fmt(state, nxtM, 2)} · Cost: ${fmt(state, cost, 0)} Harmonics`
+    );
   }
 
   // Celestial Bodies Reference Grid (persistent DOM)

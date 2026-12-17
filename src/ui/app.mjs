@@ -185,6 +185,7 @@ function syncUniverseTheme() {
         'subtab-prestige-u3_ascension',
         'u3-forge-overview-card',
         'u3-superboss-banner',
+        'u3-expedition-warden-section',
         'u3-rift-right-card',
         'u3-thermal-gauge',
         'u3-loadout-bar',
@@ -1115,16 +1116,18 @@ function bindEvents() {
     }
   });
 
-  $('u3-warden-disc-grid')?.addEventListener('click', (e) => {
+  const handleU3WardenDisciplineClick = (e) => {
     if (!isU3()) return;
     const btn = e.target.closest('[data-u3-warden-disc]');
-    if (!btn) return;
+    if (!btn || btn.disabled) return;
     if (setU3WardenDiscipline(state, btn.dataset.u3WardenDisc)) {
       flashElement(btn);
       showToast(`Sovereign Warden Discipline: ${btn.querySelector('.u2-aura-name')?.textContent || btn.dataset.u3WardenDisc}`, 'info');
       renderAll();
     }
-  });
+  };
+  $('u3-warden-disc-grid')?.addEventListener('click', handleU3WardenDisciplineClick);
+  $('u3-expedition-warden-grid')?.addEventListener('click', handleU3WardenDisciplineClick);
 
   // Sovereign Circuit Loadouts, Auto-Loadout & AFG3 Blueprints
   $('u3-loadout-bar')?.addEventListener('click', (e) => {

@@ -860,6 +860,7 @@ export function renderU2Rift(state) {
   $('rift-hazard-banner').classList.add('hidden');
   const expAuraSec = $('u2-expedition-aura-section');
   if (expAuraSec) expAuraSec.classList.remove('hidden');
+  $('u3-expedition-warden-section')?.classList.add('hidden');
 
   const mults = computeU2Multipliers(state);
   const cStats = getU2ConstructStats(state, mults);
