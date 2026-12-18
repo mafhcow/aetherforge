@@ -1173,7 +1173,100 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
     assert.equal(u3Panels.astTopNoEc, u3Panels.astTopEc, `U3 Astrolabe SVG shifted on Eclipse toggle: ${u3Panels.astTopNoEc} vs ${u3Panels.astTopEc}`);
   });
 
-  it('7. 26-Phase Codex Wiki (41+ Blueprints, 0 Meltdowns) & Global Runtime Error Gate', async () => {
+  it('7. Free Independent 3-Continuum Switcher (Day-1 I -> II -> III -> I, Frozen Inactive State, Tab Fallback & Mobile 0-Overflow)', async () => {
+    const fresh = createInitialState();
+    fresh.seenTutorials = ALL_TUTORIALS;
+    await loadSave(encodeSave(fresh));
+
+    const res = await cdp.eval(`(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const closeModals = () => document.querySelectorAll('.modal-backdrop:not(.hidden)').forEach((m) => m.classList.add('hidden'));
+      const btnU = (u) => document.querySelector('#continuum-switcher [data-switch-u="' + u + '"]');
+      const condense = (n) => {
+        for (let i = 0; i < n; i++) {
+          window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true }));
+        }
+      };
+
+      const switcherVisible = Boolean(document.getElementById('continuum-switcher') && btnU(1) && btnU(2) && btnU(3));
+      const u1ActiveStart = Boolean(btnU(1)?.classList.contains('active') && btnU(1)?.getAttribute('aria-pressed') === 'true');
+
+      // Condense in U1 and record exact Aether
+      condense(3);
+      const u1AetherBefore = document.getElementById('hdr-aether')?.textContent?.trim() || '';
+
+      // Switch Day-1 -> U2, condense, record exact Aether
+      btnU(2).click();
+      closeModals();
+      const u2Active = Boolean(btnU(2)?.classList.contains('active') && btnU(2)?.getAttribute('aria-pressed') === 'true');
+      condense(3);
+      const u2AetherBefore = document.getElementById('hdr-aether')?.textContent?.trim() || '';
+
+      // Switch -> U3, condense, wait 400ms so U3 ticks while U1 & U2 stay frozen
+      btnU(3).click();
+      closeModals();
+      const u3Active = Boolean(btnU(3)?.classList.contains('active') && btnU(3)?.getAttribute('aria-pressed') === 'true');
+      condense(3);
+      await wait(400);
+
+      // Switch -> U1 and verify U1 Aether stayed frozen & preserved
+      btnU(1).click();
+      closeModals();
+      const u1AetherAfter = document.getElementById('hdr-aether')?.textContent?.trim() || '';
+      const activeTabInU1 = document.querySelector('[data-tab].active')?.dataset?.tab;
+
+      // Switch -> U2 and verify U2 Aether stayed frozen & preserved
+      btnU(2).click();
+      closeModals();
+      const u2AetherAfter = document.getElementById('hdr-aether')?.textContent?.trim() || '';
+
+      // Verify no Save Clash banner appeared when switching U3 -> U1 -> U2
+      const saveStatus = document.getElementById('save-status')?.textContent?.trim() || '';
+
+      return {
+        switcherVisible,
+        u1ActiveStart,
+        u2Active,
+        u3Active,
+        u1AetherBefore,
+        u1AetherAfter,
+        u2AetherBefore,
+        u2AetherAfter,
+        activeTabInU1,
+        hasSaveClash: /clash/i.test(saveStatus),
+      };
+    })()`);
+
+    assert.equal(res.switcherVisible, true, 'Missing #continuum-switcher or I/II/III buttons in header');
+    assert.equal(res.u1ActiveStart, true, 'Expected I · First to be active on fresh save');
+    assert.equal(res.u2Active, true, 'Expected II · Shattered to activate on click');
+    assert.equal(res.u3Active, true, 'Expected III · Sovereign to activate on click');
+    assert.ok(res.u1AetherBefore !== '0', `Expected U1 Aether > 0 after condense, got "${res.u1AetherBefore}"`);
+    assert.equal(res.u1AetherAfter, res.u1AetherBefore, `U1 Aether changed while inactive (${res.u1AetherBefore} -> ${res.u1AetherAfter})`);
+    assert.ok(res.u2AetherBefore !== '0', `Expected U2 Aether > 0 after condense, got "${res.u2AetherBefore}"`);
+    assert.equal(res.u2AetherAfter, res.u2AetherBefore, `U2 Aether changed while inactive (${res.u2AetherBefore} -> ${res.u2AetherAfter})`);
+    assert.equal(res.activeTabInU1, 'forge', `Expected active tab 'forge' after switching to U1, got "${res.activeTabInU1}"`);
+    assert.equal(res.hasSaveClash, false, 'Switching U3 -> U1 triggered a false Save Clash');
+
+    // Verify U3-only tab (conduit) -> U1 cleanly falls back to 'forge' and 0px mobile overflow
+    await loadSave(buildU3Save());
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 480, height: 800, deviceScaleFactor: 1, mobile: true });
+    await sleep(120);
+    const fallbackRes = await cdp.eval(`(() => {
+      document.querySelector('[data-tab="conduit"]')?.click();
+      const mobU3 = { sw: document.documentElement.scrollWidth, iw: window.innerWidth };
+      document.querySelector('#continuum-switcher [data-switch-u="1"]')?.click();
+      document.querySelectorAll('.modal-backdrop:not(.hidden)').forEach((m) => m.classList.add('hidden'));
+      const tabAfterSwitch = document.querySelector('[data-tab].active')?.dataset?.tab;
+      const mobU1 = { sw: document.documentElement.scrollWidth, iw: window.innerWidth };
+      return { tabAfterSwitch, mobU3, mobU1 };
+    })()`);
+    assert.equal(fallbackRes.tabAfterSwitch, 'forge', `Leaving U3 Conduit -> U1 should fall back to 'forge', got "${fallbackRes.tabAfterSwitch}"`);
+    assert.ok(fallbackRes.mobU3.sw <= fallbackRes.mobU3.iw + 2, `Mobile 480x800 overflow with switcher in U3 (${fallbackRes.mobU3.sw}/${fallbackRes.mobU3.iw})`);
+    assert.ok(fallbackRes.mobU1.sw <= fallbackRes.mobU1.iw + 2, `Mobile 480x800 overflow with switcher in U1 (${fallbackRes.mobU1.sw}/${fallbackRes.mobU1.iw})`);
+  });
+
+  it('8. 26-Phase Codex Wiki (41+ Blueprints, 0 Meltdowns) & Global Runtime Error Gate', async () => {
     await loadSave(buildU3Save(), '/wiki.html');
     const wiki = await cdp.eval(`(() => {
       const phaseBtns = Array.from(document.querySelectorAll('#phase-pills [data-phase]'));

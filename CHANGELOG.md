@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-17
+
+### Added
+- **Free Independent 3-Continuum Switcher (`I · First`, `II · Shattered`, `III · Sovereign`)**: Added a compact header Continuum Switcher (`#continuum-switcher`) allowing players to switch freely between all 3 Continua from Day 1 with zero cross-part gates or lockouts. Each Continuum progresses independently (only the active Continuum ticks and receives offline progress while the other two remain 100% frozen), stored together in `localStorage` & manual `AF7:` exports while keeping `document.cookie` compact (`activeOnly: true`) with zero false Save Clashes.
+
 ## [3.2.0] - 2026-12-17
 
 ### Added
@@ -338,7 +343,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v3.2.0...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v3.3.0...HEAD
+[3.3.0]: https://github.com/mafhcow/aetherforge/compare/v3.2.0...v3.3.0
 [3.2.0]: https://github.com/mafhcow/aetherforge/compare/v3.1.3...v3.2.0
 [3.1.3]: https://github.com/mafhcow/aetherforge/compare/v3.1.2...v3.1.3
 [3.1.2]: https://github.com/mafhcow/aetherforge/compare/v3.1.1...v3.1.2

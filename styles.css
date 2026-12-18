@@ -222,6 +222,55 @@ body.universe-2 .version-pill:hover {
   color: var(--muted);
 }
 
+.continuum-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 5px;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid var(--border);
+  max-width: 100%;
+}
+
+.cont-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.cont-btn:hover:not(.active) {
+  color: var(--text);
+  background: rgba(148, 163, 184, 0.12);
+}
+
+.cont-btn[data-switch-u="1"].active {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #bae6fd;
+}
+
+.cont-btn[data-switch-u="2"].active {
+  background: rgba(168, 85, 247, 0.22);
+  border-color: rgba(192, 132, 252, 0.6);
+  color: #e9d5ff;
+}
+
+.cont-btn[data-switch-u="3"].active {
+  background: rgba(245, 158, 11, 0.22);
+  border-color: rgba(251, 191, 36, 0.65);
+  color: #fef3c7;
+}
+
 .resource-strip {
   display: flex;
   flex-wrap: wrap;
@@ -2783,6 +2832,10 @@ textarea {
     padding: 4px 8px;
     font-size: 10px;
     min-width: 0;
+  }
+  .cont-btn {
+    padding: 2px 6px;
+    font-size: 10px;
   }
   .automation-strip {
     padding: 5px 8px;

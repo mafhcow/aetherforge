@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createInitialState } from '../src/engine/state.mjs';
 import {
   tick,
+  switchContinuum,
   clickAether,
   buyTier,
   allocateFocus,
@@ -3739,4 +3740,127 @@ test('BigNum arithmetic, formatting, Sovereign Expanse 1e450 end-to-end, AF7 rou
   assert.ok(isBn(ported.u3.aether) && ported.u3.aether.e === 300, 'Legacy numeric 1e300 v7 save must port to BigNum 1e300');
   assert.ok(isBn(ported.u3.tiers[0].amount) && ported.u3.tiers[0].amount.e === 250);
   assert.equal(ported.u3.tiers[0].bought, 1200);
+});
+
+test('Free independent 3-Continuum switcher (U1 <-> U2 <-> U3): Day-1 access, frozen inactive state, dual storage, & zero false Save Clash', () => {
+  // 1. Day-1 free switching U1 -> U2 -> U3 -> U1 with zero cross-part gates
+  const s = createInitialState(1000);
+  assert.equal(s.universe, 1);
+  assert.equal(s.u2, null);
+  assert.equal(s.u3, null);
+  assert.equal(switchContinuum(s, 99), false, 'Invalid universe id must return false');
+
+  // Make progress in U1
+  s.aether = 500;
+  s.totalAetherRun = 500;
+  s.totalAetherAll = 500;
+  assert.equal(buyTier(s, 0, 1) > 0, true);
+  tick(s, 30);
+  const u1AetherSnap = s.aether;
+  const u1RunTimeSnap = s.runTime;
+  const u1Tier0AmtSnap = s.tiers[0].amount;
+
+  // Switch freely to U2 on Day 1 (without omegaCleared!)
+  assert.equal(switchContinuum(s, 2), true);
+  assert.equal(s.universe, 2);
+  assert.ok(s.u2 && typeof s.u2 === 'object', 'switchContinuum(s, 2) must lazy-initialize u2');
+  s.u2.aether = 1000;
+  s.u2.totalAetherRun = 1000;
+  s.u2.totalAetherAll = 1000;
+  s.u2.tiers[0].amount = 5;
+  s.u2.tiers[0].bought = 5;
+  tick(s, 60);
+  s.lastTickAt = 1000;
+  applyOfflineProgress(s, 1000 + 3600 * 1000);
+  assert.ok(s.u2.aether > 1000, 'Active U2 must advance on live tick & offline progress');
+  assert.equal(s.aether, u1AetherSnap, 'Inactive U1 aether must remain 100% frozen while in U2');
+  assert.equal(s.runTime, u1RunTimeSnap, 'Inactive U1 runTime must remain 100% frozen while in U2');
+  assert.equal(s.tiers[0].amount, u1Tier0AmtSnap, 'Inactive U1 tiers must remain 100% frozen while in U2');
+
+  const u2AetherSnap = s.u2.aether;
+  const u2RunTimeSnap = s.u2.runTime;
+
+  // Switch freely to U3 on Day 1 (without trueOmegaCleared!)
+  assert.equal(switchContinuum(s, 3), true);
+  assert.equal(s.universe, 3);
+  assert.ok(s.u3 && typeof s.u3 === 'object', 'switchContinuum(s, 3) must lazy-initialize u3');
+  s.u3.aether = bn(5000);
+  s.u3.totalAetherRun = bn(5000);
+  s.u3.totalAetherAll = bn(5000);
+  assert.ok(buyU3Tier(s, 0, 5) > 0);
+  tick(s, 60);
+  s.lastTickAt = 1000;
+  applyOfflineProgress(s, 1000 + 3600 * 1000);
+  assert.ok(bnGt(s.u3.aether, 5000), 'Active U3 must advance on live tick & offline progress');
+  assert.equal(s.aether, u1AetherSnap, 'Inactive U1 must stay 100% frozen while in U3');
+  assert.equal(s.u2.aether, u2AetherSnap, 'Inactive U2 must stay 100% frozen while in U3');
+  assert.equal(s.u2.runTime, u2RunTimeSnap, 'Inactive U2 runTime must stay 100% frozen while in U3');
+
+  const u3AetherSnap = s.u3.aether;
+  const u3RunTimeSnap = s.u3.runTime;
+
+  // 2. Full AF7 export/import preserves ALL 3 Continua; activeOnly stays compact
+  const fullEncoded = encodeSave(s);
+  const activeOnlyEncoded = encodeSave(s, { activeOnly: true });
+  assert.ok(fullEncoded.startsWith('AF7:'));
+  assert.ok(activeOnlyEncoded.length < fullEncoded.length, 'activeOnly cookie encoding must be strictly smaller than full 3-Continuum save');
+  assert.ok(activeOnlyEncoded.length < 10000, `activeOnly cookie encoding must stay < 10000 bytes, got ${activeOnlyEncoded.length}`);
+
+  const decodedFull = decodeSave(fullEncoded);
+  assert.equal(decodedFull.universe, 3);
+  assert.equal(decodedFull.aether, u1AetherSnap, 'Full AF7 round-trip must preserve U1');
+  assert.equal(decodedFull.u2.aether, u2AetherSnap, 'Full AF7 round-trip must preserve U2');
+  assert.equal(bnCmp(decodedFull.u3.aether, u3AetherSnap), 0, 'Full AF7 round-trip must preserve U3');
+
+  // 3. Switching U3 -> U1 triggers ZERO false Save Clash and persists all 3 Continua in localStorage while cookie stays compact
+  const prevDoc = globalThis.document;
+  const prevLS = globalThis.localStorage;
+  const mockDoc = createMockDocument();
+  const lsMap = new Map();
+  const mockLS = {
+    getItem: (k) => (lsMap.has(k) ? lsMap.get(k) : null),
+    setItem: (k, v) => lsMap.set(k, String(v)),
+    removeItem: (k) => lsMap.delete(k),
+    clear: () => lsMap.clear(),
+  };
+  globalThis.document = mockDoc;
+  globalThis.localStorage = mockLS;
+  try {
+    const sess = createSaveSession();
+    const saveU3 = saveToCookies(s, mockDoc, { session: sess });
+    assert.equal(saveU3.ok, true);
+    assert.equal(saveU3.clash, false);
+
+    // Switch U3 -> U1 and save immediately: ZERO false Save Clash!
+    const beforeSwitch = decodeSave(fullEncoded);
+    assert.equal(switchContinuum(s, 1), true);
+    assert.equal(compareSaveProgress(s, beforeSwitch), 0, 'Switching U3 -> U1 must NOT look like a progress regression');
+    assert.equal(isSaveRegression(s, beforeSwitch), false);
+    const saveU1 = saveToCookies(s, mockDoc, { session: sess });
+    assert.equal(saveU1.ok, true, 'Saving immediately after U3 -> U1 switch must succeed');
+    assert.equal(saveU1.clash, false, 'Saving immediately after U3 -> U1 switch must NOT trigger Save Clash');
+    assert.ok(saveU1.bytes < saveU1.fullBytes, 'Cookie bytes must be active-only while localStorage holds full 3-Continuum save');
+
+    // Reload prefers full localStorage save with all 3 Continua intact
+    const reloaded = loadFromCookies(mockDoc, { session: sess });
+    assert.equal(reloaded.storage, 'localStorage');
+    assert.equal(reloaded.state.universe, 1);
+    assert.equal(reloaded.state.aether, u1AetherSnap);
+    assert.equal(reloaded.state.u2.aether, u2AetherSnap);
+    assert.equal(bnCmp(reloaded.state.u3.aether, u3AetherSnap), 0);
+    assert.equal(reloaded.state.u3.runTime, u3RunTimeSnap);
+  } finally {
+    if (prevDoc === undefined) delete globalThis.document;
+    else globalThis.document = prevDoc;
+    if (prevLS === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = prevLS;
+  }
+
+  // 4. Switching back to U1 from an older compacted U3 save (tiers: []) initializes fresh U1 without touching u3
+  const compactedU3 = decodeSave(activeOnlyEncoded);
+  compactedU3.tiers = [];
+  assert.equal(switchContinuum(compactedU3, 1), true);
+  assert.equal(compactedU3.universe, 1);
+  assert.equal(compactedU3.tiers.length, CONFIG.FORGE_TIERS.length, 'Compacted U3 save switching to U1 must restore full U1 tiers');
+  assert.equal(bnCmp(compactedU3.u3.aether, u3AetherSnap), 0, 'Restoring U1 must leave u3 completely untouched');
 });

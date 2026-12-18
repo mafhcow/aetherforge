@@ -2312,7 +2312,7 @@ export function renderTranscendence(state) {
 
   $('omega-victory-banner').classList.toggle('hidden', !tr.omegaCleared);
   const u2Portal = $('u2-portal-card');
-  if (u2Portal) u2Portal.classList.toggle('hidden', !canEnterUniverse2(state));
+  if (u2Portal) u2Portal.classList.add('hidden');
   $('transcend-reward').textContent = fmt(state, reward, 0);
   $('btn-transcend').disabled = !ready;
   $('transcend-req').textContent = ready

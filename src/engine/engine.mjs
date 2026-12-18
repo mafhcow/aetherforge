@@ -12,6 +12,7 @@ import {
   CONVERGENCE_UPGRADES,
   ETERNITY_UPGRADES,
 } from './config.mjs';
+import { createInitialState } from './state.mjs';
 import {
   countPlacedNode,
   getGridDimension,
@@ -173,6 +174,7 @@ import {
   applyU2OfflineProgress,
 } from './u2Engine.mjs';
 import {
+  createInitialU3State,
   tickU3,
   applyU3OfflineProgress,
 } from './u3Engine.mjs';
@@ -888,6 +890,63 @@ function tickSingleStep(state, rawDt) {
   // 6. Unlocks & Automation
   checkUnlocks(state);
   stepAutomation(state, mults);
+}
+
+/**
+ * Freely switches the active Continuum between 1 (First Continuum), 2 (Shattered Continuum),
+ * and 3 (The Sovereign Expanse) with zero cross-part gates or resets.
+ * Only the active Continuum ticks & receives offline progress; the other two remain 100% frozen.
+ * Lazy-initializes target Continuum state if missing, and cleanly restores fresh U1 defaults
+ * if switching back to U1 from an older compacted U2/U3 save without touching u2/u3.
+ */
+export function switchContinuum(state, targetUniverse) {
+  if (!state) return false;
+  const target = targetUniverse === 3 ? 3 : targetUniverse === 2 ? 2 : targetUniverse === 1 ? 1 : 0;
+  if (!target) return false;
+
+  if (target === 2) {
+    if (!state.u2 || typeof state.u2 !== 'object') {
+      state.u2 = createInitialU2State();
+    }
+  } else if (target === 3) {
+    if (!state.u3 || typeof state.u3 !== 'object') {
+      state.u3 = createInitialU3State();
+    }
+  } else if (target === 1) {
+    const needsU1Init =
+      !Array.isArray(state.tiers) ||
+      state.tiers.length === 0 ||
+      !state.rift ||
+      !state.collapse ||
+      !state.focus;
+    if (needsU1Init) {
+      const fresh = createInitialState(state.createdAt || Date.now());
+      const u1Keys = [
+        'runTime',
+        'aether',
+        'totalAetherRun',
+        'totalAetherAll',
+        'bestAetherRun',
+        'clickCount',
+        'tiers',
+        'focus',
+        'rift',
+        'grid',
+        'incubators',
+        'overdrive',
+        'collapse',
+        'challenges',
+        'convergence',
+        'eternity',
+        'transcendence',
+        'milestones',
+      ];
+      for (const k of u1Keys) state[k] = fresh[k];
+    }
+  }
+
+  state.universe = target;
+  return true;
 }
 
 /**

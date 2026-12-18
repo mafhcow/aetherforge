@@ -1997,7 +1997,7 @@ export function renderU2Reckoning(state) {
   const reward = getReckoningReward(state, mults);
 
   $('u2-omega-victory-banner').classList.toggle('hidden', !u2.reckoning.trueOmegaCleared);
-  $('u3-portal-card')?.classList.toggle('hidden', !canEnterUniverse3(state));
+  $('u3-portal-card')?.classList.add('hidden');
   $('u2-reckoning-reward').textContent = fmt(state, reward, 0);
   $('btn-u2-reckoning').disabled = !ready;
   $('u2-reckoning-req').textContent = ready

@@ -57,10 +57,24 @@ function serializeU3ForSave(u3) {
   };
 }
 
-export function encodeSave(state) {
+function hasU1Progress(state) {
+  if (!state || typeof state !== 'object') return false;
+  if (!Array.isArray(state.tiers) || state.tiers.length === 0) return false;
+  if ((Number(state.totalAetherAll) || 0) > 0) return true;
+  if ((Number(state.aether) || 0) > 0) return true;
+  if ((Number(state.rift?.maxZoneAll) || 1) > 1) return true;
+  if ((Number(state.collapse?.totalShards) || 0) > 0) return true;
+  if ((Number(state.convergence?.totalChronons) || 0) > 0) return true;
+  if ((Number(state.eternity?.totalEssence) || 0) > 0) return true;
+  if ((Number(state.transcendence?.totalCores) || 0) > 0) return true;
+  if (Array.isArray(state.tiers) && state.tiers.some((t) => (Number(t?.bought) || 0) > 0)) return true;
+  return false;
+}
+
+export function encodeSave(state, { activeOnly = false } = {}) {
   let toSerialize = state;
-  if (state && state.universe === 3 && state.u3) {
-    // Compact dead earlier Continuum fields when in The Sovereign Expanse
+  if (activeOnly && state && state.universe === 3 && state.u3) {
+    // Active-only compact cookie encoding for The Sovereign Expanse (~6-9 KB, 2-3 cookies)
     toSerialize = {
       version: state.version,
       createdAt: state.createdAt,
@@ -76,9 +90,8 @@ export function encodeSave(state) {
       ...(state._saveSeq !== undefined ? { _saveSeq: state._saveSeq } : {}),
       ...(state._saveTabId !== undefined ? { _saveTabId: state._saveTabId } : {}),
     };
-  } else if (state && state.universe === 2 && state.u2) {
-    // Compact dead First Continuum fields when in The Shattered Continuum;
-    // mergeWithDefaults() safely re-hydrates defaults on load if anything inspects them.
+  } else if (activeOnly && state && state.universe === 2 && state.u2) {
+    // Active-only compact cookie encoding for The Shattered Continuum (~6-9 KB, 2-3 cookies)
     toSerialize = {
       version: state.version,
       createdAt: state.createdAt,
@@ -87,21 +100,49 @@ export function encodeSave(state) {
       universe: 2,
       u1Legacy: state.u1Legacy || null,
       u2: state.u2,
-      transcendence: { omegaCleared: true },
+      transcendence: { omegaCleared: Boolean(state.transcendence?.omegaCleared) },
       settings: state.settings,
       seenTutorials: state.seenTutorials,
       log: Array.isArray(state.log) ? state.log.slice(-20) : [],
       ...(state._saveSeq !== undefined ? { _saveSeq: state._saveSeq } : {}),
       ...(state._saveTabId !== undefined ? { _saveTabId: state._saveTabId } : {}),
     };
-  } else if (state && 'telemetry' in state) {
-    // Strip graph telemetry from encoded cookies & manual export strings (persisted in localStorage only)
-    const { telemetry: _omitTelemetry, ...withoutTelemetry } = state;
-    toSerialize = withoutTelemetry.u3
-      ? { ...withoutTelemetry, u3: serializeU3ForSave(withoutTelemetry.u3) }
-      : withoutTelemetry;
-  } else if (state && state.u3) {
-    toSerialize = { ...state, u3: serializeU3ForSave(state.u3) };
+  } else if (activeOnly && state) {
+    // Active-only compact cookie encoding for First Continuum (omit inactive u2/u3 & telemetry)
+    const { telemetry: _omitTelemetry, u2: _omitU2, u3: _omitU3, ...u1Only } = state;
+    toSerialize = {
+      ...u1Only,
+      log: Array.isArray(state.log) ? state.log.slice(-20) : [],
+    };
+  } else if (state && typeof state === 'object') {
+    // Full save (localStorage & manual AF7: export): preserve ALL initialized Continua with progress,
+    // omitting untouched/empty U1 boilerplate when inactive so single-Continuum U2/U3 exports stay compact.
+    if (state.universe !== 1 && !hasU1Progress(state)) {
+      toSerialize = {
+        version: state.version,
+        createdAt: state.createdAt,
+        lastTickAt: state.lastTickAt,
+        totalPlayTime: state.totalPlayTime,
+        universe: state.universe,
+        u1Legacy: state.u1Legacy || null,
+        u2Legacy: state.u2Legacy || null,
+        ...(state.u2 ? { u2: state.u2 } : {}),
+        ...(state.u3 ? { u3: serializeU3ForSave(state.u3) } : {}),
+        ...(state.transcendence?.omegaCleared ? { transcendence: { omegaCleared: true } } : {}),
+        settings: state.settings,
+        seenTutorials: state.seenTutorials,
+        log: Array.isArray(state.log) ? state.log.slice(-20) : [],
+        ...(state._saveSeq !== undefined ? { _saveSeq: state._saveSeq } : {}),
+        ...(state._saveTabId !== undefined ? { _saveTabId: state._saveTabId } : {}),
+      };
+    } else {
+      const { telemetry: _omitTelemetry, ...withoutTelemetry } = state;
+      toSerialize = {
+        ...withoutTelemetry,
+        ...(withoutTelemetry.u3 ? { u3: serializeU3ForSave(withoutTelemetry.u3) } : {}),
+        log: Array.isArray(state.log) ? state.log.slice(-20) : [],
+      };
+    }
   }
   const payload = JSON.stringify(toSerialize);
   const b64 = toBase64Url(payload);
@@ -233,6 +274,8 @@ export function getSaveProgressSignature(state) {
     key,
     label,
     value,
+    hasU3: u3 && typeof u3 === 'object' ? 1 : 0,
+    hasU2: u2 && typeof u2 === 'object' ? 1 : 0,
     maxZoneAll: universe === 3 ? u3MaxZoneAll : universe === 2 ? u2MaxZoneAll : maxZoneAll,
     u3MaxZoneAll,
     u2MaxZoneAll,
@@ -242,15 +285,16 @@ export function getSaveProgressSignature(state) {
 }
 
 const PROGRESS_METRICS = [
-  { key: 'universe', label: 'Continuum', get: (sig) => sig.universe, isInt: true },
   { key: 'u3_echoes', label: 'Sovereign Echoes', get: (sig) => sig.totals.u3Echoes, isInt: false },
   { key: 'u3MaxZoneAll', label: 'Sovereign Best Zone', get: (sig) => sig.u3MaxZoneAll, isInt: true },
   { key: 'u3_aether', label: 'Sovereign Aether', get: (sig) => sig.totals.u3Aether, isBn: true },
+  { key: 'u3_active', label: 'Sovereign Expanse', get: (sig) => sig.hasU3, isInt: true },
   { key: 'u2_pearls', label: 'Entropy Pearls', get: (sig) => sig.totals.u2Pearls, isInt: false },
   { key: 'u2_prisms', label: 'Astral Prisms', get: (sig) => sig.totals.u2Prisms, isInt: false },
   { key: 'u2_shards', label: 'Void Shards', get: (sig) => sig.totals.u2Shards, isInt: false },
   { key: 'u2MaxZoneAll', label: 'Shattered Best Zone', get: (sig) => sig.u2MaxZoneAll, isInt: true },
   { key: 'u2_aether', label: 'Astral Aether', get: (sig) => sig.totals.u2Aether, isInt: false },
+  { key: 'u2_active', label: 'Shattered Continuum', get: (sig) => sig.hasU2, isInt: true },
   { key: 'cores', label: 'Cosmic Cores', get: (sig) => sig.totals.cores, isInt: false },
   { key: 'essence', label: 'Eternity Essence', get: (sig) => sig.totals.essence, isInt: false },
   { key: 'chronons', label: 'Chronons', get: (sig) => sig.totals.chronons, isInt: false },
@@ -445,6 +489,11 @@ function readStoredSave(doc) {
   const cookieTick = Number(cookieSave.lastTickAt) || 0;
   if (localTick > cookieTick) return { state: localSave, storage: 'localStorage' };
 
+  // Prefer full localStorage save when it carries more initialized Continua than active-only cookie
+  const localContinua = (localSave.u2 ? 1 : 0) + (localSave.u3 ? 1 : 0);
+  const cookieContinua = (cookieSave.u2 ? 1 : 0) + (cookieSave.u3 ? 1 : 0);
+  if (localContinua > cookieContinua) return { state: localSave, storage: 'localStorage' };
+
   return { state: cookieSave, storage: 'cookie' };
 }
 
@@ -501,13 +550,14 @@ export function saveToCookies(state, docOrOptions, maybeOptions) {
   state._saveSeq = nextSeq;
   state._saveTabId = session.tabId;
 
-  const encoded = encodeSave(state);
+  const fullEncoded = encodeSave(state);
+  const cookieEncoded = encodeSave(state, { activeOnly: true });
   let cookieOk = false;
 
   if (doc && typeof doc.cookie === 'string') {
     const chunks = [];
-    for (let i = 0; i < encoded.length; i += CHUNK_SIZE) {
-      chunks.push(encoded.slice(i, i + CHUNK_SIZE));
+    for (let i = 0; i < cookieEncoded.length; i += CHUNK_SIZE) {
+      chunks.push(cookieEncoded.slice(i, i + CHUNK_SIZE));
     }
 
     const attrs = `; Max-Age=${COOKIE_MAX_AGE}; Path=/; SameSite=Lax`;
@@ -526,11 +576,11 @@ export function saveToCookies(state, docOrOptions, maybeOptions) {
     cookieOk = Number(verify[COOKIE_META]) === chunks.length;
   }
 
-  // Mirror to localStorage as fallback (e.g., file:// or strict cookie settings)
-  // and persist full-resolution graph telemetry in localStorage only (zero cookie/export bloat)
+  // Persist full multi-Continuum save + full-resolution graph telemetry in localStorage
+  // (cookies remain compact active-Continuum-only for zero cookie bloat!)
   try {
     if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(LOCAL_KEY, encoded);
+      localStorage.setItem(LOCAL_KEY, fullEncoded);
       if (state.telemetry) {
         localStorage.setItem(TELEMETRY_LOCAL_KEY, JSON.stringify(state.telemetry));
       }
@@ -547,7 +597,8 @@ export function saveToCookies(state, docOrOptions, maybeOptions) {
     clash: false,
     saveSeq: nextSeq,
     storage: cookieOk ? 'cookie' : 'localStorage',
-    bytes: encoded.length,
+    bytes: cookieEncoded.length,
+    fullBytes: fullEncoded.length,
   };
 }
 

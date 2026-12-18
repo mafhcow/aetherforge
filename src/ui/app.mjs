@@ -75,6 +75,7 @@ import {
   // Universe II exports
   canEnterUniverse2,
   enterUniverse2,
+  switchContinuum,
   computeU2Multipliers,
   allocateU2Focus,
   clearAllU2Focus,
@@ -164,6 +165,14 @@ function syncUniverseTheme() {
   const curU = isU3() ? 3 : isU2() ? 2 : 1;
   document.body.classList.toggle('universe-2', curU === 2);
   document.body.classList.toggle('universe-3', curU === 3);
+  const switcher = $('continuum-switcher');
+  if (switcher) {
+    for (const btn of switcher.querySelectorAll('[data-switch-u]')) {
+      const active = Number(btn.dataset.switchU) === curU;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    }
+  }
   if (curU !== lastRenderedUniverse) {
     lastRenderedUniverse = curU;
     for (const adapter of Object.values(CONTINUUM_ADAPTERS)) adapter.resetDomCache();
@@ -525,6 +534,23 @@ function renderAll() {
 }
 
 function bindEvents() {
+  $('continuum-switcher')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-switch-u]');
+    if (!btn) return;
+    const targetU = Number(btn.dataset.switchU);
+    if (![1, 2, 3].includes(targetU) || targetU === (state.universe || 1)) return;
+    if (!switchContinuum(state, targetU)) return;
+    for (const adapter of Object.values(CONTINUUM_ADAPTERS)) adapter.resetDomCache();
+    syncUniverseTheme();
+    const validTabs = getContinuumAdapter(state).getTabHotkeys(state);
+    if (!validTabs.includes(activeTab)) switchTab('forge');
+    state.lastTickAt = Date.now();
+    performSave();
+    renderAll();
+    const names = { 1: 'First Continuum (I)', 2: 'Shattered Continuum (II)', 3: 'The Sovereign Expanse (III)' };
+    showToast(`Switched to ${names[targetU]}. Other Continua are frozen.`, 'info');
+  });
+
   $('main-tabs').addEventListener('click', (e) => {
     const btn = e.target.closest('.tab');
     if (btn) switchTab(btn.dataset.tab);
