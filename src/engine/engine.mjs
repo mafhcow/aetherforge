@@ -176,6 +176,7 @@ import {
   tickU3,
   applyU3OfflineProgress,
 } from './u3Engine.mjs';
+export * from './bignum.mjs';
 export * from './u3Grid.mjs';
 export * from './u3Conduit.mjs';
 export * from './u3Astrolabe.mjs';

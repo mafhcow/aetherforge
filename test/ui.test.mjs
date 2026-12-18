@@ -14,6 +14,7 @@ import { enterUniverse2 } from '../src/engine/u2Engine.mjs';
 import { U2_GRID_NODES } from '../src/engine/u2Config.mjs';
 import { enterUniverse3 } from '../src/engine/u3Engine.mjs';
 import { U3_GRID_NODES, U3_CONDUIT_TILES } from '../src/engine/u3Config.mjs';
+import { bnFromME } from '../src/engine/bignum.mjs';
 import {
   CONTINUUM_ADAPTERS,
   ADAPTER_REQUIRED_KEYS,
@@ -856,6 +857,14 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
 
       const svgCount = document.querySelectorAll('#u3-conduit-flow-svg path, #u3-conduit-flow-svg line, #u3-conduit-flow-svg polyline, #u3-conduit-flow-svg circle').length;
 
+      // Select placed cell 2 (Extractor Lv.4) and verify #btn-u3-conduit-upgrade hover tooltip shows exact +Lumens/hr gain
+      const upBtn = document.getElementById('btn-u3-conduit-upgrade');
+      const tipUnselected = [upBtn?.dataset?.tipTitle, upBtn?.dataset?.tipBody].filter(Boolean).join(' ');
+      getCell(2).click();
+      const tipTitle = upBtn?.dataset?.tipTitle || '';
+      const tipBody = upBtn?.dataset?.tipBody || '';
+      const tipFormula = upBtn?.dataset?.tipFormula || upBtn?.dataset?.tipMeta || '';
+
       return {
         flagsOk: c0Before.draggable && c1Before.draggable && !c2Before.draggable && Boolean(palItem?.draggable),
         swapOk: c0Swap.name === c1Before.name && c0Swap.lv === 'Lv.2' && c1Swap.name === c0Before.name && c1Swap.lv === 'Lv.4',
@@ -863,6 +872,10 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
         palOk: c3Pal.draggable && c3Pal.name.length > 0,
         clearOk: !c3Clear.draggable && c3Clear.name === '',
         svgCount,
+        tipUnselected,
+        tipTitle,
+        tipBody,
+        tipFormula,
       };
     })()`);
 
@@ -872,6 +885,11 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
     assert.equal(res.palOk, true, 'Conduit palette->cell drag drop failed');
     assert.equal(res.clearOk, true, 'Conduit right-click clear failed');
     assert.ok(res.svgCount > 0, `Expected non-empty #u3-conduit-flow-svg, got ${res.svgCount} primitives`);
+    assert.match(res.tipUnselected, /Select a placed Conduit tile/i, `Unexpected unselected upgrade tooltip: "${res.tipUnselected}"`);
+    assert.match(res.tipTitle, /Lv\.4\s*→\s*Lv\.5/, `Expected Lv.4 -> Lv.5 in upgrade tooltip title, got "${res.tipTitle}"`);
+    assert.match(res.tipBody, /Base Output:.*→/i, `Expected tile-level scaling (Base Output: Now -> Next) in upgrade tooltip body, got "${res.tipBody}"`);
+    assert.match(res.tipBody, /Chamber Output:.*\/hr\s*→.*\/hr\s*\(\+.*\/hr,\s*\+.*%\)/, `Expected exact +Lumens/hr gain preview in upgrade tooltip body, got "${res.tipBody}"`);
+    assert.match(res.tipFormula, /Cost:.*Lumens/i, `Expected Cost in Lumens in upgrade tooltip formula, got "${res.tipFormula}"`);
   });
 
   it('4. Stellar Astrolabe Interactive Controls (Body/Gear/Slot, Unique Body disabling, SVG clockwork)', async () => {
@@ -1005,6 +1023,50 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
     })()`);
     assert.ok(earlyLocked.hiddenCount >= 5, `Expected >= 5 hidden future U3 Grid nodes at Z10, got ${earlyLocked.hiddenCount}`);
     assert.equal(earlyLocked.visibleLocked, 2, `Expected exactly 2 visible locked U3 Grid nodes at Z10, got ${earlyLocked.visibleLocked}`);
+
+    // Live 1e450 Aether BigNum browser check (Header, Forge buy, Rift deploy, Stats, 0 NaN/Infinity)
+    const bnU3 = createInitialState();
+    bnU3.rift.maxZone = 205; bnU3.rift.maxZoneAll = 205; bnU3.transcendence.count = 3; bnU3.transcendence.omegaCleared = true;
+    enterUniverse2(bnU3);
+    bnU3.u2.rift.zone = 201; bnU3.u2.rift.maxZoneRun = 201; bnU3.u2.rift.maxZoneAll = 201;
+    bnU3.u2.reckoning.count = 10; bnU3.u2.reckoning.trueOmegaCleared = true;
+    enterUniverse3(bnU3);
+    bnU3.u3.aether = bnFromME(1.23, 450);
+    bnU3.u3.totalAetherRun = bnFromME(1.23, 450);
+    bnU3.u3.totalAetherAll = bnFromME(1.23, 450);
+    bnU3.u3.tiers[0].bought = 1200;
+    bnU3.u3.tiers[0].amount = bnFromME(4.56, 380);
+    bnU3.u3.dust = 1e18;
+    bnU3.u3.rift.zone = 275; bnU3.u3.rift.maxZoneRun = 275; bnU3.u3.rift.maxZoneAll = 275;
+    bnU3.u3.ascension.count = 10; bnU3.u3.ascension.echoes = 1e9;
+    bnU3.seenTutorials = ALL_TUTORIALS;
+    await loadSave(encodeSave(bnU3));
+    const bnRes = await cdp.eval(`(() => {
+      document.querySelector('[data-tab="forge"]')?.click();
+      const hdrAether = document.getElementById('hdr-aether')?.textContent?.trim() || '';
+      const hdrRate = document.getElementById('hdr-aether-rate')?.textContent?.trim() || '';
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true }));
+      document.querySelector('#tiers-list [data-tier-buy="0"]')?.click();
+      document.getElementById('btn-buy-all')?.click();
+      const forgeText = document.getElementById('panel-forge')?.innerText || '';
+
+      document.querySelector('[data-tab="rift"]')?.click();
+      document.getElementById('btn-build-construct')?.click();
+      const riftText = document.getElementById('panel-rift')?.innerText || '';
+
+      document.querySelector('[data-tab="stats"]')?.click();
+      const statsText = document.getElementById('panel-stats')?.innerText || '';
+
+      const combined = hdrAether + ' ' + hdrRate + ' ' + forgeText + ' ' + riftText + ' ' + statsText;
+      return {
+        hdrAether,
+        hdrRate,
+        hasBigExp: /e\+?450|e\+?44[89]|e\+?45\d/i.test(hdrAether),
+        hasBad: /\\bNaN\\b|\\bInfinity\\b|\\bundefined\\b|\\[object Object\\]/.test(combined),
+      };
+    })()`);
+    assert.equal(bnRes.hasBigExp, true, `Expected #hdr-aether to format 1e450 BigNum cleanly, got "${bnRes.hdrAether}"`);
+    assert.equal(bnRes.hasBad, false, `Found NaN/Infinity/undefined in live 1e450 Aether UI (hdr="${bnRes.hdrAether}", rate="${bnRes.hdrRate}")`);
   });
 
   it('6. Zero-Jitter Layout Stabilization (Δ0px): Rift Bosses/Super-Bosses (U1/U2/U3), U3 Grid Thermal Regimes, Conduit Selection & Astrolabe Eclipse', async () => {

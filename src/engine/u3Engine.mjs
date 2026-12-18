@@ -10,6 +10,24 @@ import { RIFT_STANCES, RIFT_SECTORS } from './config.mjs';
 import { addLog } from './prestige.mjs';
 import { recordZoneClear, recordPrestigeRun, resetRunTelemetry, tickTelemetryCycles } from './telemetry.mjs';
 import {
+  BN_ZERO,
+  BN_ONE,
+  BN_INF,
+  isBn,
+  bn,
+  bnAdd,
+  bnSub,
+  bnMul,
+  bnDiv,
+  bnPow,
+  bnPow10,
+  bnGte,
+  bnLt,
+  bnMax,
+  bnDeserialize,
+  bnCalcMaxAffordable,
+} from './bignum.mjs';
+import {
   U3_PHASES,
   U3_BALANCE,
   U3_TIERS,
@@ -29,12 +47,15 @@ import {
 import {
   U3_MAX_GRID_CELLS,
   getU3GridDimension,
+  remapU3GridCells,
   evaluateU3Grid,
   loadU3GridLoadout,
 } from './u3Grid.mjs';
 import {
   U3_CONDUIT_MAX_CELLS,
   isU3ConduitUnlocked,
+  getU3ConduitDimensions,
+  remapU3ConduitCells,
   evaluateU3Conduit,
   stepU3Conduit,
   getU3ConduitCoreCost,
@@ -88,13 +109,13 @@ export function createInitialU3State() {
   return {
     playTime: 0,
     runTime: 0,
-    aether: 0,
-    totalAetherRun: 0,
-    totalAetherAll: 0,
+    aether: BN_ZERO,
+    totalAetherRun: BN_ZERO,
+    totalAetherAll: BN_ZERO,
     dust: 0,
     totalDustRun: 0,
 
-    tiers: U3_TIERS.map(() => ({ amount: 0, bought: 0 })),
+    tiers: U3_TIERS.map(() => ({ amount: BN_ZERO, bought: 0 })),
     armaments,
     chassisTier: 1,
     autoArmamentMode: 'balanced',
@@ -230,9 +251,12 @@ export function mergeU3WithDefaults(raw) {
   return {
     ...base,
     ...raw,
+    aether: bnDeserialize(raw.aether),
+    totalAetherRun: bnDeserialize(raw.totalAetherRun),
+    totalAetherAll: bnDeserialize(raw.totalAetherAll),
     tiers: U3_TIERS.map((_, i) => ({
-      amount: Number(raw.tiers?.[i]?.amount) || 0,
-      bought: Number(raw.tiers?.[i]?.bought) || 0,
+      amount: bnDeserialize(raw.tiers?.[i]?.amount),
+      bought: Math.max(0, Math.floor(Number(raw.tiers?.[i]?.bought) || 0)),
     })),
     armaments: { ...base.armaments, ...(raw.armaments || {}) },
     rift: {
@@ -400,8 +424,20 @@ export function buyU3Perk(state, perkId) {
   if (lv >= p.maxLevel) return false;
   const cost = getU3PerkCost(perkId, lv);
   if (u3.ascension.echoes < cost) return false;
+  const oldDim = getU3GridDimension(u3);
   u3.ascension.echoes -= cost;
   u3.perks[perkId] = lv + 1;
+  const newDim = getU3GridDimension(u3);
+  if (newDim > oldDim && u3.grid) {
+    u3.grid.cells = remapU3GridCells(u3.grid.cells, oldDim, newDim);
+    if (u3.grid.loadouts) {
+      for (const name of ['push', 'farm', 'harvest']) {
+        if (Array.isArray(u3.grid.loadouts[name])) {
+          u3.grid.loadouts[name] = remapU3GridCells(u3.grid.loadouts[name], oldDim, newDim);
+        }
+      }
+    }
+  }
   return true;
 }
 
@@ -642,8 +678,37 @@ export function isU3TierUnlocked(state, tierId) {
 
 export function getU3TierCost(state, tierId) {
   const cfg = U3_TIERS[tierId];
+  if (!cfg) return BN_INF;
   const bought = state?.u3?.tiers?.[tierId]?.bought || 0;
-  return cfg.baseCost * Math.pow(cfg.costScale, bought);
+  return bnMul(cfg.baseCost, bnPow(cfg.costScale, bought));
+}
+
+export function getU3TierBulkCost(state, tierId, count = 1) {
+  const cfg = U3_TIERS[tierId];
+  const n = Math.floor(Number(count) || 0);
+  if (!cfg || n <= 0) return BN_ZERO;
+  const c0 = getU3TierCost(state, tierId);
+  if (n === 1) return c0;
+  const r = cfg.costScale;
+  if (r <= 1) return bnMul(c0, n);
+  return bnDiv(bnMul(c0, bnSub(bnPow(r, n), BN_ONE)), r - 1);
+}
+
+export function getU3TierProduction(state, tierId, mults = null) {
+  const u3 = state?.u3;
+  const cfg = U3_TIERS[tierId];
+  if (!u3 || !cfg) return BN_ZERO;
+  const t = u3.tiers?.[tierId];
+  const amt = bn(t?.amount || 0);
+  if (amt.m <= 0) return BN_ZERO;
+  const m = mults || computeU3Multipliers(state);
+  const ms = bnPow(cfg.milestoneMult, Math.floor((t?.bought || 0) / cfg.milestoneStep));
+  const tierForgeMult = tierId === 0 ? m.forgeMult : Math.pow(Math.max(1, m.forgeMult), 0.15);
+  return bnMul(bnMul(amt, ms), cfg.baseProd * tierForgeMult);
+}
+
+export function getU3AetherPerSec(state, mults = null) {
+  return getU3TierProduction(state, 0, mults);
 }
 
 export function buyU3Tier(state, tierId, count = 'max') {
@@ -651,16 +716,20 @@ export function buyU3Tier(state, tierId, count = 'max') {
   if (!u3 || !isU3TierUnlocked(state, tierId)) return 0;
   const cfg = U3_TIERS[tierId];
   const t = u3.tiers[tierId];
-  let boughtNow = 0;
-  const maxTry = count === 'max' ? 100 : Math.max(1, Number(count) || 1);
-  for (let i = 0; i < maxTry; i++) {
-    const cost = cfg.baseCost * Math.pow(cfg.costScale, t.bought);
-    if (u3.aether < cost) break;
-    u3.aether -= cost;
-    t.amount += 1;
-    t.bought += 1;
-    boughtNow++;
-  }
+  const maxTry = count === 'max' ? 100 : Math.max(1, Math.floor(Number(count) || 1));
+  const curAether = bn(u3.aether);
+  const { count: boughtNow, totalCost } = bnCalcMaxAffordable(
+    curAether,
+    t.bought,
+    Infinity,
+    cfg.baseCost,
+    cfg.costScale,
+    maxTry
+  );
+  if (boughtNow <= 0) return 0;
+  u3.aether = bnMax(BN_ZERO, bnSub(curAether, totalCost));
+  t.amount = bnAdd(t.amount, boughtNow);
+  t.bought += boughtNow;
   return boughtNow;
 }
 
@@ -674,22 +743,25 @@ export function buyMaxU3Tiers(state) {
 
 export function getU3ConstructCost(state) {
   const n = state?.u3?.rift?.constructs || 0;
-  return U3_BALANCE.constructBaseCostAether * Math.pow(U3_BALANCE.constructCostScale, n);
+  return bnMul(U3_BALANCE.constructBaseCostAether, bnPow(U3_BALANCE.constructCostScale, n));
 }
 
 export function buildU3Constructs(state, count = 'max') {
   const u3 = state?.u3;
   if (!u3) return 0;
-  let built = 0;
-  const maxTry = count === 'max' ? 50 : Math.max(1, Number(count) || 1);
-  for (let i = 0; i < maxTry; i++) {
-    const cost = getU3ConstructCost(state);
-    if (u3.aether < cost) break;
-    u3.aether -= cost;
-    u3.rift.constructs += 1;
-    built++;
-  }
+  const maxTry = count === 'max' ? 50 : Math.max(1, Math.floor(Number(count) || 1));
+  const curAether = bn(u3.aether);
+  const { count: built, totalCost } = bnCalcMaxAffordable(
+    curAether,
+    u3.rift.constructs || 0,
+    Infinity,
+    U3_BALANCE.constructBaseCostAether,
+    U3_BALANCE.constructCostScale,
+    maxTry
+  );
   if (built > 0) {
+    u3.aether = bnMax(BN_ZERO, bnSub(curAether, totalCost));
+    u3.rift.constructs += built;
     const stats = getU3ConstructStats(state);
     if (u3.rift.constructHp <= 0 && u3.rift.respawnTimer <= 0) u3.rift.constructHp = stats.maxHp;
     else if (u3.rift.constructHp > 0) u3.rift.constructHp = Math.min(stats.maxHp, u3.rift.constructHp + stats.maxHp * 0.25);
@@ -700,14 +772,14 @@ export function buildU3Constructs(state, count = 'max') {
 export function getU3ArmamentCost(state, armId) {
   const u3 = state?.u3;
   const cfg = U3_ARMAMENTS.find((a) => a.id === armId);
-  if (!u3 || !cfg) return { aether: Infinity, dust: Infinity };
+  if (!u3 || !cfg) return { aether: BN_INF, dust: Infinity };
   const lv = u3.armaments[armId] || 0;
-  if (lv >= cfg.maxLevel) return { aether: Infinity, dust: Infinity };
+  if (lv >= cfg.maxLevel) return { aether: BN_INF, dust: Infinity };
   const mastery = u3.perks?.armament_mastery || 0;
   const scaleReduce = Math.min(0.06, mastery * 0.005);
   const trialCostMult = u3.trials?.active === 't_sovereign_gauntlet' ? 5.0 : 1.0;
   return {
-    aether: cfg.baseAether * Math.pow(Math.max(1.14, cfg.aetherScale - scaleReduce), lv) * trialCostMult,
+    aether: bnMul(cfg.baseAether * trialCostMult, bnPow(Math.max(1.14, cfg.aetherScale - scaleReduce), lv)),
     dust: Math.max(1, Math.floor(cfg.baseDust * Math.pow(Math.max(1.12, cfg.dustScale - scaleReduce), lv) * trialCostMult)),
   };
 }
@@ -720,8 +792,9 @@ export function buyU3Armament(state, armId) {
   const lv = u3.armaments[armId] || 0;
   if (lv >= cfg.maxLevel) return false;
   const cost = getU3ArmamentCost(state, armId);
-  if (u3.aether < cost.aether || u3.dust < cost.dust) return false;
-  u3.aether -= cost.aether;
+  const curAether = bn(u3.aether);
+  if (bnLt(curAether, cost.aether) || u3.dust < cost.dust) return false;
+  u3.aether = bnMax(BN_ZERO, bnSub(curAether, cost.aether));
   u3.dust -= cost.dust;
   u3.armaments[armId] = lv + 1;
   return true;
@@ -743,11 +816,12 @@ export function buyAllU3ArmamentsMax(state, maxBuys = 100) {
   let total = 0;
   for (let g = 0; g < maxBuys; g++) {
     let picked = null;
+    const curAether = bn(u3.aether);
     if (mode.strategy === 'cheapest') {
       let bestDust = Infinity;
       for (const id of mode.armamentIds) {
         const c = getU3ArmamentCost(state, id);
-        if (u3.aether >= c.aether && u3.dust >= c.dust && c.dust < bestDust) {
+        if (bnGte(curAether, c.aether) && u3.dust >= c.dust && c.dust < bestDust) {
           bestDust = c.dust;
           picked = id;
         }
@@ -755,7 +829,7 @@ export function buyAllU3ArmamentsMax(state, maxBuys = 100) {
     } else {
       for (const id of mode.armamentIds) {
         const c = getU3ArmamentCost(state, id);
-        if (u3.aether >= c.aether && u3.dust >= c.dust) {
+        if (bnGte(curAether, c.aether) && u3.dust >= c.dust) {
           picked = id;
           break;
         }
@@ -772,8 +846,9 @@ export function upgradeU3Chassis(state) {
   if (!u3 || u3.trials?.active === 't_minimal_chassis') return false;
   const next = U3_CHASSIS.find((c) => c.tier === (u3.chassisTier || 1) + 1);
   if (!next) return false;
-  if ((u3.rift.maxZoneAll || 1) < next.unlockZone || u3.aether < next.costAether) return false;
-  u3.aether -= next.costAether;
+  const curAether = bn(u3.aether);
+  if ((u3.rift.maxZoneAll || 1) < next.unlockZone || bnLt(curAether, next.costAether)) return false;
+  u3.aether = bnMax(BN_ZERO, bnSub(curAether, next.costAether));
   u3.chassisTier = next.tier;
   return true;
 }
@@ -1069,7 +1144,12 @@ function creditU3ZoneClear(state, clearedZone, mults) {
   // Super-Boss first-clear milestone
   const sb = getU3SuperBoss(clearedZone);
   if (sb && !u3.superBossesCleared[sb.id]) {
+    const { cols: oldCols, rows: oldRows } = getU3ConduitDimensions(u3);
     u3.superBossesCleared[sb.id] = true;
+    const { cols: newCols, rows: newRows } = getU3ConduitDimensions(u3);
+    if (newCols !== oldCols || newRows !== oldRows) {
+      remapU3ConduitCells(u3, oldCols, oldRows, newCols, newRows);
+    }
     addLog(state, `SUPER-BOSS VANQUISHED! ${sb.name} (Zone ${sb.zone}): ${sb.rewardDesc}`);
     if (sb.id === 'sb_300') {
       u3.ascension.sovereignCleared = true;
@@ -1309,14 +1389,14 @@ export function resetU3RunState(state) {
   const u3 = state?.u3;
   if (!u3) return;
   const startLv = u3.perks?.start_aether || 0;
-  const startAether = startLv > 0 ? Math.pow(10, 4 + 2 * startLv) : 10;
+  const startAether = startLv > 0 ? bnPow10(4 + 2 * startLv) : bn(10);
 
   u3.runTime = 0;
   u3.aether = startAether;
   u3.totalAetherRun = startAether;
   u3.dust = 0;
   u3.totalDustRun = 0;
-  u3.tiers = U3_TIERS.map(() => ({ amount: 0, bought: 0 }));
+  u3.tiers = U3_TIERS.map(() => ({ amount: BN_ZERO, bought: 0 }));
   for (const a of U3_ARMAMENTS) u3.armaments[a.id] = 0;
   u3.chassisTier = 1;
   u3.ascension.bankedEchoes = 0;
@@ -1405,11 +1485,12 @@ function stepU3Automation(state) {
     const mode = U3_AUTO_ARMAMENT_MODES[u3.autoArmamentMode] || U3_AUTO_ARMAMENT_MODES.balanced;
     for (let g = 0; g < 15; g++) {
       let picked = null;
+      const curAether = bn(u3.aether);
       if (mode.strategy === 'cheapest') {
         let bestDust = Infinity;
         for (const id of mode.armamentIds) {
           const c = getU3ArmamentCost(state, id);
-          if (u3.aether >= c.aether && u3.dust >= c.dust && c.dust < bestDust) {
+          if (bnGte(curAether, c.aether) && u3.dust >= c.dust && c.dust < bestDust) {
             bestDust = c.dust;
             picked = id;
           }
@@ -1417,7 +1498,7 @@ function stepU3Automation(state) {
       } else {
         for (const id of mode.armamentIds) {
           const c = getU3ArmamentCost(state, id);
-          if (u3.aether >= c.aether && u3.dust >= c.dust) {
+          if (bnGte(curAether, c.aether) && u3.dust >= c.dust) {
             picked = id;
             break;
           }
@@ -1510,20 +1591,23 @@ function tickU3SingleStep(state, rawDt) {
 
   const mults = computeU3Multipliers(state);
 
-  // 1. Cascading 14 Sovereign Forge Tiers
+  // 1. Cascading 14 Sovereign Forge Tiers (uncapped BigNum — zero 1e300 ceiling!)
+  const forgeMult = mults.forgeMult;
+  const upperForgeMult = Math.pow(Math.max(1, forgeMult), 0.15);
   for (let i = U3_TIERS.length - 1; i >= 0; i--) {
     const t = u3.tiers[i];
-    if (t.amount <= 0) continue;
+    const amt = isBn(t.amount) ? t.amount : bn(t.amount);
+    if (amt.m <= 0) continue;
     const cfg = U3_TIERS[i];
-    const ms = Math.pow(cfg.milestoneMult, Math.floor(t.bought / cfg.milestoneStep));
-    const tierForgeMult = i === 0 ? mults.forgeMult : Math.pow(Math.max(1, mults.forgeMult), 0.15);
-    const prod = t.amount * cfg.baseProd * ms * tierForgeMult * rawDt;
+    const ms = bnPow(cfg.milestoneMult, Math.floor(t.bought / cfg.milestoneStep));
+    const tierForgeMult = i === 0 ? forgeMult : upperForgeMult;
+    const prod = bnMul(bnMul(amt, ms), cfg.baseProd * tierForgeMult * rawDt);
     if (i === 0) {
-      u3.aether = Math.min(1e300, u3.aether + prod);
-      u3.totalAetherRun = Math.min(1e300, u3.totalAetherRun + prod);
-      u3.totalAetherAll = Math.min(1e300, u3.totalAetherAll + prod);
+      u3.aether = bnAdd(u3.aether, prod);
+      u3.totalAetherRun = bnAdd(u3.totalAetherRun, prod);
+      u3.totalAetherAll = bnAdd(u3.totalAetherAll, prod);
     } else {
-      u3.tiers[i - 1].amount = Math.min(1e300, u3.tiers[i - 1].amount + prod);
+      u3.tiers[i - 1].amount = bnAdd(u3.tiers[i - 1].amount, prod);
     }
   }
 
@@ -1561,7 +1645,7 @@ export function applyU3OfflineProgress(state, now = Date.now()) {
   state.lastTickAt = now;
   if (elapsed < 1) return { elapsed: 0 };
 
-  const aetherBefore = state.u3.aether;
+  const aetherBefore = bn(state.u3.aether);
   const dustBefore = state.u3.dust;
   const lumensBefore = state.u3.conduit.lumens;
   const harmonicsBefore = state.u3.astrolabe.harmonics;
@@ -1572,7 +1656,7 @@ export function applyU3OfflineProgress(state, now = Date.now()) {
 
   return {
     elapsed,
-    aetherGained: Math.max(0, state.u3.aether - aetherBefore),
+    aetherGained: bnMax(BN_ZERO, bnSub(state.u3.aether, aetherBefore)),
     dustGained: Math.max(0, state.u3.dust - dustBefore),
     lumensGained: Math.max(0, state.u3.conduit.lumens - lumensBefore),
     harmonicsGained: Math.max(0, state.u3.astrolabe.harmonics - harmonicsBefore),

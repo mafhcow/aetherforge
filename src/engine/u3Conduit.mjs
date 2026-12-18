@@ -20,6 +20,24 @@ export function getU3ConduitDimensions(u3) {
   return { cols: 4, rows: 3 };
 }
 
+export function remapU3ConduitCells(u3, oldCols, oldRows, newCols, newRows) {
+  if (!u3?.conduit) return;
+  const nextCells = Array(U3_CONDUIT_MAX_CELLS).fill(null);
+  const nextLevels = Array(U3_CONDUIT_MAX_CELLS).fill(0);
+  const copyRows = Math.min(oldRows, newRows);
+  const copyCols = Math.min(oldCols, newCols);
+  for (let r = 0; r < copyRows; r++) {
+    for (let c = 0; c < copyCols; c++) {
+      const oldIdx = r * oldCols + c;
+      const newIdx = r * newCols + c;
+      nextCells[newIdx] = u3.conduit.cells?.[oldIdx] || null;
+      nextLevels[newIdx] = nextCells[newIdx] ? Math.max(1, u3.conduit.levels?.[oldIdx] || 1) : 0;
+    }
+  }
+  u3.conduit.cells = nextCells;
+  u3.conduit.levels = nextLevels;
+}
+
 /**
  * Generates the deterministic snaking path through the chamber (row 0 L->R, row 1 R->L, ...).
  * Returns array of { r, c, idx, isBend, isEnd }.

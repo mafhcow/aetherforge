@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-17
+
+### Added
+- **Harmonic Prism Conduit Tile Upgrade Gain & Per-Tile `Now → Next` Hover Tooltip**: Hovering the Conduit **Upgrade** button (`#btn-u3-conduit-upgrade`) now shows exact per-tile scaling (`Now → Next` for all 7 Conduit tiles), evaluates `evaluateU3Conduit()` at `Lv + 1` to preview the live `Chamber Output` gain (`Now → Next`, `+Lumens/hr`, `+%`, and any Chamber Heat change), and displays the Lumens cost before spending.
+
+### Fixed
+- **Zero-Dependency `BigNum` Support for Sovereign Expanse Aether & Forge Tiers (`src/engine/bignum.mjs`)**: Eliminated the `1e300` IEEE-754 Aether overflow wall in late-game Sovereign Expanse runs by migrating Sovereign Aether (`aether`, `totalAetherRun`, `totalAetherAll`) and Forge Tier `amount` values to a lightweight `{ m, e }` `BigNum` representation with native `standard`/`scientific`/`engineering` formatting past `1e308`, O(1) geometric-series `bnCalcMaxAffordable`, and seamless `AF7:` save compatibility (zero rebalancing, zero save-version break).
+- **Sovereign Circuit & Harmonic Prism Conduit Expansion Coordinate Remapping**:
+  - `buyU3Perk()` (`src/engine/u3Engine.mjs`) now remaps both `u3.grid.cells` and all saved loadouts (`push`, `farm`, `harvest`) via `remapU3GridCells()` whenever the Sovereign Circuit expands (`4×4 → 5×5 → 6×6 → 7×7`), preserving exact `(row, col)` coordinates instead of shifting nodes diagonally.
+  - `creditU3ZoneClear()` (`src/engine/u3Engine.mjs`) + `remapU3ConduitCells()` (`src/engine/u3Conduit.mjs`) now preserve exact `(row, col)` positions for both `u3.conduit.cells` and `u3.conduit.levels` whenever a Super-Boss clear (`sb_050`, `sb_125`, `sb_200`) expands the Harmonic Prism Conduit chamber (`4×3 → 5×4 → 6×4 → 6×5`).
+- **Grid Cell Power Half-Up Rounding**: Fixed IEEE-754 half-down display rounding on `.grid-cell-power` (`(pwr + 1e-9).toFixed(1)`) across all 3 Continua so exact `.x5` multipliers such as `1.45×` (`+45%` Center Nexus) display cleanly as `×1.5` instead of `×1.4`.
+
 ## [3.1.3] - 2026-12-16
 
 ### Added
@@ -326,7 +338,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v3.1.3...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v3.2.0...HEAD
+[3.2.0]: https://github.com/mafhcow/aetherforge/compare/v3.1.3...v3.2.0
 [3.1.3]: https://github.com/mafhcow/aetherforge/compare/v3.1.2...v3.1.3
 [3.1.2]: https://github.com/mafhcow/aetherforge/compare/v3.1.1...v3.1.2
 [3.1.1]: https://github.com/mafhcow/aetherforge/compare/v3.1.0...v3.1.1

@@ -1533,7 +1533,7 @@ export function renderGrid(state, selectedNodeId, hoveredCell = null) {
       const copyNote = id === 'mirror' && eff?.copied ? `→ ${GRID_NODES[eff.copied].symbol}` : '';
       const effHeat = g.cellHeats?.[i] ?? node.heat ?? 0;
       renderCellHeat(refs.heat, effHeat);
-      refs.power.textContent = isFrozen ? '❄' : pwr > 0 ? `×${pwr.toFixed(1)}` : '';
+      refs.power.textContent = isFrozen ? '❄' : pwr > 0 ? `×${(pwr + 1e-9).toFixed(1)}` : '';
       refs.symbol.textContent = node.symbol;
       refs.symbol.style.color = node.color;
       refs.name.textContent = `${node.name.split(' ')[0]} ${copyNote}`.trim();

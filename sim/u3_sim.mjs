@@ -15,6 +15,8 @@
 
 import { createInitialState } from '../src/engine/state.mjs';
 import { enterUniverse2 } from '../src/engine/u2Engine.mjs';
+import { BN_ZERO, bn, bnGte, bnIsFinite, bnMax } from '../src/engine/bignum.mjs';
+import { formatNumber } from '../src/engine/format.mjs';
 import {
   U3_PHASES,
   U3_BALANCE,
@@ -585,7 +587,7 @@ function botSpendU3(state, isHarvestRun, actionIntervalMin = 120, stalledNow = f
       let bestDust = Infinity;
       for (const a of U3_ARMAMENTS) {
         const c = getU3ArmamentCost(state, a.id);
-        if (u3.aether >= c.aether && u3.dust >= c.dust && c.dust < bestDust) {
+        if (bnGte(u3.aether, c.aether) && u3.dust >= c.dust && c.dust < bestDust) {
           bestDust = c.dust;
           bestId = a.id;
         }
@@ -679,7 +681,7 @@ function botSpendU3(state, isHarvestRun, actionIntervalMin = 120, stalledNow = f
     if (canNebulaBurst && actionIntervalMin <= 30 && stalledNow && u3.rift.zone >= 15 && !u3.trials.active) {
       for (const a of U3_ARMAMENTS) {
         const ac = getU3ArmamentCost(state, a.id);
-        if (u3.aether >= ac.aether && u3.dust < ac.dust && ac.dust <= Math.max(200, u3.dust * 8)) {
+        if (bnGte(u3.aether, ac.aether) && u3.dust < ac.dust && ac.dust <= Math.max(200, u3.dust * 8)) {
           dustGated = true;
           break;
         }
@@ -734,7 +736,7 @@ export function runU3Simulation(options = {}) {
   enterUniverse2(s);
   s.u2.reckoning.trueOmegaCleared = true;
   enterUniverse3(s);
-  s.u3.aether = 50; // initial click start
+  s.u3.aether = bn(50); // initial click start
 
   const cache = { gridSig: '', conduitSig: '', astrolabeSig: -1 };
   syncU3Optimizers(s, cache);
@@ -744,6 +746,7 @@ export function runU3Simulation(options = {}) {
   for (const ph of U3_PHASES) phaseResetHours[ph.phase] = [];
   const blueprints = {};
   const runTimeBreakdown = { climbingSec: 0, wallFightingSec: 0, nebulaIdleSec: 0 };
+  let peakAether = BN_ZERO;
   let anomalies = 0;
 
   const intervalHrs = actionIntervalMin / 60;
@@ -900,13 +903,15 @@ export function runU3Simulation(options = {}) {
     }
 
     const m = computeU3Multipliers(s);
-    for (const v of [s.u3.aether, s.u3.dust, m.forgeMult, m.atkMult, m.hpMult, m.echoMult]) {
+    if (!bnIsFinite(s.u3.aether)) anomalies++;
+    peakAether = bnMax(peakAether, s.u3.aether);
+    for (const v of [s.u3.dust, m.forgeMult, m.atkMult, m.hpMult, m.echoMult]) {
       if (!Number.isFinite(v) || Number.isNaN(v)) anomalies++;
     }
     if (phaseStarts.z300 && day >= Math.ceil(phaseStarts.z300) + 1) break;
   }
 
-  return { state: s, phaseStarts, phaseResetHours, runTimeBreakdown, blueprints, anomalies };
+  return { state: s, phaseStarts, phaseResetHours, runTimeBreakdown, blueprints, peakAether, anomalies };
 }
 
 // ============================================================================
@@ -924,7 +929,7 @@ function verifyAntiSwapInvariant() {
     s.u3.perks.grid_expand_6 = 1;
     s.u3.perks.combat_power = 28;
     s.u3.perks.overkill_surge = 8;
-    s.u3.aether = 1e40;
+    s.u3.aether = bn(1e40);
     buildU3Constructs(s, 35);
     const cache = { gridSig: '', conduitSig: '', astrolabeSig: -1 };
     syncU3Optimizers(s, cache);
@@ -1035,7 +1040,7 @@ if (isDirectRun) {
     const r = results[p.key];
     const u3 = r.state.u3;
     console.log(
-      `  ${p.label.padEnd(11)}: Z300=${String(r.phaseStarts.z300 ?? 'N/A').padStart(6)}d | MaxZ=${String(u3.rift.maxZoneAll).padStart(3)} | Warden Lv.${String(u3.warden.level).padStart(2)} | Ascensions: ${String(u3.ascension.count).padStart(3)} | Grid ${getU3GridDimension(u3)}x${getU3GridDimension(u3)} | Anomalies: ${r.anomalies}`
+      `  ${p.label.padEnd(11)}: Z300=${String(r.phaseStarts.z300 ?? 'N/A').padStart(6)}d | MaxZ=${String(u3.rift.maxZoneAll).padStart(3)} | PeakAe=${formatNumber(r.peakAether, 'scientific', 2).padStart(10)} | Warden Lv.${String(u3.warden.level).padStart(2)} | Ascensions: ${String(u3.ascension.count).padStart(3)} | Grid ${getU3GridDimension(u3)}x${getU3GridDimension(u3)} | Anomalies: ${r.anomalies}`
     );
   }
 

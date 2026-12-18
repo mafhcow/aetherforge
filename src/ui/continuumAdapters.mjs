@@ -8,6 +8,7 @@
  */
 
 import { CHALLENGES } from '../engine/config.mjs';
+import { bnAdd } from '../engine/bignum.mjs';
 import { U2_CHALLENGES } from '../engine/u2Config.mjs';
 import { U3_BALANCE, U3_TRIALS } from '../engine/u3Config.mjs';
 import {
@@ -306,9 +307,9 @@ export const CONTINUUM_ADAPTERS = Object.freeze({
     condenseAether: (state) => {
       const m = computeU3Multipliers(state);
       const gain = U3_BALANCE.baseClickAether * (m?.forgeMult || 1);
-      state.u3.aether += gain;
-      state.u3.totalAetherRun += gain;
-      state.u3.totalAetherAll += gain;
+      state.u3.aether = bnAdd(state.u3.aether, gain);
+      state.u3.totalAetherRun = bnAdd(state.u3.totalAetherRun, gain);
+      state.u3.totalAetherAll = bnAdd(state.u3.totalAetherAll, gain);
       return gain;
     },
     buyTier: (state, tierId, buyMode) => buyU3Tier(state, tierId, buyMode),

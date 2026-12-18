@@ -1,6 +1,7 @@
 import { SAVE_VERSION } from './config.mjs';
 import { migrateSaveState } from './migrations.mjs';
 import { mergeTelemetryWithDefaults } from './telemetry.mjs';
+import { bn, bnCmp, bnSerialize } from './bignum.mjs';
 
 const COOKIE_PREFIX = 'af_save_';
 const COOKIE_META = 'af_save_meta';
@@ -43,6 +44,19 @@ function fromBase64Url(b64) {
   return new TextDecoder().decode(bytes);
 }
 
+function serializeU3ForSave(u3) {
+  if (!u3 || typeof u3 !== 'object') return u3;
+  return {
+    ...u3,
+    aether: bnSerialize(u3.aether),
+    totalAetherRun: bnSerialize(u3.totalAetherRun),
+    totalAetherAll: bnSerialize(u3.totalAetherAll),
+    tiers: Array.isArray(u3.tiers)
+      ? u3.tiers.map((t) => ({ amount: bnSerialize(t?.amount), bought: Number(t?.bought) || 0 }))
+      : u3.tiers,
+  };
+}
+
 export function encodeSave(state) {
   let toSerialize = state;
   if (state && state.universe === 3 && state.u3) {
@@ -55,7 +69,7 @@ export function encodeSave(state) {
       universe: 3,
       u1Legacy: state.u1Legacy || null,
       u2Legacy: state.u2Legacy || null,
-      u3: state.u3,
+      u3: serializeU3ForSave(state.u3),
       settings: state.settings,
       seenTutorials: state.seenTutorials,
       log: Array.isArray(state.log) ? state.log.slice(-20) : [],
@@ -83,7 +97,11 @@ export function encodeSave(state) {
   } else if (state && 'telemetry' in state) {
     // Strip graph telemetry from encoded cookies & manual export strings (persisted in localStorage only)
     const { telemetry: _omitTelemetry, ...withoutTelemetry } = state;
-    toSerialize = withoutTelemetry;
+    toSerialize = withoutTelemetry.u3
+      ? { ...withoutTelemetry, u3: serializeU3ForSave(withoutTelemetry.u3) }
+      : withoutTelemetry;
+  } else if (state && state.u3) {
+    toSerialize = { ...state, u3: serializeU3ForSave(state.u3) };
   }
   const payload = JSON.stringify(toSerialize);
   const b64 = toBase64Url(payload);
@@ -132,7 +150,7 @@ export function getSaveProgressSignature(state) {
   const universe = state?.universe === 3 ? 3 : state?.universe === 2 ? 2 : 1;
   const u3 = state?.u3;
   const u3Echoes = Number(u3?.ascension?.totalEchoes) || 0;
-  const u3Aether = Number(u3?.totalAetherAll) || 0;
+  const u3Aether = bn(u3?.totalAetherAll || 0);
   const u3MaxZoneAll = Number(u3?.rift?.maxZoneAll) || 0;
   const u2 = state?.u2;
   const u2Pearls = Number(u2?.reckoning?.totalPearls) || 0;
@@ -219,12 +237,15 @@ export function getSaveProgressSignature(state) {
     u3MaxZoneAll,
     u2MaxZoneAll,
     u1MaxZoneAll: maxZoneAll,
-    totals: { aether, shards, chronons, essence, cores, u2Aether, u2Shards, u2Prisms, u2Pearls },
+    totals: { aether, shards, chronons, essence, cores, u2Aether, u2Shards, u2Prisms, u2Pearls, u3Echoes, u3Aether },
   };
 }
 
 const PROGRESS_METRICS = [
   { key: 'universe', label: 'Continuum', get: (sig) => sig.universe, isInt: true },
+  { key: 'u3_echoes', label: 'Sovereign Echoes', get: (sig) => sig.totals.u3Echoes, isInt: false },
+  { key: 'u3MaxZoneAll', label: 'Sovereign Best Zone', get: (sig) => sig.u3MaxZoneAll, isInt: true },
+  { key: 'u3_aether', label: 'Sovereign Aether', get: (sig) => sig.totals.u3Aether, isBn: true },
   { key: 'u2_pearls', label: 'Entropy Pearls', get: (sig) => sig.totals.u2Pearls, isInt: false },
   { key: 'u2_prisms', label: 'Astral Prisms', get: (sig) => sig.totals.u2Prisms, isInt: false },
   { key: 'u2_shards', label: 'Void Shards', get: (sig) => sig.totals.u2Shards, isInt: false },
@@ -250,7 +271,21 @@ export function compareSaveProgressDetail(candidate, stored) {
   for (const m of PROGRESS_METRICS) {
     const cv = m.get(c);
     const sv = m.get(s);
-    if (m.isInt) {
+    if (m.isBn) {
+      const cBn = bn(cv);
+      const sBn = bn(sv);
+      if (!(cBn.e === sBn.e && Math.abs(cBn.m - sBn.m) <= 1e-9)) {
+        const cmp = bnCmp(cBn, sBn);
+        if (cmp !== 0) {
+          return {
+            cmp,
+            current: c,
+            stored: s,
+            diff: { key: m.key, label: m.label, currentValue: cBn, storedValue: sBn },
+          };
+        }
+      }
+    } else if (m.isInt) {
       if (cv !== sv) {
         return {
           cmp: cv < sv ? -1 : 1,

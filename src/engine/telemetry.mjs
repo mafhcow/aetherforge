@@ -10,6 +10,8 @@
  *  - `pastCycles`:    { [layerKey]: [ { id, u, layer, cycleSec, subCount, maxZone, reward, perHr, at, points }, ... ] }
  */
 
+import { isBn, bnIsFinite, bnToNumber } from './bignum.mjs';
+
 export const TELEMETRY_MAX_CYCLE_POINTS = 120;
 export const TELEMETRY_MAX_PAST_CYCLES = 20;
 
@@ -105,10 +107,23 @@ export function getLayerMeta(u, layerKey) {
   return list.find((l) => l.key === layerKey) || list[0];
 }
 
+function safeTelemetryNum(v) {
+  if (isBn(v)) {
+    if (!bnIsFinite(v) || v.m <= 0) return 0;
+    if (v.e >= 300) return 1e300;
+    const num = bnToNumber(v);
+    return Number.isFinite(num) && num > 0 ? num : 0;
+  }
+  const n = Number(v);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.min(1e300, n);
+}
+
 function roundCompact(n) {
-  if (!Number.isFinite(n) || n === 0) return 0;
-  if (Math.abs(n) < 1e6) return Math.round(n * 100) / 100;
-  return Number(n.toPrecision(4));
+  const safe = safeTelemetryNum(n);
+  if (safe === 0) return 0;
+  if (safe < 1e6) return Math.round(safe * 100) / 100;
+  return Number(safe.toPrecision(4));
 }
 
 function createEmptyCycle() {
@@ -296,11 +311,11 @@ export function recordZoneClear(state, clearedZone, snapshotOrRunSec) {
 
   const u = snap.universe === 3 ? 3 : snap.universe === 2 ? 2 : state.universe === 3 ? 3 : state.universe === 2 ? 2 : 1;
   const layers = TELEMETRY_LAYERS[u];
-  const aether = roundCompact(Math.max(0, Number(snap.aether) || 0));
-  const dust = roundCompact(Math.max(0, Number(snap.dustOrRelics) || 0));
+  const aether = roundCompact(snap.aether);
+  const dust = roundCompact(snap.dustOrRelics);
   const pendingArr = Array.isArray(snap.pendingByLayer)
-    ? layers.map((_, idx) => roundCompact(Math.max(0, Number(snap.pendingByLayer[idx]) || 0)))
-    : layers.map((l) => (l.key === snap.layer ? roundCompact(Math.max(0, Number(snap.pendingPrestige) || 0)) : 0));
+    ? layers.map((_, idx) => roundCompact(snap.pendingByLayer[idx]))
+    : layers.map((l) => (l.key === snap.layer ? roundCompact(snap.pendingPrestige) : 0));
 
   let recordedAny = false;
 
@@ -396,8 +411,8 @@ export function recordPrestigeRun(state, { universe, layer, runSec, maxZone, rew
       const hiPending = Array.isArray(pendingByLayer)
         ? roundCompact(Math.max(0, Number(pendingByLayer[i]) || 0))
         : 0;
-      const ae = roundCompact(Math.max(0, Number(aether) || 0));
-      const du = roundCompact(Math.max(0, Number(dustOrRelics) || 0));
+      const ae = roundCompact(aether);
+      const du = roundCompact(dustOrRelics);
       if (hiSec >= 10 && hiPending > 0) {
         const hiPerHr = roundCompact(hiPending / (hiSec / 3600));
         if (hiPerHr > hiCyc.peakPerHr) hiCyc.peakPerHr = hiPerHr;

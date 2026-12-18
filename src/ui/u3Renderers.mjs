@@ -54,6 +54,9 @@ import {
   computeU3Multipliers,
   isU3TierUnlocked,
   getU3TierCost,
+  getU3TierBulkCost,
+  getU3TierProduction,
+  getU3AetherPerSec,
   getU3ConstructCost,
   getU3ArmamentCost,
   getU3BossArchetype,
@@ -64,6 +67,17 @@ import {
   getU3DropBreakdown,
   canSovereignAscend,
 } from '../engine/u3Engine.mjs';
+import {
+  BN_ZERO,
+  bn,
+  bnAdd,
+  bnSub,
+  bnMul,
+  bnGte,
+  bnLt,
+  bnIsFinite,
+  bnCalcMaxAffordable,
+} from '../engine/bignum.mjs';
 import { formatNumber, formatDuration } from '../engine/format.mjs';
 import { renderSaveBadge, renderStatsAnalytics } from './renderers.mjs';
 import { buildResonanceGridBoard, renderCellHeat, renderGridSummaryBoxes } from './gridShared.mjs';
@@ -103,15 +117,15 @@ function calcMaxU3Armament(state, armId) {
   const cfg = U3_ARMAMENTS.find((a) => a.id === armId);
   if (!u3 || !cfg || u3.trials?.active === 't_unarmed_expanse') return 0;
   let lv = u3.armaments[armId] || 0;
-  let remA = u3.aether;
+  let remA = bn(u3.aether);
   let remD = u3.dust;
   let count = 0;
   const orig = u3.armaments[armId];
   while (lv < cfg.maxLevel && count < 100) {
     u3.armaments[armId] = lv;
     const c = getU3ArmamentCost(state, armId);
-    if (!Number.isFinite(c.aether) || remA < c.aether || remD < c.dust) break;
-    remA -= c.aether;
+    if (!bnIsFinite(c.aether) || bnLt(remA, c.aether) || remD < c.dust) break;
+    remA = bnSub(remA, c.aether);
     remD -= c.dust;
     lv++;
     count++;
@@ -247,10 +261,8 @@ export function renderU3Header(state, lastSaveAt, lastSaveStorage = 'cookie', sa
   $('hdr-u3-badge')?.classList.remove('hidden');
   $('phase-label').textContent = `Phase ${phase.roman} · ${phase.name}`;
 
-  // Compute Aether/sec from S1
-  const t0 = u3.tiers[0];
-  const m0 = Math.pow(U3_TIERS[0].milestoneMult, Math.floor((t0?.bought || 0) / U3_TIERS[0].milestoneStep));
-  const aetherPerSec = (t0?.amount || 0) * U3_TIERS[0].baseProd * m0 * mults.forgeMult;
+  // Compute Aether/sec from S1 (BigNum-safe)
+  const aetherPerSec = getU3AetherPerSec(state, mults);
   $('hdr-aether').textContent = fmt(state, u3.aether);
   $('hdr-aether-rate').textContent = `+${fmt(state, aetherPerSec)}/s`;
 
@@ -489,11 +501,11 @@ export function renderU3Forge(state, buyMode = '1') {
     refs.barWrap.classList.remove('hidden');
     const t = u3.tiers[tier.id];
     const cost1 = getU3TierCost(state, tier.id);
-    if (u3.aether >= cost1) anyAff = true;
+    if (bnGte(u3.aether, cost1)) anyAff = true;
     const msCount = Math.floor(t.bought / tier.milestoneStep);
     const prog = t.bought % tier.milestoneStep;
     const msMult = Math.pow(tier.milestoneMult, msCount);
-    const prod = t.amount * tier.baseProd * msMult * (tier.id === 0 ? mults.forgeMult : Math.pow(Math.max(1, mults.forgeMult), 0.15));
+    const prod = getU3TierProduction(state, tier.id, mults);
     const targetName = tier.id === 0 ? 'Aether/s' : `${U3_TIERS[tier.id - 1].short}/s`;
     refs.counts.textContent = `×${fmt(state, t.amount, 1)} (${t.bought} bought · ${fmt(state, msMult, 2)}×)`;
     refs.desc.textContent = `${tier.desc} `;
@@ -503,14 +515,13 @@ export function renderU3Forge(state, buyMode = '1') {
     let affordable = false;
     let label = '';
     if (buyMode === 'max') {
-      const mInfo = calcMaxAffordable(u3.aether, t.bought, Infinity, (b) => tier.baseCost * Math.pow(tier.costScale, b), 100);
+      const mInfo = bnCalcMaxAffordable(u3.aether, t.bought, Infinity, tier.baseCost, tier.costScale, 100);
       affordable = mInfo.count > 0;
       label = mInfo.count > 0 ? `Buy Max (+${mInfo.count}) · ${fmt(state, mInfo.total)}` : `Buy Max (${fmt(state, cost1)})`;
     } else {
       const qty = buyMode === '10' ? 10 : 1;
-      let totalCost = 0;
-      for (let k = 0; k < qty; k++) totalCost += tier.baseCost * Math.pow(tier.costScale, t.bought + k);
-      affordable = u3.aether >= totalCost;
+      const totalCost = getU3TierBulkCost(state, tier.id, qty);
+      affordable = bnGte(u3.aether, totalCost);
       label = `Buy ×${qty} (${fmt(state, totalCost)})`;
     }
     refs.btn.disabled = !affordable;
@@ -772,9 +783,9 @@ export function renderU3Rift(state) {
 
   // Deploy Construct button + rich Now -> Next ATK/HP tooltips
   const cCost = getU3ConstructCost(state);
-  $('btn-build-construct').disabled = u3.aether < cCost;
+  $('btn-build-construct').disabled = bnLt(u3.aether, cCost);
   $('construct-cost').textContent = fmt(state, cCost);
-  $('btn-build-construct-max').disabled = u3.aether < cCost;
+  $('btn-build-construct-max').disabled = bnLt(u3.aether, cCost);
 
   const curN = u3.rift.constructs || 0;
   const synPer = U3_BALANCE.constructSynergyPerUnit;
@@ -798,14 +809,14 @@ export function renderU3Rift(state) {
   );
 
   let maxK = 0;
-  let maxCostTotal = 0;
-  let remA = u3.aether;
-  let simCost = cCost;
-  while (maxK < 50 && remA >= simCost && Number.isFinite(simCost) && simCost > 0) {
-    remA -= simCost;
-    maxCostTotal += simCost;
+  let maxCostTotal = BN_ZERO;
+  let remA = bn(u3.aether);
+  let simCost = bn(cCost);
+  while (maxK < 50 && bnIsFinite(simCost) && simCost.m > 0 && bnGte(remA, simCost)) {
+    remA = bnSub(remA, simCost);
+    maxCostTotal = bnAdd(maxCostTotal, simCost);
     maxK++;
-    simCost *= U3_BALANCE.constructCostScale;
+    simCost = bnMul(simCost, U3_BALANCE.constructCostScale);
   }
   const nxtMaxFactor = u3SquadFactor(curN + maxK);
   const pctMax = curFactor > 0 && maxK > 0 ? ((nxtMaxFactor / curFactor - 1) * 100).toFixed(1) : '∞';
@@ -893,7 +904,7 @@ export function renderU3Rift(state) {
     const lv = u3.armaments[arm.id] || 0;
     const maxed = lv >= arm.maxLevel;
     const cost = getU3ArmamentCost(state, arm.id);
-    const canBuy = !unarmed && !maxed && u3.aether >= cost.aether && u3.dust >= cost.dust;
+    const canBuy = !unarmed && !maxed && bnGte(u3.aether, cost.aether) && u3.dust >= cost.dust;
     if (canBuy) anyArmAff = true;
     const maxCnt = unarmed || maxed ? 0 : calcMaxU3Armament(state, arm.id);
     refs.lvl.textContent = arm.maxLevel < Infinity ? `Lv.${lv}/${arm.maxLevel}` : `Lv.${lv}`;
@@ -955,7 +966,7 @@ export function renderU3Rift(state) {
       upChBtn.textContent = `DISABLED (Mk.I Trial)`;
       setTip(upChBtn, `${nextCh.name} — Disabled`, 'Chassis Evolutions are locked to Mk.I during the Mk.I Crucible Trial.', `Requires Z${nextCh.unlockZone} · Cost: ${fmt(state, nextCh.costAether)} Sovereign Aether`);
     } else {
-      const canCh = (u3.rift.maxZoneAll || 1) >= nextCh.unlockZone && u3.aether >= nextCh.costAether;
+      const canCh = (u3.rift.maxZoneAll || 1) >= nextCh.unlockZone && bnGte(u3.aether, nextCh.costAether);
       upChBtn.disabled = !canCh;
       upChBtn.textContent = `Evolve ${nextCh.name.split(' ')[0]} (${fmt(state, nextCh.costAether)} Aether)`;
       setTip(
@@ -1377,7 +1388,7 @@ export function renderU3Grid(state, selectedNodeId = null, hoveredCell = null) {
     refs.btn.style.borderColor = node ? node.color : '';
     if (node) {
       renderCellHeat(refs.heat, effHeat);
-      refs.power.textContent = pwr > 0 ? `×${pwr.toFixed(1)}` : '';
+      refs.power.textContent = pwr > 0 ? `×${(pwr + 1e-9).toFixed(1)}` : '';
       refs.sym.textContent = node.symbol;
       refs.sym.style.color = node.color;
       refs.name.textContent = node.name.split(' ')[0];
@@ -1778,11 +1789,60 @@ export function renderU3Conduit(state, selectedTileId = 'extractor', selectedCel
     upBtn.disabled = u3.conduit.lumens < cost;
     upBtn.textContent = `Upgrade → Lv.${lv + 1} (${fmt(state, cost, 0)} Lumens)`;
     clrBtn.disabled = false;
+
+    const nextLevels = u3.conduit.levels.slice();
+    nextLevels[selectedCellIdx] = lv + 1;
+    const nextEv = evaluateU3Conduit({ ...u3, conduit: { ...u3.conduit, levels: nextLevels } });
+    const delta = nextEv.lumensPerHr - ev.lumensPerHr;
+    const deltaSign = delta >= 0 ? '+' : '';
+    const pct = ev.lumensPerHr > 0 ? ((delta / ev.lumensPerHr) * 100).toFixed(1) : (delta > 0 ? '∞' : '0.0');
+    const heatDelta =
+      nextEv.netHeat !== ev.netHeat
+        ? ` · Chamber Heat: ${ev.netHeat >= 0 ? '+' : ''}${ev.netHeat} → ${nextEv.netHeat >= 0 ? '+' : ''}${nextEv.netHeat}`
+        : '';
+
+    const selStep = pathByIdx.get(selectedCellIdx);
+    const fCur = 1 + (lv - 1) * 0.25;
+    const fNxt = 1 + lv * 0.25;
+    let tileEffectLine = '';
+    if (selTileId === 'extractor') {
+      tileEffectLine = `Base Output: ${(selTile.basePower * fCur).toFixed(1)} → ${(selTile.basePower * fNxt).toFixed(1)} Lumens/hr`;
+    } else if (selTileId === 'condenser') {
+      tileEffectLine = `Beam Mult: ${(1 + (selTile.mult - 1) * fCur).toFixed(2)}× → ${(1 + (selTile.mult - 1) * fNxt).toFixed(2)}×`;
+    } else if (selTileId === 'refractor') {
+      const isBend = Boolean(selStep?.isBend);
+      const baseM = isBend ? selTile.turnMult : selTile.straightMult;
+      tileEffectLine = `${isBend ? 'Bend' : 'Straight'} Mult: ${(1 + (baseM - 1) * fCur).toFixed(2)}× → ${(1 + (baseM - 1) * fNxt).toFixed(2)}×`;
+    } else if (selTileId === 'resonator') {
+      const bCur = selTile.adjBonus * (1 + (lv - 1) * 0.15) * 100;
+      const bNxt = selTile.adjBonus * (1 + lv * 0.15) * 100;
+      tileEffectLine = `Adjacent Boost: +${bCur.toFixed(1)}% → +${bNxt.toFixed(1)}%`;
+    } else if (selTileId === 'chiller') {
+      const cCur = (selTile.heat || -4) - Math.floor((lv - 1) / 2);
+      const cNxt = (selTile.heat || -4) - Math.floor(lv / 2);
+      tileEffectLine = `Cooling: ${cCur} → ${cNxt} Heat${cNxt === cCur ? ` (next -1 at Lv.${lv + 2})` : ''}`;
+    } else if (selTileId === 'catalyst') {
+      const pCur = (selTile.flatMult - 1) * 0.45 * fCur * 100;
+      const pNxt = (selTile.flatMult - 1) * 0.45 * fNxt * 100;
+      tileEffectLine = `Per-Type Bonus: +${pCur.toFixed(1)}% → +${pNxt.toFixed(1)}% (×${ev.distinctCount} types)`;
+    } else if (selTileId === 'sink') {
+      const isEnd = Boolean(selStep?.isEnd);
+      const baseM = isEnd ? selTile.endMult : selTile.midMult;
+      tileEffectLine = `${isEnd ? 'Terminal' : 'Mid-Path'} Mult: ${(1 + (baseM - 1) * fCur).toFixed(2)}× → ${(1 + (baseM - 1) * fNxt).toFixed(2)}×`;
+    }
+
+    setTip(
+      upBtn,
+      `Upgrade ${selTile.name} (Lv.${lv} → Lv.${lv + 1})`,
+      `${tileEffectLine} | Chamber Output: ${fmt(state, ev.lumensPerHr, 1)}/hr → ${fmt(state, nextEv.lumensPerHr, 1)}/hr (${deltaSign}${fmt(state, delta, 1)}/hr, ${deltaSign}${pct}%)${heatDelta}`,
+      `Cost: ${fmt(state, cost, 0)} Lumens`
+    );
   } else {
     $('u3-conduit-sel-info').textContent = 'Select a tile from the palette below to place, or click a placed cell to upgrade.';
     upBtn.disabled = true;
     upBtn.textContent = 'Upgrade Tile';
     clrBtn.disabled = true;
+    setTip(upBtn, 'Upgrade Conduit Tile', 'Select a placed Conduit tile in the chamber to inspect its upgrade gain.');
   }
 
   // Palette (persistent DOM)

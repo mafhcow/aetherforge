@@ -1591,7 +1591,7 @@ export function renderU2Grid(state, selectedNodeId, hoveredCell = null) {
     if (node) {
       const hermNote = node.isHermit ? (g.hermitIsolated[i] ? '★' : '✗') : '';
       renderCellHeat(refs.heat, effHeat);
-      refs.power.textContent = pwr > 0 ? `×${pwr.toFixed(1)}` : '';
+      refs.power.textContent = pwr > 0 ? `×${(pwr + 1e-9).toFixed(1)}` : '';
       refs.symbol.textContent = node.symbol;
       refs.symbol.style.color = node.color;
       refs.name.textContent = `${node.name.split(' ')[0]} ${hermNote}`.trim();

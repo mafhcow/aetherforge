@@ -150,6 +150,28 @@ import {
   getU3AstrolabeSpeedMult,
   tickU3,
   applyU3OfflineProgress,
+  getU3TierCost,
+  getU3TierBulkCost,
+  getU3AetherPerSec,
+  buyU3Tier,
+  buyMaxU3Tiers,
+  getU3ConstructCost,
+  isBn,
+  bn,
+  bnAdd,
+  bnSub,
+  bnMul,
+  bnDiv,
+  bnPow,
+  bnPow10,
+  bnCmp,
+  bnGt,
+  bnLog10,
+  bnToNumber,
+  bnIsFinite,
+  bnSerialize,
+  bnDeserialize,
+  bnCalcMaxAffordable,
 } from '../src/engine/engine.mjs';
 import * as U3_CONFIG from '../src/engine/u3Config.mjs';
 import { evaluateGrid } from '../src/engine/grid.mjs';
@@ -3539,4 +3561,182 @@ test('Multi-Zone Overkill cascades >= 3 zones crediting Echoes/XP and Momentum L
   sLeap.u3.rift.cell = 20;
   tickU3(sLeap, 1 / mL.attackSpeed + 0.001);
   assert.equal(sLeap.u3.rift.zone, 21, 'Momentum Leap must NOT skip at or above 50% of Highest Zone');
+});
+
+test('Sovereign Circuit (4x4->7x7) and Prism Conduit (4x3->6x5) preserve (row, col) coordinates & tile levels on expansion', () => {
+  const s = createInitialState(1000);
+  s.transcendence.omegaCleared = true;
+  enterUniverse2(s);
+  s.u2.reckoning.trueOmegaCleared = true;
+  enterUniverse3(s);
+  s.u3.rift.maxZoneAll = 250;
+  s.u3.ascension.echoes = 1e30;
+  s.u3.superBossesCleared.sb_050 = true;
+  s.u3.superBossesCleared.sb_100 = true;
+  s.u3.superBossesCleared.sb_200 = true;
+
+  // 1. Sovereign Circuit 4x4 -> 5x5 -> 6x6 -> 7x7 remaps active cells AND all 3 saved loadouts
+  // Place cryo_core at (r=1, c=2) -> idx 6 in 4x4, and pyro_furnace at (r=3, c=3) -> idx 15 in 4x4
+  placeU3GridNode(s, 1 * 4 + 2, 'cryo_core');
+  placeU3GridNode(s, 3 * 4 + 3, 'pyro_furnace');
+  saveU3GridLoadout(s, 'push');
+  saveU3GridLoadout(s, 'farm');
+  saveU3GridLoadout(s, 'harvest');
+
+  for (const [perkId, dim] of [
+    ['grid_expand_5', 5],
+    ['grid_expand_6', 6],
+    ['grid_expand_7', 7],
+  ]) {
+    assert.equal(buyU3Perk(s, perkId), true, `Should purchase ${perkId}`);
+    assert.equal(s.u3.grid.cells[1 * dim + 2], 'cryo_core', `Active grid must preserve (1,2) at ${dim}x${dim}`);
+    assert.equal(s.u3.grid.cells[3 * dim + 3], 'pyro_furnace', `Active grid must preserve (3,3) at ${dim}x${dim}`);
+    for (const lname of ['push', 'farm', 'harvest']) {
+      assert.equal(s.u3.grid.loadouts[lname][1 * dim + 2], 'cryo_core', `Loadout ${lname} must preserve (1,2) at ${dim}x${dim}`);
+      assert.equal(s.u3.grid.loadouts[lname][3 * dim + 3], 'pyro_furnace', `Loadout ${lname} must preserve (3,3) at ${dim}x${dim}`);
+    }
+  }
+
+  // 2. Prism Conduit 4x3 -> 5x4 -> 6x4 -> 6x5 via actual Super-Boss clears preserves (r, c) AND tile levels
+  const sc = createInitialState(1000);
+  sc.transcendence.omegaCleared = true;
+  enterUniverse2(sc);
+  sc.u2.reckoning.trueOmegaCleared = true;
+  enterUniverse3(sc);
+  sc.u3.rift.maxZoneAll = 40;
+  sc.u3.rift.constructs = 50;
+  sc.u3.perks.combat_power = 55;
+  sc.u3.perks.wall_breaker_1 = 25;
+  sc.u3.perks.wall_breaker_2 = 25;
+  sc.u3.perks.wall_breaker_3 = 25;
+  sc.u3.perks.wall_breaker_4 = 25;
+  sc.u3.perks.crown_harmony = 20;
+  sc.u3.perks.sovereign_apotheosis = 15;
+  sc.u3.perks.eternal_crown = 10;
+
+  // In 4x3 chamber: place extractor at (r=1, c=2) -> idx 6 (Lv.4) and sink at (r=2, c=3) -> idx 11 (Lv.3)
+  placeU3ConduitTile(sc, 1 * 4 + 2, 'extractor');
+  sc.u3.conduit.levels[1 * 4 + 2] = 4;
+  placeU3ConduitTile(sc, 2 * 4 + 3, 'sink');
+  sc.u3.conduit.levels[2 * 4 + 3] = 3;
+
+  for (const [sbZone, expCols] of [
+    [50, 5],  // sb_050: 4x3 -> 5x4
+    [125, 6], // sb_125: 5x4 -> 6x4
+    [200, 6], // sb_200: 6x4 -> 6x5
+  ]) {
+    sc.u3.rift.zone = sbZone;
+    sc.u3.rift.cell = 20;
+    tickU3(sc, 5);
+    assert.equal(sc.u3.conduit.cells[1 * expCols + 2], 'extractor', `Conduit must preserve (1,2) after Z${sbZone} Super-Boss`);
+    assert.equal(sc.u3.conduit.levels[1 * expCols + 2], 4, `Conduit must preserve (1,2) level after Z${sbZone} Super-Boss`);
+    assert.equal(sc.u3.conduit.cells[2 * expCols + 3], 'sink', `Conduit must preserve (2,3) after Z${sbZone} Super-Boss`);
+    assert.equal(sc.u3.conduit.levels[2 * expCols + 3], 3, `Conduit must preserve (2,3) level after Z${sbZone} Super-Boss`);
+  }
+});
+
+test('BigNum arithmetic, formatting, Sovereign Expanse 1e450 end-to-end, AF7 round-trip, & legacy v7 numeric save compatibility', () => {
+  // 1. Core BigNum arithmetic & edge cases beyond JS float64 (1.79e308)
+  const sum = bnAdd(bnPow10(500), bnPow10(499));
+  assert.equal(sum.e, 500);
+  assert.ok(Math.abs(sum.m - 1.1) < 1e-12, `Expected 1.1e500, got ${sum.m}e${sum.e}`);
+
+  const prod = bnMul(bnPow10(1000), bnPow10(2000));
+  assert.equal(prod.e, 3000);
+  assert.ok(Math.abs(prod.m - 1.0) < 1e-12);
+
+  assert.ok(Math.abs(bnLog10(bnPow10(5000)) - 5000) < 1e-9);
+  assert.equal(bnIsFinite(bnPow10(5000)), true);
+  assert.equal(bnToNumber(bnPow10(5000)), Infinity);
+
+  const diff = bnSub(bn('5.5e450'), bn('5e449'));
+  assert.equal(diff.e, 450);
+  assert.ok(Math.abs(diff.m - 5.0) < 1e-12);
+
+  const quot = bnDiv(bn('6e900'), bn('3e450'));
+  assert.equal(quot.e, 450);
+  assert.ok(Math.abs(quot.m - 2.0) < 1e-12);
+
+  // formatNumber across standard, scientific, and engineering notations at e >= 308
+  assert.equal(formatNumber(bn('1.234e450'), 'standard', 2), '1.23e450');
+  assert.equal(formatNumber(bn('1.234e450'), 'scientific', 2), '1.23e450');
+  assert.equal(formatNumber(bn('1.234e450'), 'engineering', 2), '1.23e450');
+  assert.equal(formatNumber(bn('1.234e449'), 'engineering', 2), '123.40e447');
+  assert.equal(formatNumber(bn(12500), 'standard', 2), '12.50K');
+
+  // O(1) geometric-series solver accuracy at 1e450
+  const bulk = bnCalcMaxAffordable(bn('1e450'), 1000, Infinity, 10, 1.35, 100);
+  assert.equal(bulk.count, 100);
+  assert.ok(bnIsFinite(bulk.totalCost) && bnGt(bulk.totalCost, 0));
+
+  // Compact serializer: finite JS Number below 1e300, compact string at/above 1e300
+  assert.equal(typeof bnSerialize(bn(1.25e42)), 'number');
+  assert.equal(typeof bnSerialize(bn('1.234567e450')), 'string');
+  assert.equal(bnDeserialize(bnSerialize(bn('1.234567e450'))).e, 450);
+
+  // 2. End-to-end Sovereign Expanse at 1e450 Aether (Tiers, Constructs, Armaments, Chassis, Tick, Offline)
+  const s = createInitialState(1000);
+  s.transcendence.omegaCleared = true;
+  enterUniverse2(s);
+  s.u2.reckoning.trueOmegaCleared = true;
+  enterUniverse3(s);
+  s.u3.rift.maxZoneAll = 260;
+  s.u3.aether = bn('1e450');
+  s.u3.totalAetherRun = bn('1e450');
+  s.u3.totalAetherAll = bn('1e450');
+  s.u3.dust = 1e20;
+  s.u3.perks.forge_power = 40;
+
+  assert.ok(buyMaxU3Tiers(s) > 0, 'buyMaxU3Tiers must buy tiers at 1e450 Aether');
+  assert.ok(isBn(getU3TierCost(s, 0)) && bnIsFinite(getU3TierCost(s, 0)));
+  assert.ok(isBn(getU3TierBulkCost(s, 0, 10)) && bnIsFinite(getU3TierBulkCost(s, 0, 10)));
+  assert.ok(buildU3Constructs(s, 'max') > 0, 'buildU3Constructs must build at 1e450 Aether');
+  assert.ok(isBn(getU3ConstructCost(s)) && bnIsFinite(getU3ConstructCost(s)));
+  assert.equal(buyU3Armament(s, 'edge'), true, 'buyU3Armament must work at 1e450 Aether');
+  assert.equal(upgradeU3Chassis(s), true, 'upgradeU3Chassis must work at 1e450 Aether');
+
+  // Seed massive Tier 0 amount beyond 1e308 and tick live + offline
+  s.u3.tiers[0].amount = bn('5e440');
+  s.u3.tiers[1].amount = bn('2e430');
+  const rateBefore = getU3AetherPerSec(s);
+  assert.ok(isBn(rateBefore) && bnIsFinite(rateBefore) && rateBefore.e > 440);
+  tickU3(s, 30);
+  assert.ok(isBn(s.u3.aether) && bnIsFinite(s.u3.aether) && s.u3.aether.e >= 450, 'Live tickU3 must never clamp or overflow to Infinity/NaN');
+  assert.ok(bnIsFinite(s.u3.tiers[0].amount), 'Cascading tier amount must stay finite BigNum');
+
+  // Offline progress at 1e450+
+  s.lastTickAt = 1000;
+  const off = applyU3OfflineProgress(s, 1000 + 3600 * 1000);
+  assert.ok(isBn(off.aetherGained) && bnIsFinite(off.aetherGained), 'Offline aetherGained must be finite BigNum');
+
+  // 3. AF7 export/import round-trip at 1e450+ Aether & save progress comparison
+  const encoded = encodeSave(s);
+  assert.ok(encoded.startsWith('AF7:'), 'Save format must stay AF7 (zero SAVE_VERSION bump)');
+  const decoded = decodeSave(encoded);
+  assert.ok(isBn(decoded.u3.aether) && bnIsFinite(decoded.u3.aether) && decoded.u3.aether.e >= 450);
+  assert.equal(bnCmp(decoded.u3.aether, s.u3.aether) === 0 || Math.abs(bnLog10(decoded.u3.aether) - bnLog10(s.u3.aether)) < 1e-5, true);
+  assert.ok(isBn(decoded.u3.tiers[0].amount) && decoded.u3.tiers[0].amount.e >= 440);
+
+  // compareSaveProgress distinguishes 1e450 vs 1e440 cleanly
+  const lower = decodeSave(encoded);
+  lower.u3.totalAetherAll = bn('1e440');
+  assert.equal(compareSaveProgress(decoded, lower), 1, 'compareSaveProgress must rank 1e450 above 1e440');
+  assert.equal(compareSaveProgress(lower, decoded), -1, 'compareSaveProgress must rank 1e440 below 1e450');
+
+  // 4. Legacy numeric v7 save (including 1e300 numeric Aether & Tier amounts) migrates cleanly
+  const legacyV7 = {
+    version: 7,
+    universe: 3,
+    u3: {
+      aether: 1e300,
+      totalAetherRun: 1e300,
+      totalAetherAll: 1e300,
+      tiers: [{ amount: 5e250, bought: 1200 }],
+      rift: { zone: 280, maxZoneAll: 295, constructs: 1100 },
+    },
+  };
+  const ported = migrateSaveState(legacyV7);
+  assert.ok(isBn(ported.u3.aether) && ported.u3.aether.e === 300, 'Legacy numeric 1e300 v7 save must port to BigNum 1e300');
+  assert.ok(isBn(ported.u3.tiers[0].amount) && ported.u3.tiers[0].amount.e === 250);
+  assert.equal(ported.u3.tiers[0].bought, 1200);
 });
