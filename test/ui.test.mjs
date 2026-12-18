@@ -211,6 +211,9 @@ function buildU3Save() {
   s.u3.ascension.totalEchoes = 5e6;
   s.u3.ascension.bankedEchoes = 250000;
   s.u3.perks.auto_forge = 1;
+  for (const sbId of ['sb_025', 'sb_050', 'sb_075', 'sb_100', 'sb_125', 'sb_150', 'sb_175', 'sb_200', 'sb_225', 'sb_250', 'sb_275']) {
+    s.u3.superBossesCleared[sbId] = true;
+  }
 
   const gIds = Object.keys(U3_GRID_NODES);
   s.u3.grid.size = 5;
@@ -975,6 +978,15 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
 
       document.querySelector('[data-tab="prestige"]')?.click();
       const subtabsHidden = document.getElementById('prestige-subtabs')?.classList.contains('hidden');
+      const wb1Row = document.querySelector('[data-u3-perk="wall_breaker_1"]')?.closest('[data-tip-formula], .upgrade-row');
+      const wb1Formula = wb1Row?.dataset?.tipFormula || '';
+      const scalingPerkRows = Array.from(document.querySelectorAll('#u3-perks-list .upgrade-row:not(.hidden)')).filter((r) => r.querySelector('[data-u3-perk-max]'));
+      const missingFormulaPerks = scalingPerkRows
+        .filter((r) => {
+          const f = r.dataset?.tipFormula || '';
+          return !f.includes('→') || /\\bNaN\\b|\\bInfinity\\b|\\bundefined\\b/.test(f);
+        })
+        .map((r) => r.querySelector('[data-u3-perk]')?.dataset?.u3Perk || 'unknown');
 
       return {
         hasAutoForge: Boolean(autoForgeBtn),
@@ -989,6 +1001,9 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
         aegisTipText,
         coresMentionLumens,
         subtabsHidden,
+        wb1Formula,
+        scalingPerkCount: scalingPerkRows.length,
+        missingFormulaPerks,
       };
     })()`);
 
@@ -1004,6 +1019,9 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
     assert.match(res.aegisTipText, /lv\s*\/\s*\(lv\s*\+\s*25\)|45%/i, `Expected Sovereign Aegis hover tooltip formula, got "${res.aegisTipText}"`);
     assert.equal(res.coresMentionLumens, true, 'Expected Conduit Harmonic Core buttons to explicitly state Lumens');
     assert.equal(res.subtabsHidden, true, 'Expected redundant #prestige-subtabs to be hidden in Sovereign Expanse');
+    assert.match(res.wb1Formula, /Z1–30:.*×\s*→.*×\/Z.*floor/i, `Expected Expanse Breaker wall reduction formula on hover, got "${res.wb1Formula}"`);
+    assert.ok(res.scalingPerkCount >= 18, `Expected >= 18 visible scaling Sovereign Perks, got ${res.scalingPerkCount}`);
+    assert.deepEqual(res.missingFormulaPerks, [], `Scaling Sovereign Perks missing live Now -> Next formula on hover: ${res.missingFormulaPerks.join(', ')}`);
 
     // Early U3 (Zone 10): prove progressive disclosure caps 10+ locked Grid nodes to <= 2 visible
     const earlyU3 = createInitialState();
@@ -1269,6 +1287,7 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
   it('8. 26-Phase Codex Wiki (41+ Blueprints, 0 Meltdowns) & Global Runtime Error Gate', async () => {
     await loadSave(buildU3Save(), '/wiki.html');
     const wiki = await cdp.eval(`(() => {
+      const initialActivePhase = document.querySelector('#phase-pills [data-phase].active')?.dataset?.phase || '';
       const phaseBtns = Array.from(document.querySelectorAll('#phase-pills [data-phase]'));
       const phase26Btn = document.querySelector('#phase-pills [data-phase="26"]');
       if (phase26Btn) phase26Btn.click();
@@ -1291,9 +1310,10 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
         if (/\\bNaN\\b|\\bInfinity\\b|\\bundefined\\b/.test(txt)) hasBad = true;
       }
       const hasPhase26 = Boolean(phase26Btn) && /XXVI\\b/i.test(phase26Btn.textContent || '');
-      return { phaseCount: phaseBtns.length, bpCount: seenBlueprints.size, meltdownCount, hasPhase26, hasBad };
+      return { initialActivePhase, phaseCount: phaseBtns.length, bpCount: seenBlueprints.size, meltdownCount, hasPhase26, hasBad };
     })()`);
 
+    assert.equal(wiki.initialActivePhase, '25', `Expected wiki.html to auto-select Phase 25 for U3 Z275 save, got "${wiki.initialActivePhase}"`);
     assert.equal(wiki.hasPhase26, true, 'Wiki missing Phase XXVI');
     assert.ok(wiki.phaseCount >= 26, `Expected >= 26 phases in wiki, got ${wiki.phaseCount}`);
     assert.ok(wiki.bpCount >= 41, `Expected >= 41 blueprints in wiki, got ${wiki.bpCount}`);

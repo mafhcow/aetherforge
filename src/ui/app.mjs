@@ -25,6 +25,7 @@ import {
 import {
   canEnterUniverse3,
   enterUniverse3,
+  getU3CurrentPhase,
   computeU3Multipliers,
   buyU3Armament,
   buyU3ArmamentMax,
@@ -268,6 +269,7 @@ function boot() {
 }
 
 function getCurrentPhaseNumber(s) {
+  if (s?.universe === 3 && s?.u3) return getU3CurrentPhase(s.u3).phase;
   return getCurrentPhase(s);
 }
 

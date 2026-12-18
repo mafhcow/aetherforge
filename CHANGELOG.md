@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.3.1] - 2026-12-17
+
+### Fixed
+- **Sovereign Perks Live `Now → Next` & Exact Hover Formulas (All 26 Scaling Perks)**: Added live, engine-derived hover-detail formulas and `Now → Next` previews across all 26 scaling Sovereign Perks (`maxLevel > 1`) in `src/ui/u3Renderers.mjs` — including **Expanse Breakers I–IV** (`U3_BALANCE.walls` per-band base reductions + floors + Construct Power), **Armament Mastery** (`−0.005/lv` cost-scale reduction, cap `−0.060`, floors `1.14×`/`1.12×` + `1.45^lv` Power), **Sovereign Genesis** (`10^(4+2×lv)` start Aether), **Prism/Orbital Cadence** (`1.25×` speed cap), and every Forge/Combat/Echo/Dust/Overkill/Thermal/Circuit perk.
+- **Codex Wiki Initial Phase Detection (The Sovereign Expanse)**: Fixed `detectPhaseFromState()` in `src/wiki/wikiApp.mjs` (and `#btn-wiki` URL phase propagation) so opening `wiki.html` while in The Sovereign Expanse accurately computes Phases `19–26` (`XIX–XXVI`) from `u3.rift.maxZoneAll` via `U3_PHASES` instead of falling back to First Continuum Phase I.
+
 ## [3.3.0] - 2026-12-17
 
 ### Added
@@ -343,7 +349,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v3.3.0...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v3.3.1...HEAD
+[3.3.1]: https://github.com/mafhcow/aetherforge/compare/v3.3.0...v3.3.1
 [3.3.0]: https://github.com/mafhcow/aetherforge/compare/v3.2.0...v3.3.0
 [3.2.0]: https://github.com/mafhcow/aetherforge/compare/v3.1.3...v3.2.0
 [3.1.3]: https://github.com/mafhcow/aetherforge/compare/v3.1.2...v3.1.3

@@ -33,6 +33,7 @@ import {
   U2_SENTINEL_STANCES,
 } from '../engine/u2Config.mjs';
 import {
+  U3_PHASES,
   U3_TIERS,
   U3_ARMAMENTS,
   U3_CHASSIS,
@@ -61,6 +62,13 @@ const MAX_PHASE = PHASES.length;
 
 function detectPhaseFromState(state) {
   if (!state) return 1;
+  if (state.universe === 3) {
+    const z = Math.max(1, state.u3?.rift?.maxZoneAll || state.u3?.rift?.zone || 1);
+    for (let i = U3_PHASES.length - 1; i >= 0; i--) {
+      if (z >= U3_PHASES[i].minZone) return U3_PHASES[i].phase;
+    }
+    return U3_PHASES[0].phase;
+  }
   return getCurrentPhase(state);
 }
 

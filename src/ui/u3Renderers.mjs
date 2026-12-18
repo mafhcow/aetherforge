@@ -70,6 +70,7 @@ import {
 import {
   BN_ZERO,
   bn,
+  bnPow10,
   bnAdd,
   bnSub,
   bnMul,
@@ -1472,6 +1473,122 @@ export function renderU3Grid(state, selectedNodeId = null, hoveredCell = null) {
   }
 }
 
+const U3_WALL_BREAKER_POWER = {
+  wall_breaker_1: 1.85,
+  wall_breaker_2: 2.10,
+  wall_breaker_3: 2.40,
+  wall_breaker_4: 2.85,
+};
+
+function formatU3PerkTipFormula(state, pk, lv, cost, maxed) {
+  const u3 = state.u3;
+  const costStr = maxed ? 'Maxed' : `Cost: ${fmt(state, cost, 0)} Sovereign Echoes`;
+  if (pk.maxLevel <= 1) return costStr;
+
+  const nxt = maxed ? lv : lv + 1;
+  const powPair = (base, label) => `${label}: ${fmt(state, Math.pow(base, lv), 2)}× → ${fmt(state, Math.pow(base, nxt), 2)}×`;
+  const linPair = (step, label) => `${label}: ${(1 + lv * step).toFixed(2)}× → ${(1 + nxt * step).toFixed(2)}×`;
+  const wSpd = (u3.warden?.level || 0) >= 25 ? 0.10 : 0;
+  const cap = U3_BALANCE.minigameSpeedCap;
+
+  let detail = '';
+  switch (pk.id) {
+    case 'forge_power':
+      detail = powPair(2.25, 'Forge');
+      break;
+    case 'combat_power':
+      detail = powPair(2.20, 'Construct Power');
+      break;
+    case 'echo_amplifier':
+      detail = powPair(1.38, 'Echoes');
+      break;
+    case 'dust_harvester':
+      detail = powPair(1.75, 'Dust');
+      break;
+    case 'overkill_surge':
+      detail = `Overkill: +${lv} → +${nxt} cells · Carry: +${lv * 8}% → +${nxt * 8}%`;
+      break;
+    case 'warden_xp_boost':
+      detail = linPair(0.45, 'Warden XP');
+      break;
+    case 'start_aether': {
+      const aNow = lv > 0 ? bnPow10(4 + 2 * lv) : bn(10);
+      const aNxt = bnPow10(4 + 2 * nxt);
+      detail = `Start Aether: ${fmt(state, aNow)} → ${fmt(state, aNxt)} (10^(4+2×lv))`;
+      break;
+    }
+    case 'conduit_efficiency':
+      detail = powPair(1.65, 'Lumens');
+      break;
+    case 'conduit_speed_1':
+    case 'astrolabe_speed_1': {
+      const sNow = Math.min(cap, 1 + lv * 0.03 + wSpd);
+      const sNxt = Math.min(cap, 1 + nxt * 0.03 + wSpd);
+      detail = `Speed: ${sNow.toFixed(2)}× → ${sNxt.toFixed(2)}× (cap ${cap.toFixed(2)}×)`;
+      break;
+    }
+    case 'zone_skip_1':
+      detail = `Zone Skip: +${lv} → +${nxt} (up to 50% of Highest Zone)`;
+      break;
+    case 'astrolabe_harmony':
+      detail = powPair(1.70, 'Harmonics');
+      break;
+    case 'multi_overkill':
+      detail = `Multi-Zone Cascade: +${lv} → +${nxt} Zones`;
+      break;
+    case 'armament_mastery': {
+      const rNow = Math.min(0.06, lv * 0.005);
+      const rNxt = Math.min(0.06, nxt * 0.005);
+      detail = `Cost Scale: −${rNow.toFixed(3)} → −${rNxt.toFixed(3)} (−0.005/lv, cap −0.060, floors 1.14×/1.12×) · ${powPair(1.45, 'Power')}`;
+      break;
+    }
+    case 'syzygy_amp':
+      detail = `Alignment: +${lv * 20}% → +${nxt * 20}% · ${powPair(1.50, 'Forge')}`;
+      break;
+    case 'thermal_amp':
+      detail = linPair(0.15, 'Thermal Scaling');
+      break;
+    case 'echo_singularity':
+      detail = powPair(1.55, 'Echoes');
+      break;
+    case 'circuit_mastery':
+      detail = linPair(0.15, 'Circuit Strength');
+      break;
+    case 'crown_harmony':
+      detail = `${powPair(2.80, 'Forge')} · ${powPair(2.60, 'Power')}`;
+      break;
+    case 'zenith_echo':
+      detail = `${powPair(1.80, 'Echoes')} · ${powPair(2.00, 'Warden XP')}`;
+      break;
+    case 'sovereign_apotheosis':
+      detail = powPair(3.50, 'Forge & Power');
+      break;
+    case 'eternal_crown':
+      detail = `${powPair(5.00, 'Power')} · ${powPair(2.25, 'Echoes')}`;
+      break;
+    case 'wall_breaker_1':
+    case 'wall_breaker_2':
+    case 'wall_breaker_3':
+    case 'wall_breaker_4': {
+      const walls = U3_BALANCE.walls.filter((w) => w.perkId === pk.id);
+      const wallParts = walls.map((w) => {
+        const endZ = w.start + w.width - 1;
+        const baseNow = Math.max(w.floor, w.extra - lv * w.breakStep);
+        const baseNext = Math.max(w.floor, w.extra - nxt * w.breakStep);
+        const stepStr = w.breakStep < 0.01 ? w.breakStep.toFixed(3) : w.breakStep.toFixed(2);
+        return `Z${w.start}–${endZ}: ${baseNow.toFixed(3)}× → ${baseNext.toFixed(3)}×/Z (−${stepStr}/lv, floor ${w.floor.toFixed(2)}×)`;
+      });
+      const pBase = U3_WALL_BREAKER_POWER[pk.id];
+      detail = `${wallParts.join(' · ')} · ${powPair(pBase, 'Power')}`;
+      break;
+    }
+    default:
+      detail = `Lv.${lv} → Lv.${nxt}`;
+      break;
+  }
+  return `${detail} · ${costStr}`;
+}
+
 export function renderU3Ascension(state, showMaxed = true) {
   const u3 = state.u3;
   const mults = computeU3Multipliers(state);
@@ -1567,7 +1684,7 @@ export function renderU3Ascension(state, showMaxed = true) {
       refs.btnMax.disabled = mInfo.count <= 0;
       refs.btnMax.textContent = mInfo.count > 0 ? `Max (+${mInfo.count})` : 'Max';
     }
-    setTip(refs.row, `${pk.name} (Lv.${lv}/${pk.maxLevel})`, pk.desc, maxed ? 'Maxed' : `Cost: ${fmt(state, cost, 0)} Sovereign Echoes`);
+    setTip(refs.row, `${pk.name} (Lv.${lv}/${pk.maxLevel})`, pk.desc, formatU3PerkTipFormula(state, pk, lv, cost, maxed));
   }
 
   // 8 Sovereign Trials
