@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.0.6] - 2026-12-19
+
+### Fixed
+- **Part 4 Rift Combat Breakdown Modal (`src/ui/u4Renderers.mjs`)**: Fixed `renderU4CombatBreakdown()` to populate all 4 `#combat-breakdown-modal` sections (`#cb-construct-rows` paired `SOURCE | ATK | HP`, `#cb-speed-rows` Attack Speed / Crit / Mitigation / Ward / Overkill, `#cb-enemy-rows` Enemy & Boss traits, and `#cb-loot-rows` Void Dust / Axiom Shard / Warden XP / Row-Clear drop breakdowns), with permanent 4-Continuum (`[U1, U2, U3, U4]`) assertions in `test/ui.test.mjs`.
+
 ## [4.0.5] - 2026-12-19
 
 ### Fixed
@@ -388,7 +393,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v4.0.5...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v4.0.6...HEAD
+[4.0.6]: https://github.com/mafhcow/aetherforge/compare/v4.0.5...v4.0.6
 [4.0.5]: https://github.com/mafhcow/aetherforge/compare/v4.0.4...v4.0.5
 [4.0.4]: https://github.com/mafhcow/aetherforge/compare/v4.0.3...v4.0.4
 [4.0.3]: https://github.com/mafhcow/aetherforge/compare/v4.0.2...v4.0.3

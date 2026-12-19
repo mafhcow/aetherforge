@@ -751,11 +751,19 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
       const cbInfo = await cdp.eval(`({
         open: !document.getElementById('combat-breakdown-modal')?.classList.contains('hidden'),
         rows: document.querySelectorAll('#combat-breakdown-modal .breakdown-row').length,
+        constructRows: document.querySelectorAll('#cb-construct-rows .breakdown-row, #cb-construct-rows > div').length,
+        speedRows: document.querySelectorAll('#cb-speed-rows .breakdown-row, #cb-speed-rows > div').length,
+        enemyRows: document.querySelectorAll('#cb-enemy-rows .breakdown-row, #cb-enemy-rows > div').length,
+        lootRows: document.querySelectorAll('#cb-loot-rows .breakdown-row, #cb-loot-rows > div').length,
         lootText: document.getElementById('cb-loot-rows')?.innerText?.trim() || '',
         fullText: document.getElementById('combat-breakdown-modal')?.innerText?.trim() || '',
       })`);
       assert.equal(cbInfo.open, true, `${ctx.label}: Combat Breakdown modal did not open`);
       assert.ok(cbInfo.rows >= 3, `${ctx.label}: expected >= 3 breakdown rows, got ${cbInfo.rows}`);
+      assert.ok(cbInfo.constructRows > 0, `${ctx.label}: #cb-construct-rows is empty`);
+      assert.ok(cbInfo.speedRows > 0, `${ctx.label}: #cb-speed-rows is empty`);
+      assert.ok(cbInfo.enemyRows > 0, `${ctx.label}: #cb-enemy-rows is empty`);
+      assert.ok(cbInfo.lootRows > 0, `${ctx.label}: #cb-loot-rows is empty`);
       assert.match(cbInfo.lootText, ctx.lootExpectRe, `${ctx.label}: missing expected drop text`);
       assert.equal(/\bNaN\b|\bInfinity\b|\bundefined\b|\[object Object\]/.test(cbInfo.fullText), false, `${ctx.label}: invalid text in Breakdown modal`);
 

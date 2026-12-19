@@ -2795,68 +2795,118 @@ export function renderU4CombatBreakdown(state) {
   const cStats = getU4ConstructStats(state, mults);
   const eStats = getU4EnemyStats(state);
   const drops = getU4DropBreakdown(state, mults);
-  const bd = mults.breakdown;
+  const bd = mults.breakdown || {};
 
-  const sig = `${u4.rift.zone}:${u4.rift.cell}:${u4.rift.constructs}:${u4.rift.stance}:${u4.warden.discipline}:${fmt(state, cStats.attack)}:${fmt(state, eStats.maxHp)}`;
+  const sig = `${u4.rift.zone}:${u4.rift.cell}:${u4.rift.constructs}:${u4.rift.stance}:${u4.rift.sector}:${u4.warden.discipline}:${fmt(state, cStats.attack)}:${fmt(state, eStats.maxHp)}`;
   if (sig === u4Dom.lastCbSig) return;
   u4Dom.lastCbSig = sig;
 
-  const row = (l, v, cls = '') => `<div class="breakdown-row ${cls}"><span>${l}</span><strong>${v}</strong></div>`;
+  const bdRow = (label, val, cls = '') =>
+    `<div class="breakdown-row ${cls}"><span class="bd-label">${label}</span><span class="bd-val">${val}</span></div>`;
+  const bdTotal = (label, val, cls = '') =>
+    `<div class="breakdown-row total ${cls}"><span class="bd-label">${label}</span><span class="bd-val">${val}</span></div>`;
 
+  const cTitle = $('cb-construct-title');
+  if (cTitle) cTitle.textContent = `Citadel Squad (${u4.rift.constructs}) — ${fmt(state, cStats.attack)} ATK · ${fmt(state, cStats.maxHp)} HP`;
+  const eTitle = $('cb-enemy-title');
+  if (eTitle) eTitle.textContent = `Citadel Z${u4.rift.zone} (${drops.gridSize}×${drops.gridSize}) Cell ${u4.rift.cell} — ${fmt(state, eStats.maxHp)} HP · ${fmt(state, eStats.attack)} ATK`;
+
+  // 1. Construct Squad ATK & HP Multiplier Sources (#cb-construct-rows)
   const cHost = $('cb-construct-rows');
   if (cHost) {
-    cHost.innerHTML = [
-      row('Construct Squad', `${u4.rift.constructs} units`),
-      row('Effective ATK', fmt(state, cStats.attack)),
-      row('Effective Max HP', fmt(state, cStats.maxHp)),
-      row('Attack Speed', `${mults.attackSpeed.toFixed(2)}/s (cap ${U4_BALANCE.attackSpeedCap.toFixed(2)}/s)`),
-      row('Crit Chance / Mult', `${Math.round(mults.critChance * 100)}% @ ${mults.critMult.toFixed(2)}×`),
-      row('Damage Mitigation', `${(mults.mitigation * 100).toFixed(1)}%`),
-      row('Reflect / Drain Ward', `${(mults.reflectWard * 100).toFixed(1)}%`),
-      row('Overkill Ceiling / Cells', `Z${mults.overkillMaxZone} · ${mults.overkillCells}/5 cells`),
-    ].join('');
+    const atkArr = Array.isArray(bd.atk) ? bd.atk : [];
+    const hpArr = Array.isArray(bd.hp) ? bd.hp : [];
+    const atkByLabel = Object.fromEntries(atkArr.map((f) => [f.label, f.value]));
+    const hpByLabel = Object.fromEntries(hpArr.map((f) => [f.label, f.value]));
+    const allLabels = [];
+    for (const f of atkArr) if (!allLabels.includes(f.label)) allLabels.push(f.label);
+    for (const f of hpArr) if (!allLabels.includes(f.label)) allLabels.push(f.label);
+
+    const stance = RIFT_STANCES.find((s) => s.id === u4.rift.stance) || RIFT_STANCES[0];
+    const cRows = [
+      `<div class="bd-cols-hdr"><span>SOURCE</span><span>ATK</span><span>HP</span></div>`,
+      `<div class="breakdown-row bd-pair"><span class="bd-label">Stance (${stance.name})</span><span class="bd-val">×${(stance.atkMult || 1).toFixed(2)}</span><span class="bd-val">×${(stance.defMult || 1).toFixed(2)}</span></div>`,
+      ...allLabels.map((lbl) => {
+        const av = atkByLabel[lbl];
+        const hv = hpByLabel[lbl];
+        return `<div class="breakdown-row bd-pair"><span class="bd-label">${lbl}</span><span class="bd-val">${av !== undefined ? `×${fmt(state, av, 2)}` : '—'}</span><span class="bd-val">${hv !== undefined ? `×${fmt(state, hv, 2)}` : '—'}</span></div>`;
+      }),
+      bdRow('Boss / Super-Boss Damage Mult', `×${fmt(state, mults.bossMult || 1, 2)}`),
+      bdRow('Barrier / Shield Damage Mult', `×${fmt(state, mults.barrierMult || 1, 2)}`),
+      bdTotal('Effective Squad ATK', fmt(state, cStats.attack), 'accent'),
+      bdTotal('Effective Squad Max HP', fmt(state, cStats.maxHp), 'accent'),
+    ];
+    cHost.innerHTML = cRows.join('');
   }
 
-  const sHost = $('cb-sources-rows');
+  // 2. Attack Speed, Crit, Mitigation & Overkill (#cb-speed-rows)
+  const sHost = $('cb-speed-rows');
   if (sHost) {
+    const chronoLv = u4.armaments?.chrono_servo || 0;
+    const tempoLv = u4.perks?.kinetic_tempo || 0;
     sHost.innerHTML = [
-      row('Axiom Perks (ATK / HP)', `${fmt(state, bd.atk.perks, 2)}× / ${fmt(state, bd.hp.perks, 2)}×`),
-      row('Armaments (ATK / HP)', `${fmt(state, bd.atk.armaments, 2)}× / ${fmt(state, bd.hp.armaments, 2)}×`),
-      row('Chassis Frame', `${fmt(state, bd.atk.chassis, 2)}×`),
-      row('Axiom Circuit Grid', `${fmt(state, bd.atk.grid, 2)}× / ${fmt(state, bd.hp.grid, 2)}×`),
-      row('Flux Manifold Sinks', `${fmt(state, bd.atk.manifold, 2)}×`),
-      row('Tessellation Vault', `${fmt(state, bd.atk.vault, 2)}× / ${fmt(state, bd.hp.vault, 2)}×`),
-      row('Axiom Warden', `${fmt(state, bd.atk.warden, 2)}× / ${fmt(state, bd.hp.warden, 2)}×`),
-      row('Row Upgrades', `${fmt(state, bd.atk.rowUpgrades, 2)}× / ${fmt(state, bd.hp.rowUpgrades, 2)}×`),
+      bdRow('Base Attack Speed', `${U4_BALANCE.attackSpeedBase.toFixed(2)}/s`),
+      bdRow(`Chrono Servo (Lv.${chronoLv})`, `+${(chronoLv * 0.02).toFixed(2)}/s`),
+      bdRow(`Kinetic Tempo (Lv.${tempoLv})`, `+${(tempoLv * 0.02).toFixed(2)}/s`),
+      bdTotal('Effective Attack Speed', `${mults.attackSpeed.toFixed(2)}/s (Cap ${U4_BALANCE.attackSpeedCap.toFixed(2)}/s)`, 'accent'),
+      bdRow('Crit Chance / Mult', `${Math.round(mults.critChance * 100)}% · ${mults.critMult.toFixed(2)}×`),
+      bdRow('Damage Mitigation', `${(mults.mitigation * 100).toFixed(1)}%`),
+      bdRow('Reflect / Drain Ward', `${(mults.reflectWard * 100).toFixed(1)}%`),
+      bdRow('Overkill Ceiling / Cells', `Z${mults.overkillMaxZone} · ${mults.overkillCells}/5 cells`),
     ].join('');
   }
 
+  // 3. Enemy & Lethal Boss Mechanics (#cb-enemy-rows)
   const eHost = $('cb-enemy-rows');
   if (eHost) {
-    const bt = drops.bossTraits;
-    const mechParts = [];
-    if (bt.reflectPct > 0) mechParts.push(`Reflect ${Math.round(bt.reflectPct * 100)}%`);
-    if (bt.rampPerHit > 0) mechParts.push(`Ramp +${Math.round(bt.rampPerHit * 100)}%/hit`);
-    if (bt.gravityDrainPct > 0) mechParts.push(`Drain ${Math.round(bt.gravityDrainPct * 100)}% HP`);
-    if (bt.armorMeltPerHit > 0) mechParts.push(`Melt +${Math.round(bt.armorMeltPerHit * 100)}%/hit`);
-    if (bt.barrierPct > 0) mechParts.push(`Barrier ${Math.round(bt.barrierPct * 100)}% / ${bt.barrierPeriod} hits`);
-    if (bt.burstMult > 1) mechParts.push(`Burst ${bt.burstMult}× / ${bt.burstPeriod} hits`);
-    eHost.innerHTML = [
-      row('Current Zone', `Citadel Z${u4.rift.zone} (${drops.gridSize}×${drops.gridSize})`),
-      row('Enemy HP', `${fmt(state, u4.rift.enemyHp)} / ${fmt(state, u4.rift.enemyMaxHp)}`),
-      row('Enemy ATK', fmt(state, eStats.attack)),
-      row('Boss Archetype(s)', bt.archetypes.join(' + ') || bt.name),
-      row('Active Boss Mechanics', mechParts.join(' · ') || 'Standard'),
-    ].join('');
+    const bt = drops.bossTraits || {};
+    const eRows = [
+      `<div class="bd-group-hdr">ACTIVE BOSS &amp; SUPER-BOSS MECHANICS</div>`,
+      bdRow('Current Zone Grid', `Citadel Z${u4.rift.zone} (${drops.gridSize}×${drops.gridSize})`),
+      bdRow(`Z${u4.rift.zone} Boss Archetype(s)`, (bt.archetypes?.length ? bt.archetypes.join(' + ') : bt.name) || 'Standard', 'warn'),
+    ];
+    if ((bt.reflectPct || 0) > 0) eRows.push(bdRow('Mirror Reflect', `${Math.round(bt.reflectPct * 100)}% reflected to Squad`, 'warn'));
+    if ((bt.rampPerHit || 0) > 0) eRows.push(bdRow('Ramping Fury', `+${Math.round(bt.rampPerHit * 100)}% ATK per hit`, 'warn'));
+    if ((bt.gravityDrainPct || 0) > 0) eRows.push(bdRow('Gravity Drain', `${Math.round(bt.gravityDrainPct * 100)}% Squad Max HP / hit`, 'warn'));
+    if ((bt.armorMeltPerHit || 0) > 0) eRows.push(bdRow('Armor Melt', `-${Math.round(bt.armorMeltPerHit * 100)}% Mitigation / hit`, 'warn'));
+    if ((bt.barrierPct || 0) > 0) eRows.push(bdRow('Periodic Barrier', `${Math.round(bt.barrierPct * 100)}% Max HP every ${bt.barrierPeriod} hits`, 'warn'));
+    if ((bt.burstMult || 1) > 1) eRows.push(bdRow('Executioner Burst', `${bt.burstMult}× ATK every ${bt.burstPeriod} hits`, 'warn'));
+    eRows.push(
+      bdTotal('Final Enemy Max HP', `${fmt(state, eStats.maxHp)} HP`, 'warn'),
+      bdTotal('Final Enemy ATK', `${fmt(state, eStats.attack)} ATK`, 'warn')
+    );
+    eHost.innerHTML = eRows.join('');
   }
 
+  // 4. Void Dust & Axiom Shard Drops (#cb-loot-rows)
   const lHost = $('cb-loot-rows');
   if (lHost) {
-    lHost.innerHTML = [
-      row('Zone Dust Drop', `${fmt(state, drops.dustTotal, 0)} Dust (${fmt(state, mults.dustMult, 2)}×)`),
-      row('Zone Boss Axiom Shards', `+${fmt(state, drops.shardTotal, 0)} Shards (${fmt(state, mults.shardMult, 2)}×)`),
-      row('First-Clear Boss XP', `+${fmt(state, drops.wardenXpTotal, 0)} Warden XP`),
-      row('Row-Clear Mult', `${fmt(state, mults.rowRewardMult, 2)}×`),
-    ].join('');
+    const dustArr = Array.isArray(bd.dust) ? bd.dust : [];
+    const shardArr = Array.isArray(bd.shards) ? bd.shards : [];
+    const sector = RIFT_SECTORS.find((s) => s.id === u4.rift.sector) || RIFT_SECTORS[0];
+    const stance = RIFT_STANCES.find((s) => s.id === u4.rift.stance) || RIFT_STANCES[0];
+    const shardsUnlocked = u4.rift.zone >= U4_BALANCE.shardStartZone;
+    const bossXpClaimed = Boolean(u4.rift.bossClearedZonesRun?.[u4.rift.zone]);
+    const lRows = [
+      `<div class="bd-group-hdr">VOID DUST DROPS (Z${u4.rift.zone})</div>`,
+      ...dustArr.map((f) => bdRow(f.label, `×${fmt(state, f.value, 2)}`)),
+      bdRow(`Sector / Stance (${sector.name} · ${stance.name})`, `×${((sector.lootMult || 1) * (stance.lootMult || 1)).toFixed(2)}`),
+      bdTotal('Expected Void Dust / Kill', `${fmt(state, drops.dustTotal, 0)} Dust`, 'accent'),
+      `<div class="bd-group-hdr">ZONE BOSS AXIOM SHARDS</div>`,
+      ...(shardsUnlocked
+        ? [
+            ...shardArr.map((f) => bdRow(f.label, `×${fmt(state, f.value, 2)}`)),
+            bdTotal(`Z${u4.rift.zone} Boss Banked Shards`, `+${fmt(state, drops.shardTotal, 0)} Shards`, 'accent'),
+          ]
+        : [bdRow('Eligibility', `Unlocks at Citadel Zone ${U4_BALANCE.shardStartZone}+ Boss`)]),
+      `<div class="bd-group-hdr">WARDEN XP &amp; ROW-CLEAR REWARDS</div>`,
+      bdRow(
+        bossXpClaimed ? 'Zone Boss XP (Claimed This Run)' : 'First-Clear Zone Boss XP',
+        bossXpClaimed ? '0 XP (already cleared)' : `+${fmt(state, drops.wardenXpTotal, 0)} XP`,
+        bossXpClaimed ? '' : 'accent'
+      ),
+      bdRow('Row-Clear Reward Multiplier', `×${fmt(state, mults.rowRewardMult, 2)}`),
+    ];
+    lHost.innerHTML = lRows.join('');
   }
 }
