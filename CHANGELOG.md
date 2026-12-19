@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.0.1] - 2026-12-18
+
+### Fixed
+- **Flux Manifold Click-to-Replace Different Pipe**: Clicking a placed pipe on `#u4-manifold-grid` while a **different** pipe type is selected in the inventory now replaces it directly (returning the previous pipe cleanly to inventory) instead of rotating the old pipe, while clicking with the **same** pipe selected (or none/0 available) continues to rotate the placed pipe `90°` (`src/ui/app.mjs`, covered by permanent browser regression test in `test/ui.test.mjs`).
+
 ## [4.0.0] - 2026-12-18
 
 ### Added
@@ -360,7 +365,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v4.0.0...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v4.0.1...HEAD
+[4.0.1]: https://github.com/mafhcow/aetherforge/compare/v4.0.0...v4.0.1
 [4.0.0]: https://github.com/mafhcow/aetherforge/compare/v3.3.1...v4.0.0
 [3.3.1]: https://github.com/mafhcow/aetherforge/compare/v3.3.0...v3.3.1
 [3.3.0]: https://github.com/mafhcow/aetherforge/compare/v3.2.0...v3.3.0

@@ -1538,8 +1538,8 @@ function bindEvents() {
     const existing = state.u4.manifold.cells[idx];
     if (!existing || !existing.id) return;
     e.preventDefault();
-    selectedManifoldPipe = existing.id;
-    manifoldPipeRot = existing.rot || 0;
+    // Do NOT overwrite selectedManifoldPipe / manifoldPipeRot until drag activates (dist >= 5px)
+    // so simple clicking a placed pipe with a different pipe selected cleanly replaces it!
     manifoldDrag = {
       pipeId: existing.id,
       rot: existing.rot || 0,
@@ -1550,7 +1550,6 @@ function bindEvents() {
       moved: false,
       hoverIdx: idx,
     };
-    renderU4Manifold(state, selectedManifoldPipe, manifoldPipeRot, manifoldDrag);
   });
   window.addEventListener('pointermove', (e) => {
     if (!manifoldDrag) return;
@@ -1627,7 +1626,13 @@ function bindEvents() {
     const idx = Number(cell.dataset.mfCell);
     const existing = state.u4.manifold.cells[idx];
     if (existing) {
-      rotateU4ManifoldPipe(state, idx, 1);
+      if (selectedManifoldPipe && existing.id !== selectedManifoldPipe) {
+        if (!placeU4ManifoldPipe(state, idx, selectedManifoldPipe, manifoldPipeRot)) {
+          rotateU4ManifoldPipe(state, idx, 1);
+        }
+      } else {
+        rotateU4ManifoldPipe(state, idx, 1);
+      }
     } else if (selectedManifoldPipe) {
       placeU4ManifoldPipe(state, idx, selectedManifoldPipe, manifoldPipeRot);
     }

@@ -1842,6 +1842,19 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
       await wait(60);
       const bpAfterWall = readBp();
 
+      // 2b. Click-to-replace different pipe vs click-same-to-rotate (#966):
+      //     Cell 98 currently holds elbow_ccw; select 'straight' and click cell 98 -> replaces with 'straight'!
+      //     Click cell 98 again with 'straight' still selected -> rotates 90°!
+      const strBtn = document.querySelector('#u4-manifold-palette [data-mf-pipe="straight"]:not(.locked)');
+      if (strBtn && !strBtn.classList.contains('selected')) strBtn.click();
+      const cell98 = document.querySelector('#u4-manifold-grid [data-mf-cell="98"]');
+      cell98?.click();
+      await wait(40);
+      const bpAfterReplace = readBp();
+      cell98?.click();
+      await wait(40);
+      const bpAfterSameRotate = readBp();
+
       // 3. Sweep all visible Part 4 tabs for undefined / NaN / Infinity in visible .tab-panel.active innerText
       const badPanelTexts = [];
       const tabBtns = Array.from(document.querySelectorAll('.tabs [data-tab]:not(.hidden)'));
@@ -1872,6 +1885,8 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
       return {
         bpAfterDrag,
         bpAfterWall,
+        bpAfterReplace,
+        bpAfterSameRotate,
         ghostVisibleMidDrag,
         ghostRotatedOnR: ghostSvgBeforeR !== ghostSvgAfterR && ghostSvgAfterR.length > 0,
         ghostHiddenAfterDrop,
@@ -1885,6 +1900,8 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
     assert.equal(mfDragAndAudit.ghostHiddenAfterDrop, true, 'Expected #u4-mf-drag-ghost to hide cleanly on pointerup');
     assert.ok(mfDragAndAudit.bpAfterDrag.includes('98:elbow_ccw:1'), `Expected Manifold pointer-drag + mid-drag R to move & rotate elbow_ccw to 98:elbow_ccw:1, got "${mfDragAndAudit.bpAfterDrag}"`);
     assert.equal(mfDragAndAudit.bpAfterWall, mfDragAndAudit.bpAfterDrag, `Expected Manifold drop onto Wall to reject cleanly: "${mfDragAndAudit.bpAfterDrag}" vs "${mfDragAndAudit.bpAfterWall}"`);
+    assert.ok(mfDragAndAudit.bpAfterReplace.includes('98:straight:'), `Expected clicking placed elbow_ccw with straight selected to replace it, got "${mfDragAndAudit.bpAfterReplace}"`);
+    assert.notEqual(mfDragAndAudit.bpAfterSameRotate, mfDragAndAudit.bpAfterReplace, `Expected clicking placed straight with straight selected to rotate it 90°: "${mfDragAndAudit.bpAfterReplace}" vs "${mfDragAndAudit.bpAfterSameRotate}"`);
     assert.deepEqual(mfDragAndAudit.badPanelTexts, [], `Found undefined/NaN/Infinity in visible Part 4 tab text: ${JSON.stringify(mfDragAndAudit.badPanelTexts)}`);
     assert.ok(/Every 25 bought/i.test(mfDragAndAudit.forgeSub), `Expected U4 Forge subtitle to mention "Every 25 bought", got "${mfDragAndAudit.forgeSub}"`);
     assert.deepEqual(mfDragAndAudit.unstyledTierBtns, [], `Found unstyled white/transparent #tiers-list buttons in U4: ${JSON.stringify(mfDragAndAudit.unstyledTierBtns)}`);
