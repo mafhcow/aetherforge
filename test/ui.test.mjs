@@ -2006,6 +2006,23 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
     })()`);
     assert.ok(freshTrials.visibleCount >= 1 && freshTrials.lockedCount >= 1, `Expected fresh U4 Z1 Citadel Trials card to show >= 1 upcoming locked Trial row, got ${JSON.stringify(freshTrials)}`);
     assert.equal(freshTrials.firstBtnDisabled, true, `Expected upcoming locked Trial button at fresh U4 Z1 to be disabled: ${JSON.stringify(freshTrials)}`);
+
+    // H. SVG Favicon check on index.html (#996)
+    const idxFav = await cdp.eval(`(async () => {
+      const link = document.querySelector('head link[rel="icon"]');
+      const href = link?.href || '';
+      const type = link?.getAttribute('type') || '';
+      if (!href) return { hasLink: false };
+      const resp = await fetch(href);
+      const ct = resp.headers.get('content-type') || '';
+      const body = await resp.text();
+      return { hasLink: true, type, status: resp.status, ct, isSvg: /<svg\\b/i.test(body) };
+    })()`);
+    assert.equal(idxFav.hasLink, true, 'index.html missing <link rel="icon">');
+    assert.equal(idxFav.type, 'image/svg+xml', `index.html favicon type mismatch: "${idxFav.type}"`);
+    assert.equal(idxFav.status, 200, `index.html favicon HTTP status ${idxFav.status}`);
+    assert.ok(/image\/svg\+xml/i.test(idxFav.ct), `index.html favicon Content-Type not image/svg+xml: "${idxFav.ct}"`);
+    assert.equal(idxFav.isSvg, true, 'index.html favicon body does not contain <svg');
   });
 
   it('9. 34-Phase Codex Wiki (Auto-Detect U4 Phase 33, 62+ Blueprints, 0 Meltdowns) & Global Runtime Error Gate', async () => {
@@ -2045,6 +2062,23 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
     assert.ok(wiki.bpCount >= 62, `Expected >= 62 blueprints in wiki, got ${wiki.bpCount}`);
     assert.equal(wiki.meltdownCount, 0, `Expected 0 Meltdown blueprints in wiki, got ${wiki.meltdownCount}`);
     assert.equal(wiki.hasBad, false, `Wiki contains NaN/Infinity/undefined: ${wiki.hasBad}`);
+
+    // SVG Favicon check on wiki.html (#996)
+    const wikiFav = await cdp.eval(`(async () => {
+      const link = document.querySelector('head link[rel="icon"]');
+      const href = link?.href || '';
+      const type = link?.getAttribute('type') || '';
+      if (!href) return { hasLink: false };
+      const resp = await fetch(href);
+      const ct = resp.headers.get('content-type') || '';
+      const body = await resp.text();
+      return { hasLink: true, type, status: resp.status, ct, isSvg: /<svg\\b/i.test(body) };
+    })()`);
+    assert.equal(wikiFav.hasLink, true, 'wiki.html missing <link rel="icon">');
+    assert.equal(wikiFav.type, 'image/svg+xml', `wiki.html favicon type mismatch: "${wikiFav.type}"`);
+    assert.equal(wikiFav.status, 200, `wiki.html favicon HTTP status ${wikiFav.status}`);
+    assert.ok(/image\/svg\+xml/i.test(wikiFav.ct), `wiki.html favicon Content-Type not image/svg+xml: "${wikiFav.ct}"`);
+    assert.equal(wikiFav.isSvg, true, 'wiki.html favicon body does not contain <svg');
 
     assert.equal(consoleErrors.length, 0, `Console errors: ${consoleErrors.join(' | ')}`);
     assert.equal(pageErrors.length, 0, `Page errors: ${pageErrors.join(' | ')}`);

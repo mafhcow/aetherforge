@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.0.4] - 2026-12-18
+
+### Added
+- **Bespoke SVG Favicon (`favicon.svg`)**: Added a crisp `64×64` high-contrast Aether crystal & orbital forge ring vector favicon linked in both `index.html` and `wiki.html`.
+
 ## [4.0.3] - 2026-12-18
 
 ### Changed
@@ -377,7 +382,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v4.0.3...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v4.0.4...HEAD
+[4.0.4]: https://github.com/mafhcow/aetherforge/compare/v4.0.3...v4.0.4
 [4.0.3]: https://github.com/mafhcow/aetherforge/compare/v4.0.2...v4.0.3
 [4.0.2]: https://github.com/mafhcow/aetherforge/compare/v4.0.1...v4.0.2
 [4.0.1]: https://github.com/mafhcow/aetherforge/compare/v4.0.0...v4.0.1
