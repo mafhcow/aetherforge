@@ -392,6 +392,7 @@ export function renderU4Tabs(state, activeTab) {
   if ($('tab-btn-prestige')) $('tab-btn-prestige').textContent = '⟐ Realignment';
 
   // Rift subtabs
+  $('rift-subtabs')?.classList.remove('hidden');
   $('subtab-rift-expeditions')?.classList.remove('hidden');
   $('subtab-rift-incubators')?.classList.add('hidden');
   $('subtab-rift-sentinel')?.classList.add('hidden');
@@ -596,7 +597,7 @@ export function renderU4Forge(state, buyMode = '1') {
   u4Dom.overviewNodes.hp.textContent = `${fmt(state, mults.hpMult)}×`;
   u4Dom.overviewNodes.shards.textContent = `${fmt(state, mults.shardMult)}×`;
   u4Dom.overviewNodes.dust.textContent = `${fmt(state, mults.dustMult)}×`;
-  u4Dom.overviewNodes.warden.textContent = `Lv.${u4.warden.level} (${fmt(state, mults.warden.powerBase)}×)`;
+  u4Dom.overviewNodes.warden.textContent = `Lv.${u4.warden.level} (${fmt(state, mults.warden.base ?? 1, 2)}×)`;
 
   const ru = u4.rowUpgrades || {};
   const rowUpgEl = $('u4-row-upgrades-summary');
@@ -1038,7 +1039,18 @@ export function renderU4Rift(state) {
   // Overkill Ceiling (Super-Bosses) & Overkill Cells (Challenges ONLY) + 6 Chassis
   const okMaxZ = getU4OverkillMaxZone(u4);
   const okCells = getU4OverkillCells(u4);
-  $('u4-overkill-readout').textContent = `Overkill: ${okCells}/5 cells (Challenges) · Zone Ceiling: Z${okMaxZ} (≤ 50% Best Zone)`;
+  const sbCount = Object.values(u4.superBossesCleared || {}).filter(Boolean).length;
+  const okPct = Math.min(50, sbCount * 5);
+  const okEl = $('u4-overkill-readout');
+  if (okEl) {
+    okEl.textContent = `Overkill: ${okCells}/5 cells (Challenges) · Zone Ceiling: Z${okMaxZ} (≤ 50% Best Zone)`;
+    setTip(
+      okEl,
+      'Citadel Overkill Ceiling & Cells',
+      'Overkill only triggers on zones up to your Overkill Ceiling and spills strictly within the current zone. Each unique Named Super-Boss defeated raises the ceiling by +5% of your Best Zone (capped at 50% at 10 Super-Bosses). Overkill Cells (+1 each, max 5) are earned solely from Citadel Trials.',
+      `Ceiling = floor(min(50%, 5% × ${sbCount} SB = ${okPct}%) × Z${u4.rift.maxZoneAll || 1}) = Z${okMaxZ} · Cells: ${okCells}/5`
+    );
+  }
   const chTier = u4.chassisTier || 1;
   const nextCh = U4_CHASSIS.find((c) => c.tier === chTier + 1);
   const chLocked = u4.challenges?.active === 'c_apex_citadel';
@@ -1103,7 +1115,7 @@ export function renderU4Warden(state) {
   const pct = Math.min(100, (w.xp / Math.max(1, reqXp)) * 100);
 
   $('u4-warden-lvl-badge').textContent = `Lv.${w.level}`;
-  $('u4-warden-power-badge').textContent = `${fmt(state, mults.warden.powerBase, 2)}× Warden Power`;
+  $('u4-warden-power-badge').textContent = `${fmt(state, mults.warden.base ?? 1, 2)}× Warden Power`;
   setTip(
     $('u4-warden-power-badge'),
     `Axiom Warden Power (Lv.${w.level})`,
@@ -2738,7 +2750,7 @@ export function renderU4Stats(state) {
     ['Citadel Trials Cleared', `${chCleared} / ${U4_CHALLENGES.length} (${chCleared} OK Cells)`],
     ['Axiom Realignments', String(u4.realignment.count)],
     ['Total Axiom Shards', fmt(state, u4.realignment.totalShards, 0)],
-    ['Axiom Warden Level', `Lv.${u4.warden.level} (${fmt(state, mults.warden.powerBase, 2)}×)`],
+    ['Axiom Warden Level', `Lv.${u4.warden.level} (${fmt(state, mults.warden.base ?? 1, 2)}×)`],
     ['Flux Manifold Bonus', `+${Math.round(mults.manifold.totalSinkBonusSum * 100)}% (${mults.manifold.dim}×${mults.manifold.dim})`],
     ['Tessellation Vault', `Stage ${u4.vault.stage} · Score ${mults.vault.totalScore.toFixed(1)} (+${fmt(state, mults.vault.essencePerHr, 1)}/hr)`],
     ['Lifetime Axiom Aether', fmt(state, u4.totalAetherAll)],

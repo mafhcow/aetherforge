@@ -1397,7 +1397,23 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
       const arena = document.querySelector('.combat-arena')?.getBoundingClientRect();
       const enemy = document.getElementById('rift-enemy-card')?.getBoundingClientRect();
       const archBadge = document.getElementById('u2-boss-archetype-badge');
+      const okReadout = document.getElementById('u4-overkill-readout');
       const armColoredSymbols = document.querySelectorAll('#u4-armaments-list .upgrade-row h4 span[style*="color"]').length;
+
+      // Verify #rift-subtabs & #subtab-rift-u4_warden are visible and open #rift-sub-u4_warden cleanly (#1003/#1004)
+      const riftSubtabs = document.getElementById('rift-subtabs');
+      const wardenSubtab = document.getElementById('subtab-rift-u4_warden');
+      const riftSubtabsVisible = Boolean(riftSubtabs && !riftSubtabs.classList.contains('hidden'));
+      const wardenSubtabVisible = Boolean(wardenSubtab && !wardenSubtab.classList.contains('hidden'));
+      wardenSubtab?.click();
+      const wardenPanel = document.getElementById('rift-sub-u4_warden');
+      const wardenPanelVisible = Boolean(wardenPanel && !wardenPanel.classList.contains('hidden'));
+      const wardenPowerText = document.getElementById('u4-warden-power-badge')?.textContent?.trim() || '';
+      const wardenPanelText = wardenPanel?.innerText || '';
+      const wardenHasBadText = /\\b(undefined|NaN|Infinity)\\b/.test(wardenPanelText);
+      const wardenTraitRows = wardenPanel ? wardenPanel.querySelectorAll('.milestone-row, [class*="trait"]').length : 0;
+      document.getElementById('subtab-rift-expeditions')?.click();
+
       return {
         cells,
         rowBadges,
@@ -1405,8 +1421,17 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
         wardenCount: wardenBtns.length,
         wardenActivated,
         armColoredSymbols,
+        riftSubtabsVisible,
+        wardenSubtabVisible,
+        wardenPanelVisible,
+        wardenPowerText,
+        wardenHasBadText,
+        wardenTraitRows,
         archTipTitle: archBadge?.dataset?.tipTitle?.trim() || '',
         archTipBody: archBadge?.dataset?.tipBody?.trim() || '',
+        okTipTitle: okReadout?.dataset?.tipTitle?.trim() || '',
+        okTipBody: okReadout?.dataset?.tipBody?.trim() || '',
+        okTipFormula: okReadout?.dataset?.tipFormula?.trim() || '',
         arenaTop: Math.round(arena?.top || 0),
         arenaH: Math.round(arena?.height || 0),
         enemyH: Math.round(enemy?.height || 0),
@@ -1418,7 +1443,14 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
     assert.equal(z19.wardenCount, 3, `Expected 3 Expedition Warden Discipline buttons in U4, got ${z19.wardenCount}`);
     assert.equal(z19.wardenActivated, 3, `Expected all 3 U4 Warden Disciplines to activate, got ${z19.wardenActivated}`);
     assert.ok(z19.armColoredSymbols >= 1, `Expected U4 Rift Armaments to render colored symbol spans matching U3 (#980), got ${z19.armColoredSymbols}`);
+    assert.equal(z19.riftSubtabsVisible, true, 'Expected #rift-subtabs to be visible in Part 4 (#1003)');
+    assert.equal(z19.wardenSubtabVisible, true, 'Expected #subtab-rift-u4_warden to be visible in Part 4 (#1003)');
+    assert.equal(z19.wardenPanelVisible, true, 'Expected clicking #subtab-rift-u4_warden to show #rift-sub-u4_warden (#1003)');
+    assert.equal(z19.wardenHasBadText, false, 'Found undefined/NaN/Infinity inside #rift-sub-u4_warden');
+    assert.ok(!/^0(\.0+)?×/.test(z19.wardenPowerText) && /\d/.test(z19.wardenPowerText), `Expected non-zero (>= 1.00×) Warden Power in #u4-warden-power-badge (#1004), got "${z19.wardenPowerText}"`);
+    assert.ok(z19.wardenTraitRows >= 1, `Expected visible Axiom Warden traits in #rift-sub-u4_warden, got ${z19.wardenTraitRows}`);
     assert.ok(z19.archTipTitle.length > 0 && z19.archTipBody.length > 0, `Expected non-empty #u2-boss-archetype-badge tooltip on Z19 Cell 1 (non-boss), got title="${z19.archTipTitle}" body="${z19.archTipBody}"`);
+    assert.ok(z19.okTipTitle.length > 0 && z19.okTipBody.length > 0 && /Ceiling\s*=/.test(z19.okTipFormula), `Expected rich #u4-overkill-readout tooltip with Ceiling formula (#1006), got title="${z19.okTipTitle}" formula="${z19.okTipFormula}"`);
 
     // Also verify Z20 Super-Boss zone non-boss cell (cell === 1) has non-empty #u2-boss-archetype-badge tooltip (#973)
     await loadSave(buildU4Save({ zone: 20, cell: 1 }));

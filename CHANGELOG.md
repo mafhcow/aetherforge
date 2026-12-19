@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.0.5] - 2026-12-19
+
+### Fixed
+- **Part 4 Axiom Warden Subtab Visibility & Power Readout (`src/ui/u4Renderers.mjs`)**: Restored `#rift-subtabs` visibility in `renderU4Tabs()` so players can switch to **⟐ Axiom Warden** cleanly, and fixed 3 `mults.warden.base` display references (`#u4-warden-power-badge`, Forge Overview, and Stats) that previously read `powerBase` (`0.00×`).
+- **Part 4 Overkill Ceiling & Cells Hover Tooltip (`src/ui/u4Renderers.mjs`)**: Attached a live formula hover tooltip to `#u4-overkill-readout` showing `Ceiling = floor(min(50%, 5% × SB) × BestZone)` and `Cells: X/5`, with permanent browser assertions for `#rift-subtabs`, Axiom Warden power, and `#u4-overkill-readout` in `test/ui.test.mjs`.
+
 ## [4.0.4] - 2026-12-18
 
 ### Added
@@ -382,7 +388,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v4.0.4...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v4.0.5...HEAD
+[4.0.5]: https://github.com/mafhcow/aetherforge/compare/v4.0.4...v4.0.5
 [4.0.4]: https://github.com/mafhcow/aetherforge/compare/v4.0.3...v4.0.4
 [4.0.3]: https://github.com/mafhcow/aetherforge/compare/v4.0.2...v4.0.3
 [4.0.2]: https://github.com/mafhcow/aetherforge/compare/v4.0.1...v4.0.2
