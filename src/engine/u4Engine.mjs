@@ -1013,10 +1013,12 @@ export function getU4EnemyStats(state, zone = null, cell = null) {
     reflectPct = Math.max(reflectPct, 0.18);
   }
 
+  const bossZoneScale = Math.pow(U4_BALANCE.bossHpZoneGrowth || 1.0, Math.max(0, z - 25));
+  const superBossZoneScale = Math.pow(U4_BALANCE.superBossHpZoneGrowth || 1.0, Math.max(0, z - 40));
   const bossHpFactor = superBoss
-    ? U4_BALANCE.superBossHpMult * superBoss.hpMult
+    ? U4_BALANCE.superBossHpMult * superBoss.hpMult * superBossZoneScale
     : isBoss
-    ? U4_BALANCE.bossHpMult * (archetype?.hpMult || 1.0)
+    ? U4_BALANCE.bossHpMult * (archetype?.hpMult || 1.0) * bossZoneScale
     : 1.0;
   const bossAtkFactor = superBoss
     ? U4_BALANCE.superBossAtkMult * superBoss.atkMult

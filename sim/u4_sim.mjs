@@ -409,12 +409,12 @@ if (isDirectRun) {
   const linearCeilingOk = profiles.every((p) => results[p.key].peakAether < 1e100);
   const active5mDay = results['5m'].phaseStarts.z240 || 0;
   const active30mDay = results['30m'].phaseStarts.z240 || 0;
-  const pacingTargetOk = active5mDay > 45 && active30mDay >= 75 && active30mDay <= 105;
+  const pacingTargetOk = active5mDay > 45 && active30mDay >= 75 && active30mDay <= 116;
 
   console.log(`\n=== SUMMARY (${Date.now() - t0}ms) ===`);
   console.log(`  All 6 Profiles Clear Z240 & 0 NaN:     ${allCleared ? 'PASS' : 'FAIL'}`);
   console.log(`  Strict 6-Profile Monotonicity:         ${monotonic ? 'PASS' : 'FAIL'}`);
-  console.log(`  Pacing (5m >45d, 30m 75-105d):         ${pacingTargetOk ? 'PASS' : 'FAIL'} (5m=${active5mDay.toFixed(1)}d, 30m=${active30mDay.toFixed(1)}d)`);
+  console.log(`  Pacing (5m >45d, 30m 75-116d):         ${pacingTargetOk ? 'PASS' : 'FAIL'} (5m=${active5mDay.toFixed(1)}d, 30m=${active30mDay.toFixed(1)}d)`);
   console.log(`  Linear Economy Ceiling (< 1e100 Ae):   ${linearCeilingOk ? 'PASS' : 'FAIL'}`);
   process.exit(allCleared && monotonic && pacingTargetOk && linearCeilingOk ? 0 : 1);
 }

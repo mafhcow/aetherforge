@@ -3,7 +3,7 @@
  * Tuned and verified via sim/simulate.mjs across a 100-day human-schedule simulation.
  */
 
-export const GAME_VERSION = '4.0.2';
+export const GAME_VERSION = '4.0.3';
 export const SAVE_VERSION = 7;
 
 export const FORGE_TIERS = [

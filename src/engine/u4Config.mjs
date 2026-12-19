@@ -52,8 +52,10 @@ export const U4_BALANCE = {
   enemyAtkGrowthMid: 1.15,     // Z101-160 fixed band
   enemyAtkGrowthLate: 1.365,   // Z161-240 fixed band
   bossHpMult: 5.5,
+  bossHpZoneGrowth: 1.0185,      // Smooth Z26-240 Boss HP ramp (~5.5x at Z1-25 -> ~283x at Z240)
   bossAtkMult: 1.90,
   superBossHpMult: 12.0,
+  superBossHpZoneGrowth: 1.0312, // Smooth Z41-240 Super-Boss HP ramp (~13.2x at Z20 -> ~8,408x at Z240)
   superBossAtkMult: 2.60,
 
   // Per-zone banked Axiom Shards (gentle fixed base, prevents last-zone swap)

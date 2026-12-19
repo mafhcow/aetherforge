@@ -4053,6 +4053,18 @@ test('Part 4 Spatial Minigames: Flux Manifold (13x13 DAG + Bridge + Inventory), 
   assert.equal(mfCycle.cellInCycle[7 * 13 + 6], 1, 'Directed cycle entry must be flagged in cellInCycle');
   assert.equal(mfCycle.cellFlow[7 * 13 + 6], 0, 'Directed cycle must remain unpowered');
 
+  // 1c. Boss & Super-Boss HP Zone-Scaling: Z240 Super-Boss HP factor >> Z20 Super-Boss HP factor (prevents 1-shot pushovers)
+  const sb20Mob = getU4EnemyStats(s, 20, 1).maxHp;
+  const sb20Boss = getU4EnemyStats(s, 20, 64).maxHp;
+  const sb240Mob = getU4EnemyStats(s, 240, 1).maxHp;
+  const sb240Boss = getU4EnemyStats(s, 240, 64).maxHp;
+  const sb20Ratio = sb20Boss / sb20Mob;
+  const sb240Ratio = sb240Boss / sb240Mob;
+  assert.ok(sb240Ratio > sb20Ratio * 100, `Expected Z240 Super-Boss HP factor (${sb240Ratio.toFixed(1)}x) >> Z20 (${sb20Ratio.toFixed(1)}x)`);
+  const reg25Ratio = getU4EnemyStats(s, 25, 36).maxHp / getU4EnemyStats(s, 25, 1).maxHp;
+  const reg239Ratio = getU4EnemyStats(s, 239, 36).maxHp / getU4EnemyStats(s, 239, 1).maxHp;
+  assert.ok(reg239Ratio > reg25Ratio * 20, `Expected Z239 Regular Boss HP factor (${reg239Ratio.toFixed(1)}x) >> Z25 (${reg25Ratio.toFixed(1)}x)`);
+
   // 2. Tessellation Vault: chamfered corner rejection, zero overlap, Cradle pocket synergy, O(1) live-vs-offline parity
   assert.equal(placeU4VaultPlate(s, 'bar_a', 0, 0, 0), false, 'Chamfered corner (0,0) must reject placement');
   assert.equal(placeU4VaultPlate(s, 'core_a', 1, 1, 0), true, 'Valid interior 2x2 Core placement');

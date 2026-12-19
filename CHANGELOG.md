@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.0.3] - 2026-12-18
+
+### Changed
+- **Part 4 Boss & Super-Boss HP Zone-Scaling (`src/engine/u4Config.mjs`, `src/engine/u4Engine.mjs`)**: Added smooth deterministic zone-scaled Boss (`bossHpZoneGrowth: 1.0185` past Z25: `5.5× → ~283×` base) and Super-Boss (`superBossHpZoneGrowth: 1.0312` past Z40: `12× → ~8,392×` base) HP ramps while keeping all anti-boss perks (`boss_lance`, `boss_tactics`, `barrier_breaker`) untouched so late-game Boss and Super-Boss encounters remain genuine multi-hit lethal fights, with synced Codex Wiki (`src/wiki/wikiData.mjs`) and 6-profile simulation benchmarks (`docs/BALANCE_AND_SIMULATION.md`, `sim/u4_sim.mjs`).
+
 ## [4.0.2] - 2026-12-18
 
 ### Fixed
@@ -372,7 +377,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v4.0.2...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v4.0.3...HEAD
+[4.0.3]: https://github.com/mafhcow/aetherforge/compare/v4.0.2...v4.0.3
 [4.0.2]: https://github.com/mafhcow/aetherforge/compare/v4.0.1...v4.0.2
 [4.0.1]: https://github.com/mafhcow/aetherforge/compare/v4.0.0...v4.0.1
 [4.0.0]: https://github.com/mafhcow/aetherforge/compare/v3.3.1...v4.0.0
