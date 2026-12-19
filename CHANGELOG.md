@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-18
+
+### Added
+- **Part 4 — The Axiom Citadel (Phases XXVII–XXXIV, Zones 1–240)**: Accessible freely from Day 1 via the 4-Continuum Switcher (`IV · Axiom`, zero save-version break — stays `AF7:`), introducing:
+  - **Pure Linear Economy & Square Zone Grids**: Strict linear `1 + k × lv` scaling across 36 progressive **Axiom Perks** (zero wall-breakers), 10 Linear Armaments, 6 Linear Chassis (`Mk.I–Mk.VI`), 10 Forge Tiers (`X1–X10`, `1.08×` per 25), `6×6` standard / `8×8` Super-Boss square zone grids with deterministic **Row-Clear Rewards**, `1.60/s` Attack Speed hard cap, `50%` Overkill Zone Ceiling (`C = 0.05 × SuperBosses`), 5 **Axiom Challenges** (sole source of Overkill Cells, max `5`), zero Anomaly Breach / zero Zone Skipping, and 6 lethal Boss Archetypes + 12 Named Super-Bosses (`Z20..Z240`).
+  - **Two Pure Spatial Minigames**: **The Flux Manifold** (`13×13` expanding concentric pipe-routing board from `(6,6)` Source to 10 Sinks across 16 pipe types with zero pipe/sink levelling, `AFM4:` blueprints) and **The Tessellation Vault** (chamfered octagonal `21 → 60`-cell rotation-only polyomino packing canvas with Floor Sockets, 18 Plates, edge synergies, linear Vault Blessings, and `AFV4:` blueprints).
+  - **Axiom Circuit Grid & 34-Phase Codex Wiki (`I–XXXIV`)**: 3-Regime Thermal Polarity (`4×4 → 7×7`, 15 spatial nodes, `AFG4:` blueprints), expanded the Codex Wiki to **34 Phases** (with auto-phase detection for Phases 27–34, 15 live `u4Config.mjs` reference tables, and 21 solver-verified `AFG4:` / `AFM4:` / `AFV4:` blueprints), and verified 6-profile pacing (`61.02d < 63.14d < 68.70d < 84.90d < 154.75d < 247.17d`, 0 anomalies, `Peak Aether < 1e45`).
+
+### Fixed
+- **Symmetric Sovereign Circuit Thermal Gauge**: Made the Part 3 Thermal Gauge range symmetric (`[-halfSpan, +halfSpan]` where `halfSpan = max(|thermalMin|, meltdownLimit + 2)`) in `src/ui/u3Renderers.mjs` so `0 Heat`, `.u3-tg-center`, and `#u3-tg-marker` align dead-center at `50.0%` while preserving symmetric Cryo/Pyro positioning and Meltdown red-zone visibility.
+
 ## [3.3.1] - 2026-12-17
 
 ### Fixed
@@ -349,7 +360,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v3.3.1...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v4.0.0...HEAD
+[4.0.0]: https://github.com/mafhcow/aetherforge/compare/v3.3.1...v4.0.0
 [3.3.1]: https://github.com/mafhcow/aetherforge/compare/v3.3.0...v3.3.1
 [3.3.0]: https://github.com/mafhcow/aetherforge/compare/v3.2.0...v3.3.0
 [3.2.0]: https://github.com/mafhcow/aetherforge/compare/v3.1.3...v3.2.0

@@ -12,6 +12,7 @@ import {
 } from './config.mjs';
 import { mergeU2WithDefaults } from './u2Engine.mjs';
 import { mergeU3WithDefaults } from './u3Engine.mjs';
+import { mergeU4WithDefaults } from './u4Engine.mjs';
 import { createInitialTelemetry, mergeTelemetryWithDefaults } from './telemetry.mjs';
 
 export function createInitialState(now = Date.now()) {
@@ -58,6 +59,7 @@ export function createInitialState(now = Date.now()) {
     u2: null,
     u2Legacy: null,
     u3: null,
+    u4: null,
     createdAt: now,
     lastTickAt: now,
     totalPlayTime: 0,
@@ -228,11 +230,12 @@ export function mergeWithDefaults(raw) {
     ...base,
     ...raw,
     version: SAVE_VERSION,
-    universe: raw.universe === 3 ? 3 : raw.universe === 2 ? 2 : 1,
+    universe: raw.universe === 4 ? 4 : raw.universe === 3 ? 3 : raw.universe === 2 ? 2 : 1,
     u1Legacy: raw.u1Legacy && typeof raw.u1Legacy === 'object' ? { ...raw.u1Legacy } : null,
     u2: raw.u2 && typeof raw.u2 === 'object' ? mergeU2WithDefaults(raw.u2) : null,
     u2Legacy: raw.u2Legacy && typeof raw.u2Legacy === 'object' ? { ...raw.u2Legacy } : null,
     u3: raw.u3 && typeof raw.u3 === 'object' ? mergeU3WithDefaults(raw.u3) : null,
+    u4: raw.u4 && typeof raw.u4 === 'object' ? mergeU4WithDefaults(raw.u4) : null,
     tiers: FORGE_TIERS.map((_, i) => ({
       amount: Number(raw.tiers?.[i]?.amount) || 0,
       bought: Number(raw.tiers?.[i]?.bought) || 0,

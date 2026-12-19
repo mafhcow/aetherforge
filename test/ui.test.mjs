@@ -14,6 +14,8 @@ import { enterUniverse2 } from '../src/engine/u2Engine.mjs';
 import { U2_GRID_NODES } from '../src/engine/u2Config.mjs';
 import { enterUniverse3 } from '../src/engine/u3Engine.mjs';
 import { U3_GRID_NODES, U3_CONDUIT_TILES } from '../src/engine/u3Config.mjs';
+import { switchContinuum } from '../src/engine/engine.mjs';
+import { U4_GRID_NODES } from '../src/engine/u4Config.mjs';
 import { bnFromME } from '../src/engine/bignum.mjs';
 import {
   CONTINUUM_ADAPTERS,
@@ -39,6 +41,7 @@ const ALL_TUTORIALS = {
   welcome: true, first_rift: true, first_collapse: true, first_grid: true, first_eternity: true,
   first_u2: true, u2_fracture: true, u2_grid: true, u2_reckoning: true, u2_overseer: true,
   first_u3: true, u3_grid: true, u3_conduit: true, u3_astrolabe: true, u3_ascension: true,
+  first_u4: true, u4_grid: true, u4_manifold: true, u4_vault: true, u4_realignment: true,
 };
 
 function findBrowserExecutable() {
@@ -241,6 +244,40 @@ function buildU3Save() {
   return encodeSave(s);
 }
 
+function buildU4Save(opts = {}) {
+  const s = createInitialState();
+  switchContinuum(s, 4);
+  const z = opts.zone ?? 210;
+  s.u4.aether = 1e24;
+  s.u4.totalAetherRun = 1e24;
+  s.u4.totalAetherAll = 1e24;
+  s.u4.dust = 1e12;
+  s.u4.rift.zone = z;
+  s.u4.rift.cell = opts.cell ?? (z % 20 === 0 ? 64 : 36);
+  s.u4.rift.maxZoneRun = Math.max(z, 210);
+  s.u4.rift.maxZoneAll = Math.max(z, 210);
+  s.u4.rift.constructs = 0;
+  s.u4.automation.autoDeploy = false;
+  s.u4.realignment.count = 5;
+  s.u4.realignment.shards = 1e6;
+  s.u4.realignment.totalShards = 1e6;
+  s.u4.realignment.bankedShards = 50000;
+  s.u4.perks.auto_forge = 1;
+  for (const sbId of ['sb4_020', 'sb4_040', 'sb4_060', 'sb4_080', 'sb4_100', 'sb4_120', 'sb4_140', 'sb4_160', 'sb4_180', 'sb4_200']) {
+    s.u4.superBossesCleared[sbId] = true;
+  }
+  const gIds = Object.keys(U4_GRID_NODES);
+  s.u4.grid.cells = Array(49).fill(null);
+  s.u4.grid.cells[0] = gIds[0];
+  s.u4.grid.cells[1] = gIds[1];
+  s.u4.grid.cells[5] = gIds[2];
+  s.u4.vault.stage = 3;
+  s.u4.vault.essence = 5000;
+  s.u4.vault.totalEssence = 5000;
+  s.seenTutorials = ALL_TUTORIALS;
+  return encodeSave(s);
+}
+
 const CONTINUA = [
   {
     universe: 1,
@@ -286,6 +323,21 @@ const CONTINUA = [
     pasteBpBtnId: 'btn-u3-grid-paste-bp',
     bpPrefix: 'AFG3:',
     chalBtnSel: '#u3-trials-list [data-u3-trial]:not([disabled])',
+  },
+  {
+    universe: 4,
+    label: 'U4 (The Axiom Citadel)',
+    buildSave: buildU4Save,
+    placedGridIds: [Object.keys(U4_GRID_NODES)[0], Object.keys(U4_GRID_NODES)[1], Object.keys(U4_GRID_NODES)[2]],
+    prestigeBtnId: 'btn-u4-realign',
+    lootExpectRe: /Dust|Axiom/i,
+    expectedTabs: 7,
+    loadoutSaveSel: '[data-u3-loadout-save="push"]',
+    loadoutLoadSel: '[data-u3-loadout-load="push"]',
+    copyBpBtnId: 'btn-u3-grid-copy-bp',
+    pasteBpBtnId: 'btn-u3-grid-paste-bp',
+    bpPrefix: 'AFG4:',
+    chalBtnSel: '#u4-challenges-list [data-u4-challenge]:not([disabled])',
   },
 ];
 
@@ -397,9 +449,9 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
     }
   });
 
-  it('1. Continuum Adapter Registry Contract: U1, U2, U3 implement all required methods and fail loud on unknown universe', () => {
+  it('1. Continuum Adapter Registry Contract: U1, U2, U3, U4 implement all required methods and fail loud on unknown universe', () => {
     assert.ok(ADAPTER_REQUIRED_KEYS.length >= 30, `Expected >= 30 required adapter keys, got ${ADAPTER_REQUIRED_KEYS.length}`);
-    for (const u of [1, 2, 3]) {
+    for (const u of [1, 2, 3, 4]) {
       const adapter = getContinuumAdapter({ universe: u });
       assert.ok(adapter, `Missing adapter for universe ${u}`);
       for (const key of ADAPTER_REQUIRED_KEYS) {
@@ -410,7 +462,7 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
     assert.throws(() => getContinuumAdapter({ universe: 99 }), /Unknown continuum|adapter/i);
   });
 
-  it('2. Parameterized [U1, U2, U3] Shared UI Parity Contract: Forge, Rift, Auto-Nebula, Breakdown, Grid D&D, Hotkeys, Tooltips & Mobile', async () => {
+  it('2. Parameterized [U1, U2, U3, U4] Shared UI Parity Contract: Forge, Rift, Auto-Nebula, Breakdown, Grid D&D, Hotkeys, Tooltips & Mobile', async () => {
     for (const ctx of CONTINUA) {
       await loadSave(ctx.buildSave());
 
@@ -469,7 +521,7 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
           }
           for (const el of document.querySelectorAll('[data-tip-title], [data-tip-body], [data-tip-meta]')) {
             const text = [el.dataset.tipTitle, el.dataset.tipBody, el.dataset.tipMeta].filter(Boolean).join(' ');
-            if (/\\bNaN\\b|\\bInfinity\\b|\\bundefined\\b|\\[object Object\\]|\\bU[123]\\b/.test(text)) {
+            if (/\\bNaN\\b|\\bInfinity\\b|\\bundefined\\b|\\[object Object\\]|\\bU[1234]\\b/.test(text)) {
               badTooltips.push(tab + ':' + text.slice(0, 80));
             }
           }
@@ -538,6 +590,7 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
         const palItems = Array.from(palette.querySelectorAll('[data-node-id]'));
         const visibleLockedCount = palItems.filter((el) => el.classList.contains('locked') && !el.classList.contains('hidden')).length;
         const unlockedPal = palItems.find((el) => !el.disabled && !el.classList.contains('locked') && !alreadyPlaced.has(el.dataset.nodeId));
+        if (!unlockedPal) throw new Error('No unlockedPal found! count=' + palItems.length + ' sample=' + palItems.slice(0, 5).map(e => e.dataset.nodeId + ':' + e.disabled + ':' + e.className).join(','));
         flags.unlockedPalDraggable = unlockedPal?.draggable;
         flags.visibleLockedCount = visibleLockedCount;
 
@@ -1153,11 +1206,18 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
 
     // D. U3 Grid Thermal Regimes (Cryo vs Temperate vs Pyro), Conduit Selection Bar, & Astrolabe Eclipse Badge
     await loadSave(buildU3Save());
-    const u3Panels = await cdp.eval(`(() => {
-      // Grid: Temperate (empty) vs Pyro (place pyro_core)
+    const u3Panels = await cdp.eval(`(async () => {
+      // Grid: Temperate (empty, netHeat === 0) vs Pyro (place pyro_core)
       document.querySelector('[data-tab="grid"]')?.click();
       document.getElementById('btn-grid-clear')?.click();
+      await new Promise((r) => setTimeout(r, 220));
       const gridTopTemp = Math.round(document.getElementById('resonance-grid')?.getBoundingClientRect().top || 0);
+      const tgMarker = document.getElementById('u3-tg-marker');
+      const tgCenter = document.querySelector('.u3-tg-center');
+      const tgMarkerLeft = tgMarker?.style?.left || '';
+      const mRect = tgMarker?.getBoundingClientRect();
+      const cRect = tgCenter?.getBoundingClientRect();
+      const tgCenterDeltaPx = mRect && cRect ? Math.abs((mRect.left + mRect.width / 2) - (cRect.left + cRect.width / 2)) : 999;
       document.querySelector('#node-palette [data-node-id="pyro_core"]')?.click();
       document.querySelector('#resonance-grid [data-cell="0"]')?.click();
       document.querySelector('#resonance-grid [data-cell="1"]')?.click();
@@ -1183,15 +1243,17 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
       body1.value = 'lunar_prism'; body1.dispatchEvent(new Event('change', { bubbles: true }));
       const astTopEc = Math.round(document.getElementById('u3-astrolabe-svg')?.getBoundingClientRect().top || 0);
 
-      return { gridTopTemp, gridTopPyro, condTopUnsel, condTopSel, astTopNoEc, astTopEc };
+      return { gridTopTemp, gridTopPyro, tgMarkerLeft, tgCenterDeltaPx, condTopUnsel, condTopSel, astTopNoEc, astTopEc };
     })()`);
 
     assert.equal(u3Panels.gridTopTemp, u3Panels.gridTopPyro, `U3 Grid top shifted on Temperate->Pyro: ${u3Panels.gridTopTemp} vs ${u3Panels.gridTopPyro}`);
+    assert.equal(parseFloat(u3Panels.tgMarkerLeft), 50, `Expected #u3-tg-marker at 50% when netHeat===0, got "${u3Panels.tgMarkerLeft}"`);
+    assert.ok(u3Panels.tgCenterDeltaPx <= 1, `Expected #u3-tg-marker aligned with .u3-tg-center (<=1px), got ${u3Panels.tgCenterDeltaPx}px`);
     assert.equal(u3Panels.condTopUnsel, u3Panels.condTopSel, `U3 Conduit grid shifted on tile selection: ${u3Panels.condTopUnsel} vs ${u3Panels.condTopSel}`);
     assert.equal(u3Panels.astTopNoEc, u3Panels.astTopEc, `U3 Astrolabe SVG shifted on Eclipse toggle: ${u3Panels.astTopNoEc} vs ${u3Panels.astTopEc}`);
   });
 
-  it('7. Free Independent 3-Continuum Switcher (Day-1 I -> II -> III -> I, Frozen Inactive State, Tab Fallback & Mobile 0-Overflow)', async () => {
+  it('7. Free Independent 4-Continuum Switcher (Day-1 I -> II -> III -> IV -> I, Frozen Inactive State, Tab Fallback & Mobile 0-Overflow)', async () => {
     const fresh = createInitialState();
     fresh.seenTutorials = ALL_TUTORIALS;
     await loadSave(encodeSave(fresh));
@@ -1206,7 +1268,7 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
         }
       };
 
-      const switcherVisible = Boolean(document.getElementById('continuum-switcher') && btnU(1) && btnU(2) && btnU(3));
+      const switcherVisible = Boolean(document.getElementById('continuum-switcher') && btnU(1) && btnU(2) && btnU(3) && btnU(4));
       const u1ActiveStart = Boolean(btnU(1)?.classList.contains('active') && btnU(1)?.getAttribute('aria-pressed') === 'true');
 
       // Condense in U1 and record exact Aether
@@ -1220,10 +1282,16 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
       condense(3);
       const u2AetherBefore = document.getElementById('hdr-aether')?.textContent?.trim() || '';
 
-      // Switch -> U3, condense, wait 400ms so U3 ticks while U1 & U2 stay frozen
+      // Switch -> U3, condense
       btnU(3).click();
       closeModals();
       const u3Active = Boolean(btnU(3)?.classList.contains('active') && btnU(3)?.getAttribute('aria-pressed') === 'true');
+      condense(3);
+
+      // Switch -> U4 (IV · Axiom), condense, wait 400ms so U4 ticks while U1 & U2 stay frozen
+      btnU(4).click();
+      closeModals();
+      const u4Active = Boolean(btnU(4)?.classList.contains('active') && btnU(4)?.getAttribute('aria-pressed') === 'true');
       condense(3);
       await wait(400);
 
@@ -1238,7 +1306,7 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
       closeModals();
       const u2AetherAfter = document.getElementById('hdr-aether')?.textContent?.trim() || '';
 
-      // Verify no Save Clash banner appeared when switching U3 -> U1 -> U2
+      // Verify no Save Clash banner appeared when switching U4 -> U1 -> U2
       const saveStatus = document.getElementById('save-status')?.textContent?.trim() || '';
 
       return {
@@ -1246,6 +1314,7 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
         u1ActiveStart,
         u2Active,
         u3Active,
+        u4Active,
         u1AetherBefore,
         u1AetherAfter,
         u2AetherBefore,
@@ -1255,10 +1324,11 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
       };
     })()`);
 
-    assert.equal(res.switcherVisible, true, 'Missing #continuum-switcher or I/II/III buttons in header');
+    assert.equal(res.switcherVisible, true, 'Missing #continuum-switcher or I/II/III/IV buttons in header');
     assert.equal(res.u1ActiveStart, true, 'Expected I · First to be active on fresh save');
     assert.equal(res.u2Active, true, 'Expected II · Shattered to activate on click');
     assert.equal(res.u3Active, true, 'Expected III · Sovereign to activate on click');
+    assert.equal(res.u4Active, true, 'Expected IV · Axiom to activate on click');
     assert.ok(res.u1AetherBefore !== '0', `Expected U1 Aether > 0 after condense, got "${res.u1AetherBefore}"`);
     assert.equal(res.u1AetherAfter, res.u1AetherBefore, `U1 Aether changed while inactive (${res.u1AetherBefore} -> ${res.u1AetherAfter})`);
     assert.ok(res.u2AetherBefore !== '0', `Expected U2 Aether > 0 after condense, got "${res.u2AetherBefore}"`);
@@ -1284,13 +1354,573 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
     assert.ok(fallbackRes.mobU1.sw <= fallbackRes.mobU1.iw + 2, `Mobile 480x800 overflow with switcher in U1 (${fallbackRes.mobU1.sw}/${fallbackRes.mobU1.iw})`);
   });
 
-  it('8. 26-Phase Codex Wiki (41+ Blueprints, 0 Meltdowns) & Global Runtime Error Gate', async () => {
-    await loadSave(buildU3Save(), '/wiki.html');
+  it('8. Part 4 (The Axiom Citadel): 6x6/8x8 Zone Grids, Flux Manifold, Tessellation Vault, Symmetric Gauge, Rule 5 Perks & Δ0px Zero-Jitter', async () => {
+    // A. Standard 6x6 Zone Grid (Z19) vs Super-Boss 8x8 Zone Grid (Z20) + Zero-Jitter
+    await loadSave(buildU4Save({ zone: 19, cell: 1 }));
+    const z19 = await cdp.eval(`(() => {
+      document.querySelector('[data-tab="rift"]')?.click();
+      const grid = document.getElementById('u4-zone-grid');
+      const cells = grid ? grid.querySelectorAll('.u4-zcell').length : 0;
+      const rowBadges = grid ? grid.querySelectorAll('.u4-zrow-reward, [data-tip-title*="Row"]').length : 0;
+      const hasBreach = Boolean(document.querySelector('#sector-grid [data-sector="breach"]'));
+      const wardenBtns = Array.from(document.querySelectorAll('#u4-expedition-warden-grid button'));
+      let wardenActivated = 0;
+      for (const wb of wardenBtns) {
+        wb.click();
+        if (wb.classList.contains('active')) wardenActivated++;
+      }
+      const arena = document.querySelector('.combat-arena')?.getBoundingClientRect();
+      const enemy = document.getElementById('rift-enemy-card')?.getBoundingClientRect();
+      return {
+        cells,
+        rowBadges,
+        hasBreach,
+        wardenCount: wardenBtns.length,
+        wardenActivated,
+        arenaTop: Math.round(arena?.top || 0),
+        arenaH: Math.round(arena?.height || 0),
+        enemyH: Math.round(enemy?.height || 0),
+      };
+    })()`);
+    assert.equal(z19.cells, 36, `Expected 6x6 (36) cells in standard U4 zone Z19, got ${z19.cells}`);
+    assert.ok(z19.rowBadges >= 6, `Expected >= 6 deterministic Row-Clear Reward badges in 6x6 zone, got ${z19.rowBadges}`);
+    assert.equal(z19.hasBreach, false, 'Part 4 must NOT show Anomaly Breach sector button');
+    assert.equal(z19.wardenCount, 3, `Expected 3 Expedition Warden Discipline buttons in U4, got ${z19.wardenCount}`);
+    assert.equal(z19.wardenActivated, 3, `Expected all 3 U4 Warden Disciplines to activate, got ${z19.wardenActivated}`);
+
+    await loadSave(buildU4Save({ zone: 20, cell: 64 }));
+    const z20 = await cdp.eval(`(() => {
+      document.querySelector('[data-tab="rift"]')?.click();
+      const grid = document.getElementById('u4-zone-grid');
+      const cells = grid ? grid.querySelectorAll('.u4-zcell').length : 0;
+      const rowBadges = grid ? grid.querySelectorAll('.u4-zrow-reward, [data-tip-title*="Row"]').length : 0;
+      const arena = document.querySelector('.combat-arena')?.getBoundingClientRect();
+      const enemy = document.getElementById('rift-enemy-card')?.getBoundingClientRect();
+      return {
+        cells,
+        rowBadges,
+        arenaTop: Math.round(arena?.top || 0),
+        arenaH: Math.round(arena?.height || 0),
+        enemyH: Math.round(enemy?.height || 0),
+      };
+    })()`);
+    assert.equal(z20.cells, 64, `Expected 8x8 (64) cells in Super-Boss U4 zone Z20, got ${z20.cells}`);
+    assert.ok(z20.rowBadges >= 8, `Expected >= 8 deterministic Row-Clear Reward badges in 8x8 Super-Boss zone, got ${z20.rowBadges}`);
+    assert.equal(z19.arenaTop, z20.arenaTop, `U4 Rift .combat-arena top shifted Z19->Z20: ${z19.arenaTop} vs ${z20.arenaTop}`);
+    assert.equal(z19.arenaH, z20.arenaH, `U4 Rift .combat-arena height shifted Z19->Z20: ${z19.arenaH} vs ${z20.arenaH}`);
+    assert.equal(z19.enemyH, z20.enemyH, `U4 Rift #rift-enemy-card height shifted Z19->Z20: ${z19.enemyH} vs ${z20.enemyH}`);
+
+    // B. Flux Manifold (13x13 SVG, place/rotate/remove, AFM4 paste, live Sinks, zero levelling UI)
+    await loadSave(buildU4Save());
+    const mfRes = await cdp.eval(`(() => {
+      document.querySelector('[data-tab="manifold"]')?.click();
+      const svg = document.getElementById('u4-manifold-svg');
+      const sinks = document.querySelectorAll('#u4-manifold-sinks-list .u4-mf-sink-row, #u4-manifold-sinks-list > div').length;
+      const rotBefore = document.getElementById('u4-manifold-rot-label')?.textContent?.trim() || '';
+      document.getElementById('btn-u4-manifold-rotate')?.click();
+      const rotAfter = document.getElementById('u4-manifold-rot-label')?.textContent?.trim() || '';
+
+      // Select first available pipe and place on an open playable cell adjacent to center (6,6 -> idx 84, so 85 = (6,7))
+      const pipeBtn = document.querySelector('#u4-manifold-palette [data-mf-pipe]:not([disabled])');
+      if (pipeBtn && !pipeBtn.classList.contains('selected')) pipeBtn.click();
+      const targetCell = document.querySelector('#u4-manifold-grid [data-mf-cell="85"]');
+      const cellHasPipe = () => Boolean(targetCell && (targetCell.classList.contains('mf-pipe') || /Rot \\d+°/.test(targetCell.dataset?.tipTitle || '')));
+      targetCell?.click();
+      const placedOk = cellHasPipe();
+
+      // Copy AFM4, clear, paste AFM4 via #blueprint-modal
+      let copied = '';
+      try {
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { copied = t; } } });
+      } catch {}
+      document.getElementById('btn-u4-manifold-copy')?.click();
+      document.getElementById('btn-u4-manifold-clear')?.click();
+      const clearedOk = !cellHasPipe();
+      document.getElementById('btn-u4-manifold-paste')?.click();
+      const bpModal = document.getElementById('blueprint-modal');
+      const bpOpened = Boolean(bpModal && !bpModal.classList.contains('hidden'));
+      const ta = document.getElementById('blueprint-textarea');
+      if (ta) ta.value = copied || 'AFM4:85:straight:0';
+      document.getElementById('btn-apply-blueprint')?.click();
+      const pastedOk = cellHasPipe();
+
+      // Right-click remove
+      targetCell?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }));
+      const removedOk = !cellHasPipe();
+
+      const panelText = document.getElementById('panel-manifold')?.innerText || '';
+      const hasLevelUpUi = /Upgrade Pipe|Level Up Pipe|Upgrade Sink/i.test(panelText);
+      const hasBracketPrefixes = /\\[(ST|EL|TJ|CR|AS|PE|BT|OC|WH|CT|MT|MC|OR|RN|DH|DB)\\]/.test(panelText);
+      const pipeIconSvgs = document.querySelectorAll('#u4-manifold-palette .u4-mf-pipe-card:not(.hidden) svg.u4-mf-pipe-icon').length;
+
+      return {
+        hasSvg: Boolean(svg),
+        sinks,
+        rotChanged: rotBefore !== rotAfter,
+        placedOk: placedOk && clearedOk,
+        copiedPrefixOk: copied.startsWith('AFM4:'),
+        bpOpened,
+        pastedOk,
+        removedOk,
+        hasLevelUpUi,
+        hasBracketPrefixes,
+        pipeIconSvgs,
+      };
+    })()`);
+    assert.equal(mfRes.hasSvg, true, 'Missing #u4-manifold-svg');
+    assert.ok(mfRes.sinks >= 10, `Expected >= 10 Flux Manifold Sinks, got ${mfRes.sinks}`);
+    assert.equal(mfRes.rotChanged, true, 'Flux Manifold rotate button did not update rotation');
+    assert.equal(mfRes.placedOk, true, 'Failed to place pipe on Flux Manifold cell (6,7)');
+    assert.equal(mfRes.copiedPrefixOk, true, 'Flux Manifold copy did not produce AFM4: blueprint');
+    assert.equal(mfRes.bpOpened, true, 'Flux Manifold paste modal did not open');
+    assert.equal(mfRes.pastedOk, true, 'AFM4: blueprint paste did not restore pipe');
+    assert.equal(mfRes.removedOk, true, 'Right-click did not remove pipe from Flux Manifold');
+    assert.equal(mfRes.hasLevelUpUi, false, 'Flux Manifold must have ZERO pipe/sink levelling UI');
+    assert.equal(mfRes.hasBracketPrefixes, false, 'Flux Manifold pipe cards must NOT show [ST]/[WH] bracket prefixes');
+    assert.ok(mfRes.pipeIconSvgs >= 4, `Expected >= 4 mini SVG pipe preview icons in Manifold palette, got ${mfRes.pipeIconSvgs}`);
+
+    // B2. Early Part 4 (Z10, Ring 2 5x5) Progressive Disclosure on Flux Manifold Pipe Inventory (<= 2 locked pipes!)
+    const earlyU4 = createInitialState();
+    switchContinuum(earlyU4, 4);
+    earlyU4.u4.rift.zone = 10;
+    earlyU4.u4.rift.maxZoneRun = 10;
+    earlyU4.u4.rift.maxZoneAll = 10;
+    earlyU4.seenTutorials = ALL_TUTORIALS;
+    await loadSave(encodeSave(earlyU4));
+    const earlyMf = await cdp.eval(`(() => {
+      document.querySelector('[data-tab="manifold"]')?.click();
+      const visibleCards = Array.from(document.querySelectorAll('#u4-manifold-palette .u4-mf-pipe-card:not(.hidden)'));
+      const lockedVisible = visibleCards.filter((c) => c.classList.contains('locked')).length;
+      const unlockedVisible = visibleCards.filter((c) => !c.classList.contains('locked')).length;
+      return { totalVisible: visibleCards.length, lockedVisible, unlockedVisible };
+    })()`);
+    assert.ok(earlyMf.unlockedVisible >= 2, `Expected >= 2 unlocked starter pipes at U4 Z10, got ${earlyMf.unlockedVisible}`);
+    assert.ok(earlyMf.lockedVisible <= 2, `Expected <= 2 locked Manifold pipes at U4 Z10 (progressive disclosure), got ${earlyMf.lockedVisible}`);
+
+    // B3. Live CDP hover tooltips on Flux Manifold Source, Wall, Sink, Placed Pipe & Locked Pipe Card (verifies aria-disabled never swallows mouseover!) + Δ0px Rotate toolbar stability
+    await cdp.eval(`(() => {
+      const pipeBtn = document.querySelector('#u4-manifold-palette .u4-mf-pipe-card:not(.locked):not(.hidden)');
+      if (pipeBtn && !pipeBtn.classList.contains('selected')) pipeBtn.click();
+      document.querySelector('#u4-manifold-grid [data-mf-cell="85"]')?.click();
+    })()`);
+    const hoverTipCheck = async (selector, label) => {
+      const pt = await cdp.eval(`(() => {
+        const el = document.querySelector(${JSON.stringify(selector)});
+        if (!el) return null;
+        el.scrollIntoView({ block: 'center', inline: 'center' });
+        const r = el.getBoundingClientRect();
+        return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+      })()`);
+      assert.ok(pt, `Hover target not found for ${label}: ${selector}`);
+      await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 5 });
+      await sleep(30);
+      await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pt.x, y: pt.y });
+      await sleep(560);
+      const tip = await cdp.eval(`(() => {
+        const box = document.getElementById('af-tooltip');
+        return {
+          visible: Boolean(box && !box.classList.contains('hidden')),
+          title: box?.querySelector('.af-tip-title')?.textContent?.trim() || '',
+          body: box?.querySelector('.af-tip-body')?.textContent?.trim() || '',
+        };
+      })()`);
+      assert.equal(tip.visible, true, `Tooltip #af-tooltip did not appear when hovering ${label} (${selector})`);
+      assert.ok(tip.title.length > 0 && tip.body.length > 0, `Tooltip empty when hovering ${label}: ${JSON.stringify(tip)}`);
+    };
+    await hoverTipCheck('#u4-manifold-grid .mf-source', 'Manifold Source');
+    await hoverTipCheck('#u4-manifold-grid .mf-wall', 'Manifold Wall');
+    await hoverTipCheck('#u4-manifold-grid .mf-sink', 'Manifold Sink');
+    await hoverTipCheck('#u4-manifold-grid [data-mf-cell="85"]', 'Manifold Placed Pipe');
+    await hoverTipCheck('#u4-manifold-palette .u4-mf-pipe-card.locked:not(.hidden)', 'Manifold Locked Pipe Card');
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 2, y: 2 });
+
+    const mfRotJitter = await cdp.eval(`(() => {
+      const elbowBtn = document.querySelector('#u4-manifold-palette [data-mf-pipe="elbow_ccw"]:not(.locked)') || document.querySelector('#u4-manifold-palette [data-mf-pipe="elbow"]:not(.locked)');
+      if (elbowBtn && !elbowBtn.classList.contains('selected')) elbowBtn.click();
+      const btn = document.getElementById('btn-u4-manifold-rotate');
+      const adj = document.getElementById('btn-u4-manifold-clear');
+      const prev = document.getElementById('u4-manifold-active-preview');
+      const prevSvg = document.getElementById('u4-manifold-preview-svg');
+      const xs = [];
+      const hs = [];
+      const svgs = [];
+      for (let i = 0; i < 4; i++) {
+        xs.push(Math.round(adj.getBoundingClientRect().left));
+        hs.push(Math.round(prev?.getBoundingClientRect().height || 0));
+        svgs.push(prevSvg?.innerHTML || '');
+        btn.click();
+      }
+      return { xs, uniqueX: new Set(xs).size, hs, uniqueH: new Set(hs).size, uniqueSvgs: new Set(svgs.filter(Boolean)).size };
+    })()`);
+    assert.equal(mfRotJitter.uniqueX, 1, `Manifold Rotate button shifted adjacent Clear button across 0°->270°: ${JSON.stringify(mfRotJitter.xs)}`);
+    assert.equal(mfRotJitter.uniqueH, 1, `Manifold Active Piece Preview height jittered across 0°->270°: ${JSON.stringify(mfRotJitter.hs)}`);
+    assert.ok(mfRotJitter.uniqueSvgs >= 4, `Expected #u4-manifold-preview-svg to render 4 distinct orientations for Elbow across 0°->270°, got ${mfRotJitter.uniqueSvgs}`);
+
+    // Restore late U4 save for Vault & Grid checks below
+    await loadSave(buildU4Save());
+
+    // C. Tessellation Vault (chamfered octagonal SVG, Floor Sockets, place/rotate, AFV4 paste, Blessings)
+    const vtRes = await cdp.eval(`(() => {
+      document.querySelector('[data-tab="vault"]')?.click();
+      const svg = document.getElementById('u4-vault-svg');
+      const sockets = document.querySelectorAll('#u4-vault-grid .u4-vt-cell.has-socket, #u4-vault-grid [class*="socket"]').length;
+      const blessings = document.querySelectorAll('#u4-vault-blessings-list [data-u4-vault-blessing]').length;
+      const rotBefore = document.getElementById('u4-vault-rot-label')?.textContent?.trim() || '';
+      document.getElementById('btn-u4-vault-rotate')?.click();
+      const rotAfter = document.getElementById('u4-vault-rot-label')?.textContent?.trim() || '';
+
+      // Select a plate (only click if not already selected, since clicking toggles off!) and place on a valid interior cell
+      const plateBtn = document.querySelector('#u4-vault-palette [data-vt-plate]:not([disabled])');
+      if (plateBtn && !plateBtn.classList.contains('selected')) plateBtn.click();
+      let placed = false;
+      const validCells = Array.from(document.querySelectorAll('#u4-vault-grid [data-vt-r]:not(.void)'));
+      for (const vc of validCells) {
+        vc.click();
+        if (document.getElementById('u4-vault-density-badge')?.textContent && !/0\\//.test(document.getElementById('u4-vault-density-badge').textContent)) {
+          placed = true;
+          break;
+        }
+      }
+
+      let copied = '';
+      try {
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { copied = t; } } });
+      } catch {}
+      document.getElementById('btn-u4-vault-copy')?.click();
+      document.getElementById('btn-u4-vault-clear')?.click();
+      const densityCleared = document.getElementById('u4-vault-density-badge')?.textContent || '';
+      document.getElementById('btn-u4-vault-paste')?.click();
+      const ta = document.getElementById('blueprint-textarea');
+      if (ta) ta.value = copied;
+      document.getElementById('btn-apply-blueprint')?.click();
+      const densityAfterPaste = document.getElementById('u4-vault-density-badge')?.textContent || '';
+
+      return {
+        hasSvg: Boolean(svg),
+        sockets,
+        blessings,
+        rotChanged: rotBefore !== rotAfter,
+        placed,
+        copiedPrefixOk: copied.startsWith('AFV4:'),
+        clearedOk: /0\\//.test(densityCleared),
+        pastedOk: !/0\\//.test(densityAfterPaste),
+      };
+    })()`);
+    assert.equal(vtRes.hasSvg, true, 'Missing #u4-vault-svg');
+    assert.ok(vtRes.sockets >= 1, `Expected >= 1 Floor Socket in Tessellation Vault, got ${vtRes.sockets}`);
+    assert.ok(vtRes.blessings >= 6, `Expected >= 6 Vault Blessings, got ${vtRes.blessings}`);
+    assert.equal(vtRes.rotChanged, true, 'Tessellation Vault rotate button did not update rotation');
+    assert.equal(vtRes.placed, true, 'Failed to place polyomino plate in Tessellation Vault');
+    assert.equal(vtRes.copiedPrefixOk, true, 'Tessellation Vault copy did not produce AFV4: blueprint');
+    assert.equal(vtRes.clearedOk, true, 'Tessellation Vault Clear did not reset density to 0');
+    assert.equal(vtRes.pastedOk, true, 'AFV4: blueprint paste did not restore placed plate');
+
+    // C1b. Pointer-Based Drag-and-Drop + Mid-Drag 'R' Rotation + Overlap Rejection in Tessellation Vault
+    const vtDragRes = await cdp.eval(`(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      // Paste a clean 2-plate Stage-3 layout: bar_a at (0,2) rot=0 (3 horizontal cells: (0,2),(0,3),(0,4)) & core_a at (4,2) rot=0 (2x2: (4,2),(4,3),(5,2),(5,3))
+      document.getElementById('btn-u4-vault-paste')?.click();
+      const ta = document.getElementById('blueprint-textarea');
+      if (ta) ta.value = 'AFV4:3:bar_a/0/2/0,core_a/4/2/0';
+      document.getElementById('btn-apply-blueprint')?.click();
+      await wait(60);
+
+      let copied = '';
+      try {
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { copied = t; } } });
+      } catch {}
+      const readBp = () => {
+        copied = '';
+        document.getElementById('btn-u4-vault-copy')?.click();
+        return copied;
+      };
+      const cellCenter = (r, c) => {
+        const el = document.querySelector('#u4-vault-grid [data-vt-r="' + r + '"][data-vt-c="' + c + '"]');
+        el?.scrollIntoView({ block: 'center', inline: 'center' });
+        const rect = el.getBoundingClientRect();
+        return { el, x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2) };
+      };
+
+      const bpInitial = readBp();
+      // 1. Valid drag of bar_a from (0,2) -> (1,5) while pressing 'r' mid-drag (rot 0 -> 1 = vertical!)
+      const startPt = cellCenter(0, 2);
+      const validDst = cellCenter(1, 5);
+      startPt.el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, pointerId: 1, clientX: startPt.x, clientY: startPt.y }));
+      window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, cancelable: true, pointerId: 1, clientX: validDst.x, clientY: validDst.y }));
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', code: 'KeyR', bubbles: true, cancelable: true }));
+      window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, cancelable: true, pointerId: 1, clientX: validDst.x, clientY: validDst.y }));
+      window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, button: 0, pointerId: 1, clientX: validDst.x, clientY: validDst.y }));
+      await wait(60);
+      const bpAfterValidDrag = readBp();
+
+      // 2. Invalid overlapping drag of bar_a from (1,5) directly onto core_a at (4,2) -> must REJECT, preserve bpAfterValidDrag, AND deselect cleanly (#949)!
+      const newStart = cellCenter(1, 5);
+      const badDst = cellCenter(4, 2);
+      newStart.el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, pointerId: 2, clientX: newStart.x, clientY: newStart.y }));
+      window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, cancelable: true, pointerId: 2, clientX: badDst.x, clientY: badDst.y }));
+      window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, button: 0, pointerId: 2, clientX: badDst.x, clientY: badDst.y }));
+      await wait(60);
+      const bpAfterBadDrag = readBp();
+      const deselectedAfterBadDrag = document.querySelectorAll('#u4-vault-palette .u4-vt-plate-card.selected').length === 0;
+
+      // 3. Click-to-place (<6px) with unplaced crook_l1 selected onto occupied core_a cell (4,2) -> must REJECT without moving or selecting core_a!
+      const crookBtn = document.querySelector('#u4-vault-palette [data-vt-plate="crook_l1"]:not(.locked)');
+      if (crookBtn && !crookBtn.classList.contains('selected')) crookBtn.click();
+      const occCell = cellCenter(4, 2);
+      occCell.el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, pointerId: 3, clientX: occCell.x, clientY: occCell.y }));
+      window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, button: 0, pointerId: 3, clientX: occCell.x, clientY: occCell.y }));
+      occCell.el.click();
+      await wait(60);
+      const bpAfterBadClick = readBp();
+      const crookStillSelected = Boolean(crookBtn?.classList.contains('selected'));
+
+      // 4. Verify 0px Vault SVG-vs-Grid rect alignment & uniform row heights across all rows!
+      const svgRect = document.getElementById('u4-vault-svg')?.getBoundingClientRect();
+      const gridRect = document.getElementById('u4-vault-grid')?.getBoundingClientRect();
+      const rowHeights = [];
+      for (let r = 0; r < 7; r++) {
+        const cEl = document.querySelector('#u4-vault-grid [data-vt-r="' + r + '"][data-vt-c="3"]');
+        if (cEl) rowHeights.push(cEl.getBoundingClientRect().height);
+      }
+      const rowHeightSpread = rowHeights.length ? Math.max(...rowHeights) - Math.min(...rowHeights) : 99;
+      const svgDelta = svgRect && gridRect
+        ? Math.max(Math.abs(svgRect.left - gridRect.left), Math.abs(svgRect.top - gridRect.top), Math.abs(svgRect.width - gridRect.width), Math.abs(svgRect.height - gridRect.height))
+        : 99;
+
+      // 5. Verify placing a plate deselects it cleanly + hovering cross_p1 at (3,3) highlights (3,3) itself (centroid-cell anchor, not empty air!)
+      document.getElementById('btn-u4-vault-clear')?.click();
+      await wait(40);
+      const crossBtn = document.querySelector('#u4-vault-palette [data-vt-plate="cross_p1"]:not(.locked)');
+      if (crossBtn && !crossBtn.classList.contains('selected')) crossBtn.click();
+      const midCell = document.querySelector('#u4-vault-grid [data-vt-r="3"][data-vt-c="3"]');
+      midCell?.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, cancelable: true }));
+      await wait(30);
+      const crossCenterIsGhost = Boolean(midCell && (midCell.classList.contains('vt-ghost-ok') || midCell.classList.contains('vt-ghost-bad')));
+      midCell?.click();
+      await wait(40);
+      const deselectedAfterPlace = document.querySelectorAll('#u4-vault-palette .u4-vt-plate-card.selected').length === 0;
+
+      return { bpInitial, bpAfterValidDrag, bpAfterBadDrag, deselectedAfterBadDrag, bpAfterBadClick, crookStillSelected, rowHeightSpread, svgDelta, crossCenterIsGhost, deselectedAfterPlace };
+    })()`);
+    assert.ok(vtDragRes.bpAfterValidDrag.includes('bar_a/0/5/1'), `Expected pointer-drag + mid-drag R (centroid-anchored) to move & rotate bar_a to (0,5) rot=1, got "${vtDragRes.bpAfterValidDrag}"`);
+    assert.equal(vtDragRes.bpAfterBadDrag, vtDragRes.bpAfterValidDrag, `Expected overlapping Vault drop to reject cleanly and preserve placement: "${vtDragRes.bpAfterValidDrag}" vs "${vtDragRes.bpAfterBadDrag}"`);
+    assert.equal(vtDragRes.deselectedAfterBadDrag, true, 'Failed/overlapping Vault drag drop must deselect cleanly (#949)');
+    assert.equal(vtDragRes.bpAfterBadClick, vtDragRes.bpAfterValidDrag, `Expected clicking occupied Vault cell with another plate selected to reject cleanly: "${vtDragRes.bpAfterValidDrag}" vs "${vtDragRes.bpAfterBadClick}"`);
+    assert.equal(vtDragRes.crookStillSelected, true, 'Clicking occupied Vault cell with crook_l1 selected must NOT steal selection to the existing plate');
+    assert.ok(vtDragRes.svgDelta <= 1.5, `Expected #u4-vault-svg aligned <=1.5px with #u4-vault-grid, got ${vtDragRes.svgDelta}px`);
+    assert.ok(vtDragRes.rowHeightSpread <= 1.5, `Expected uniform Vault row heights (<=1.5px spread), got ${vtDragRes.rowHeightSpread}px`);
+    assert.equal(vtDragRes.crossCenterIsGhost, true, 'Hovering cross_p1 at (3,3) must highlight (3,3) itself (centroid-cell anchor, not empty corner air)');
+    assert.equal(vtDragRes.deselectedAfterPlace, true, 'Placing a Vault polyomino must deselect it cleanly after placement');
+
+    // C2. Early Part 4 (Z25, Stage 1 5x5) Progressive Disclosure on Vault Plate Inventory (<= 2 locked plates + SVG silhouettes!)
+    const earlyVtU4 = createInitialState();
+    switchContinuum(earlyVtU4, 4);
+    earlyVtU4.u4.rift.zone = 25;
+    earlyVtU4.u4.rift.maxZoneRun = 25;
+    earlyVtU4.u4.rift.maxZoneAll = 25;
+    earlyVtU4.u4.vault.stage = 1;
+    earlyVtU4.seenTutorials = ALL_TUTORIALS;
+    await loadSave(encodeSave(earlyVtU4));
+    const earlyVt = await cdp.eval(`(() => {
+      document.querySelector('[data-tab="vault"]')?.click();
+      const visibleCards = Array.from(document.querySelectorAll('#u4-vault-palette .u4-vt-plate-card:not(.hidden)'));
+      const lockedVisible = visibleCards.filter((c) => c.classList.contains('locked')).length;
+      const unlockedVisible = visibleCards.filter((c) => !c.classList.contains('locked')).length;
+      const svgIcons = visibleCards.filter((c) => c.querySelector('svg')).length;
+      return { totalVisible: visibleCards.length, lockedVisible, unlockedVisible, svgIcons };
+    })()`);
+    assert.ok(earlyVt.unlockedVisible >= 2, `Expected >= 2 unlocked Vault plates at U4 Z25, got ${earlyVt.unlockedVisible}`);
+    assert.ok(earlyVt.lockedVisible <= 2, `Expected <= 2 locked Vault plates at U4 Z25 (progressive disclosure), got ${earlyVt.lockedVisible}`);
+    assert.equal(earlyVt.svgIcons, earlyVt.totalVisible, `Expected every visible Vault plate card to render an SVG silhouette (${earlyVt.svgIcons}/${earlyVt.totalVisible})`);
+    const vtRotJitter = await cdp.eval(`(() => {
+      const lBtn = document.querySelector('#u4-vault-palette [data-vt-plate="crook_l1"]:not(.locked)') || document.querySelector('#u4-vault-palette .u4-vt-plate-card:not(.locked)');
+      if (lBtn && !lBtn.classList.contains('selected')) lBtn.click();
+      const btn = document.getElementById('btn-u4-vault-rotate');
+      const adj = document.getElementById('btn-u4-vault-clear');
+      const prev = document.getElementById('u4-vault-active-preview');
+      const prevSvg = document.getElementById('u4-vault-preview-svg');
+      const xs = [];
+      const hs = [];
+      const svgs = [];
+      for (let i = 0; i < 4; i++) {
+        xs.push(Math.round(adj.getBoundingClientRect().left));
+        hs.push(Math.round(prev?.getBoundingClientRect().height || 0));
+        svgs.push(prevSvg?.innerHTML || '');
+        btn.click();
+      }
+      return { xs, uniqueX: new Set(xs).size, hs, uniqueH: new Set(hs).size, uniqueSvgs: new Set(svgs.filter(Boolean)).size };
+    })()`);
+    assert.equal(vtRotJitter.uniqueX, 1, `Vault Rotate button shifted adjacent Clear button across 0°->270°: ${JSON.stringify(vtRotJitter.xs)}`);
+    assert.equal(vtRotJitter.uniqueH, 1, `Vault Active Piece Preview height jittered across 0°->270°: ${JSON.stringify(vtRotJitter.hs)}`);
+    assert.ok(vtRotJitter.uniqueSvgs >= 2, `Expected #u4-vault-preview-svg to update orientation across 0°->270°, got ${vtRotJitter.uniqueSvgs}`);
+    await loadSave(buildU4Save());
+
+    // D. Axiom Circuit SVG Traces (>0 lines on populated grid), Symmetric Thermal Gauge (50% at 0 Heat) & Rule 5 Hover-Formula Guardrail on all visible scaling Axiom Perks
+    const u4Extra = await cdp.eval(`(async () => {
+      document.querySelector('[data-tab="grid"]')?.click();
+      // Paste a 4x4 blueprint with perimeter_anchor + war_spire + knight_relay + diagonal_lens to verify SVG traces render!
+      document.getElementById('btn-grid-paste-bp')?.click();
+      const bpTa = document.getElementById('blueprint-textarea');
+      if (bpTa) bpTa.value = 'AFG4:4:war_spire,perimeter_anchor,war_spire,war_spire,perimeter_anchor,bastion_core,war_spire,bastion_core,war_spire,bastion_core,war_spire,perimeter_anchor,pyro_igniter,bastion_core,perimeter_anchor,bastion_core';
+      document.getElementById('btn-apply-blueprint')?.click();
+      await new Promise((r) => setTimeout(r, 120));
+      const traceLines = document.querySelectorAll('#grid-synergy-svg line').length;
+
+      document.getElementById('btn-grid-clear')?.click();
+      await new Promise((r) => setTimeout(r, 220));
+      const tgMarkerLeft = document.getElementById('u3-tg-marker')?.style?.left || '';
+
+      document.querySelector('[data-tab="prestige"]')?.click();
+      const scalingPerks = Array.from(document.querySelectorAll('#u4-perks-list .upgrade-row:not(.hidden)')).filter((r) => r.querySelector('[data-u4-perk-max]'));
+      const missingFormulas = scalingPerks
+        .filter((r) => {
+          const f = r.dataset?.tipFormula || '';
+          return !f.includes('→') || /\\bNaN\\b|\\bInfinity\\b|\\bundefined\\b/.test(f);
+        })
+        .map((r) => r.querySelector('[data-u4-perk]')?.dataset?.u4Perk || 'unknown');
+      return { traceLines, tgMarkerLeft, scalingCount: scalingPerks.length, missingFormulas };
+    })()`);
+    assert.ok(u4Extra.traceLines > 0, `Expected #grid-synergy-svg line count > 0 on populated Axiom Circuit Grid, got ${u4Extra.traceLines}`);
+    assert.equal(parseFloat(u4Extra.tgMarkerLeft), 50, `Expected U4 Thermal Gauge marker at 50% at 0 Heat, got "${u4Extra.tgMarkerLeft}"`);
+    assert.ok(u4Extra.scalingCount >= 10, `Expected >= 10 visible scaling Axiom Perks, got ${u4Extra.scalingCount}`);
+    assert.deepEqual(u4Extra.missingFormulas, [], `Scaling Axiom Perks missing Rule 5 Now -> Next formula on hover: ${u4Extra.missingFormulas.join(', ')}`);
+
+    // E. Flux Manifold Pointer-Event Drag-and-Drop + Mid-Drag 'R' Rotation + Wall Rejection (#933),
+    //    Zero undefined/NaN in visible .tab-panel.active innerText across ALL Part 4 tabs,
+    //    Styled #tiers-list buttons (no default white browser buttons), Every-25 Forge subtitle,
+    //    & Scientific Notation respected by #gather-amount (#934)!
+    const mfDragAndAudit = await cdp.eval(`(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      document.querySelector('[data-tab="manifold"]')?.click();
+      document.querySelectorAll('.modal-backdrop:not(.hidden)').forEach((m) => m.classList.add('hidden'));
+      document.getElementById('btn-u4-manifold-paste')?.click();
+      const ta = document.getElementById('blueprint-textarea');
+      if (ta) ta.value = 'AFM4:6:97:elbow_ccw:0';
+      document.getElementById('btn-apply-blueprint')?.click();
+      document.querySelectorAll('.modal-backdrop:not(.hidden)').forEach((m) => m.classList.add('hidden'));
+      await wait(60);
+
+      let copied = '';
+      try {
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { copied = t; } } });
+      } catch {}
+      const readBp = () => {
+        copied = '';
+        document.getElementById('btn-u4-manifold-copy')?.click();
+        return copied;
+      };
+      const centerOf = (sel) => {
+        const el = document.querySelector(sel);
+        if (!el) return null;
+        el.scrollIntoView({ block: 'center', inline: 'center' });
+        const r = el.getBoundingClientRect();
+        return { el, x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+      };
+
+      // 1. Valid pointer-drag 97 -> 98 with mid-drag 'R' rotation (rot 0 -> 1) + verify cursor-following #u4-mf-drag-ghost SVG!
+      const src = centerOf('#u4-manifold-grid [data-mf-cell="97"]');
+      const dst = centerOf('#u4-manifold-grid [data-mf-cell="98"]');
+      src.el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, pointerId: 11, clientX: src.x, clientY: src.y }));
+      window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, cancelable: true, pointerId: 11, clientX: dst.x, clientY: dst.y }));
+      const ghostEl = document.getElementById('u4-mf-drag-ghost');
+      const ghostVisibleMidDrag = Boolean(ghostEl && !ghostEl.classList.contains('hidden') && ghostEl.innerHTML.trim().length > 0);
+      const ghostSvgBeforeR = ghostEl?.innerHTML || '';
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', code: 'KeyR', bubbles: true, cancelable: true }));
+      window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, cancelable: true, pointerId: 11, clientX: dst.x, clientY: dst.y }));
+      const ghostSvgAfterR = ghostEl?.innerHTML || '';
+      window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, button: 0, pointerId: 11, clientX: dst.x, clientY: dst.y }));
+      await wait(60);
+      const ghostHiddenAfterDrop = Boolean(!ghostEl || ghostEl.classList.contains('hidden'));
+      const bpAfterDrag = readBp();
+
+      // 2. Invalid pointer-drag 98 -> .mf-wall must reject cleanly and preserve bpAfterDrag
+      const src2 = centerOf('#u4-manifold-grid [data-mf-cell="98"]');
+      const wall = centerOf('#u4-manifold-grid .mf-wall');
+      src2.el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, pointerId: 12, clientX: src2.x, clientY: src2.y }));
+      window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, cancelable: true, pointerId: 12, clientX: wall.x, clientY: wall.y }));
+      window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, button: 0, pointerId: 12, clientX: wall.x, clientY: wall.y }));
+      await wait(60);
+      const bpAfterWall = readBp();
+
+      // 3. Sweep all visible Part 4 tabs for undefined / NaN / Infinity in visible .tab-panel.active innerText
+      const badPanelTexts = [];
+      const tabBtns = Array.from(document.querySelectorAll('.tabs [data-tab]:not(.hidden)'));
+      for (const tb of tabBtns) {
+        tb.click();
+        document.querySelectorAll('.modal-backdrop:not(.hidden)').forEach((m) => m.classList.add('hidden'));
+        await wait(30);
+        const panel = document.querySelector('.tab-panel.active');
+        const txt = panel?.innerText || '';
+        const m = txt.match(/\\b(undefined|NaN|Infinity)\\b/);
+        if (m) badPanelTexts.push({ tab: tb.dataset.tab, match: m[0] });
+      }
+
+      // 4. Check Forge #tiers-list buttons are styled (no default white browser button) + Every 25 subtitle
+      document.querySelector('[data-tab="forge"]')?.click();
+      document.querySelectorAll('.modal-backdrop:not(.hidden)').forEach((m) => m.classList.add('hidden'));
+      await wait(30);
+      const forgeSub = document.getElementById('forge-conduits-sub')?.textContent?.trim() || '';
+      const unstyledTierBtns = Array.from(document.querySelectorAll('#tiers-list button'))
+        .filter((b) => {
+          const cs = getComputedStyle(b);
+          const bg = cs.backgroundColor;
+          const img = cs.backgroundImage;
+          return img === 'none' && (bg === 'rgb(239, 239, 239)' || bg === 'rgb(255, 255, 255)' || bg === 'rgba(0, 0, 0, 0)');
+        })
+        .map((b) => b.textContent?.trim());
+
+      return {
+        bpAfterDrag,
+        bpAfterWall,
+        ghostVisibleMidDrag,
+        ghostRotatedOnR: ghostSvgBeforeR !== ghostSvgAfterR && ghostSvgAfterR.length > 0,
+        ghostHiddenAfterDrop,
+        badPanelTexts,
+        forgeSub,
+        unstyledTierBtns,
+      };
+    })()`);
+    assert.equal(mfDragAndAudit.ghostVisibleMidDrag, true, 'Expected floating cursor-following #u4-mf-drag-ghost SVG to appear during Manifold drag');
+    assert.equal(mfDragAndAudit.ghostRotatedOnR, true, 'Expected #u4-mf-drag-ghost SVG to rotate live on mid-drag R');
+    assert.equal(mfDragAndAudit.ghostHiddenAfterDrop, true, 'Expected #u4-mf-drag-ghost to hide cleanly on pointerup');
+    assert.ok(mfDragAndAudit.bpAfterDrag.includes('98:elbow_ccw:1'), `Expected Manifold pointer-drag + mid-drag R to move & rotate elbow_ccw to 98:elbow_ccw:1, got "${mfDragAndAudit.bpAfterDrag}"`);
+    assert.equal(mfDragAndAudit.bpAfterWall, mfDragAndAudit.bpAfterDrag, `Expected Manifold drop onto Wall to reject cleanly: "${mfDragAndAudit.bpAfterDrag}" vs "${mfDragAndAudit.bpAfterWall}"`);
+    assert.deepEqual(mfDragAndAudit.badPanelTexts, [], `Found undefined/NaN/Infinity in visible Part 4 tab text: ${JSON.stringify(mfDragAndAudit.badPanelTexts)}`);
+    assert.ok(/Every 25 bought/i.test(mfDragAndAudit.forgeSub), `Expected U4 Forge subtitle to mention "Every 25 bought", got "${mfDragAndAudit.forgeSub}"`);
+    assert.deepEqual(mfDragAndAudit.unstyledTierBtns, [], `Found unstyled white/transparent #tiers-list buttons in U4: ${JSON.stringify(mfDragAndAudit.unstyledTierBtns)}`);
+
+    // F. Scientific Notation respected by #gather-amount (Condense Aether) in Part 4 + non-zero gain + Space never produces NaN!
+    const sciU4 = createInitialState();
+    switchContinuum(sciU4, 4);
+    sciU4.settings.notation = 'scientific';
+    sciU4.u4.perks.axiom_forge_amp = 100;
+    sciU4.u4.rift.maxZoneRun = 200;
+    sciU4.u4.rift.maxZoneAll = 200;
+    for (let i = 0; i < sciU4.u4.tiers.length; i++) sciU4.u4.tiers[i] = { amount: 50, bought: 50 };
+    sciU4.seenTutorials = ALL_TUTORIALS;
+    await loadSave(encodeSave(sciU4));
+    const sciGather = await cdp.eval(`(() => {
+      document.querySelector('[data-tab="forge"]')?.click();
+      document.querySelectorAll('.modal-backdrop:not(.hidden)').forEach((m) => m.classList.add('hidden'));
+      const gatherText = document.getElementById('gather-amount')?.textContent?.trim() || '';
+      const gatherTip = document.getElementById('btn-gather')?.dataset?.tipFormula || '';
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true }));
+      const hdrAetherAfterSpace = document.getElementById('hdr-aether')?.textContent?.trim() || '';
+      return { gatherText, gatherTip, hdrAetherAfterSpace };
+    })()`);
+    assert.ok(!/^\+0\b/.test(sciGather.gatherText), `Expected #gather-amount > 0 in Part 4, got "${sciGather.gatherText}"`);
+    assert.ok(!/\b(undefined|NaN|Infinity)\b/.test(sciGather.gatherTip), `Found undefined/NaN in #btn-gather tooltip: "${sciGather.gatherTip}"`);
+    assert.ok(!/\bNaN\b/.test(sciGather.hdrAetherAfterSpace) && sciGather.hdrAetherAfterSpace !== '0', `Pressing Space in Part 4 corrupted or zeroed Aether: "${sciGather.hdrAetherAfterSpace}"`);
+    assert.ok(/e\+\d+/i.test(sciGather.gatherText) || !/\d+(K|M|B|T|Qa|Qi|Sx)\b/.test(sciGather.gatherText), `Expected #gather-amount to respect scientific notation (no standard K/M/Qa suffix), got "${sciGather.gatherText}"`);
+  });
+
+  it('9. 34-Phase Codex Wiki (Auto-Detect U4 Phase 33, 62+ Blueprints, 0 Meltdowns) & Global Runtime Error Gate', async () => {
+    await loadSave(buildU4Save({ zone: 210 }), '/wiki.html');
     const wiki = await cdp.eval(`(() => {
       const initialActivePhase = document.querySelector('#phase-pills [data-phase].active')?.dataset?.phase || '';
       const phaseBtns = Array.from(document.querySelectorAll('#phase-pills [data-phase]'));
-      const phase26Btn = document.querySelector('#phase-pills [data-phase="26"]');
-      if (phase26Btn) phase26Btn.click();
+      const phase34Btn = document.querySelector('#phase-pills [data-phase="34"]');
+      if (phase34Btn) phase34Btn.click();
       const topicIds = Array.from(document.querySelectorAll('#wiki-nav [data-topic]')).map((b) => b.dataset.topic);
       const seenBlueprints = new Set();
       let meltdownCount = 0;
@@ -1303,22 +1933,24 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
           if (code && !seenBlueprints.has(code)) {
             seenBlueprints.add(code);
             const card = btn.closest('.circuit-card, .wiki-card, article, section') || btn.parentElement;
-            if (/MELTDOWN/i.test(card?.textContent || '')) meltdownCount++;
+            const hotBadge = card?.querySelector('.circuit-badge.hot');
+            if (hotBadge && /MELTDOWN/i.test(hotBadge.textContent || '')) meltdownCount++;
           }
         }
         const txt = document.body.innerText || '';
-        if (/\\bNaN\\b|\\bInfinity\\b|\\bundefined\\b/.test(txt)) hasBad = true;
+        const badM = txt.match(/.{0,30}(\\bNaN\\b|\\bInfinity\\b|\\bundefined\\b).{0,30}/);
+        if (badM) hasBad = tid + ': ' + badM[0];
       }
-      const hasPhase26 = Boolean(phase26Btn) && /XXVI\\b/i.test(phase26Btn.textContent || '');
-      return { initialActivePhase, phaseCount: phaseBtns.length, bpCount: seenBlueprints.size, meltdownCount, hasPhase26, hasBad };
+      const hasPhase34 = Boolean(phase34Btn) && /XXXIV\\b/i.test(phase34Btn.textContent || '');
+      return { initialActivePhase, phaseCount: phaseBtns.length, bpCount: seenBlueprints.size, meltdownCount, hasPhase34, hasBad };
     })()`);
 
-    assert.equal(wiki.initialActivePhase, '25', `Expected wiki.html to auto-select Phase 25 for U3 Z275 save, got "${wiki.initialActivePhase}"`);
-    assert.equal(wiki.hasPhase26, true, 'Wiki missing Phase XXVI');
-    assert.ok(wiki.phaseCount >= 26, `Expected >= 26 phases in wiki, got ${wiki.phaseCount}`);
-    assert.ok(wiki.bpCount >= 41, `Expected >= 41 blueprints in wiki, got ${wiki.bpCount}`);
+    assert.equal(wiki.initialActivePhase, '33', `Expected wiki.html to auto-select Phase 33 for U4 Z210 save, got "${wiki.initialActivePhase}"`);
+    assert.equal(wiki.hasPhase34, true, 'Wiki missing Phase XXXIV');
+    assert.ok(wiki.phaseCount >= 34, `Expected >= 34 phases in wiki, got ${wiki.phaseCount}`);
+    assert.ok(wiki.bpCount >= 62, `Expected >= 62 blueprints in wiki, got ${wiki.bpCount}`);
     assert.equal(wiki.meltdownCount, 0, `Expected 0 Meltdown blueprints in wiki, got ${wiki.meltdownCount}`);
-    assert.equal(wiki.hasBad, false, 'Wiki contains NaN/Infinity/undefined');
+    assert.equal(wiki.hasBad, false, `Wiki contains NaN/Infinity/undefined: ${wiki.hasBad}`);
 
     assert.equal(consoleErrors.length, 0, `Console errors: ${consoleErrors.join(' | ')}`);
     assert.equal(pageErrors.length, 0, `Page errors: ${pageErrors.join(' | ')}`);

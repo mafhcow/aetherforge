@@ -11,6 +11,7 @@ import { CHALLENGES } from '../engine/config.mjs';
 import { bnAdd } from '../engine/bignum.mjs';
 import { U2_CHALLENGES } from '../engine/u2Config.mjs';
 import { U3_BALANCE, U3_TRIALS } from '../engine/u3Config.mjs';
+import { U4_BALANCE, U4_CHALLENGES } from '../engine/u4Config.mjs';
 import {
   clickAether,
   buyTier,
@@ -122,6 +123,42 @@ import {
   renderU3CombatBreakdown,
   resetU3DomCache,
 } from './u3Renderers.mjs';
+import {
+  getU4GridDimension,
+  placeU4GridNode,
+  swapU4GridCells,
+  clearU4Grid,
+  saveU4GridLoadout,
+  loadU4GridLoadout,
+  encodeU4GridBlueprint,
+  importU4GridBlueprint,
+} from '../engine/u4Grid.mjs';
+import {
+  computeU4Multipliers,
+  buyU4Tier,
+  buyMaxU4Tiers,
+  buildU4Constructs,
+  setU4Stance,
+  setU4Sector,
+  setU4AutoNebulaZone,
+  toggleU4Overdrive,
+  startU4Challenge,
+  abandonU4Challenge,
+} from '../engine/u4Engine.mjs';
+import {
+  renderU4Header,
+  renderU4AutomationStrip,
+  renderU4Tabs,
+  renderU4Forge,
+  renderU4Rift,
+  renderU4Warden,
+  renderU4Grid,
+  invalidateU4GridSynergy,
+  renderU4Realignment,
+  renderU4Stats,
+  renderU4CombatBreakdown,
+  resetU4DomCache,
+} from './u4Renderers.mjs';
 
 export const ADAPTER_REQUIRED_KEYS = Object.freeze([
   // Forge
@@ -359,6 +396,64 @@ export const CONTINUUM_ADAPTERS = Object.freeze({
 
     // Hotkeys
     getTabHotkeys: () => ['forge', 'rift', 'grid', 'conduit', 'astrolabe', 'prestige', 'stats'],
+  }),
+
+  4: validateAdapter(4, {
+    // Forge
+    condenseAether: (state) => {
+      const m = computeU4Multipliers(state);
+      const gain = (U4_BALANCE.baseClickAether || 5) * (m?.forgeMult || 1);
+      state.u4.aether += gain;
+      state.u4.totalAetherRun += gain;
+      state.u4.totalAetherAll += gain;
+      return gain;
+    },
+    buyTier: (state, tierId, buyMode) => buyU4Tier(state, tierId, buyMode),
+    buyTierMax: (state, tierId) => buyU4Tier(state, tierId, 'max'),
+    buyAllTiers: (state) => buyMaxU4Tiers(state),
+
+    // Rift
+    buildConstruct: (state, mode) => buildU4Constructs(state, mode),
+    setStance: (state, stanceId) => setU4Stance(state, stanceId),
+    setSector: (state, sectorId) => setU4Sector(state, sectorId),
+    getRiftZone: (state) => state.u4.rift.zone,
+    setAutoNebulaZone: (state, zone) => setU4AutoNebulaZone(state, zone),
+    activateOverdrive: (state) => toggleU4Overdrive(state),
+
+    // Grid
+    getGridDimension: (state) => getU4GridDimension(state.u4),
+    getGridCells: (state) => state.u4.grid.cells,
+    placeGridNode: (state, idx, nodeId) => placeU4GridNode(state, idx, nodeId),
+    swapGridCells: (state, fromIdx, toIdx) => swapU4GridCells(state, fromIdx, toIdx),
+    clearGrid: (state) => clearU4Grid(state),
+    saveGridLoadout: (state, slot) => saveU4GridLoadout(state, slot),
+    loadGridLoadout: (state, slot) => loadU4GridLoadout(state, slot),
+    encodeGridBlueprint: (state) => encodeU4GridBlueprint(state.u4),
+    importGridBlueprint: (state, raw) => importU4GridBlueprint(state, raw),
+    invalidateGridSynergy: () => invalidateU4GridSynergy(),
+
+    // Challenges / Trials
+    startChallenge: (state, id) => startU4Challenge(state, id),
+    abandonChallenge: (state) => abandonU4Challenge(state),
+    getChallengeById: (id) => U4_CHALLENGES.find((c) => c.id === id) || null,
+
+    // Rendering
+    renderHeader: (state, ctx) => renderU4Header(state, ctx),
+    renderAutomationStrip: (state) => renderU4AutomationStrip(state),
+    renderTabs: (state, activeTab) => renderU4Tabs(state, activeTab),
+    renderForge: (state) => renderU4Forge(state, state.settings?.buyMode || '1'),
+    renderRift: (state, ctx = {}) => {
+      if (ctx.riftSubTab === 'u4_warden') renderU4Warden(state);
+      else renderU4Rift(state);
+    },
+    renderGrid: (state, selectedNodeId, hoveredGridCell) => renderU4Grid(state, selectedNodeId, hoveredGridCell),
+    renderPrestige: (state, ctx = {}) => renderU4Realignment(state, Boolean(ctx.u4ShowMaxedPerks)),
+    renderStats: (state) => renderU4Stats(state),
+    renderCombatBreakdown: (state) => renderU4CombatBreakdown(state),
+    resetDomCache: () => resetU4DomCache(),
+
+    // Hotkeys
+    getTabHotkeys: () => ['forge', 'rift', 'grid', 'manifold', 'vault', 'prestige', 'stats'],
   }),
 });
 

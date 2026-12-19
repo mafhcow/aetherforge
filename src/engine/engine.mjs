@@ -178,11 +178,20 @@ import {
   tickU3,
   applyU3OfflineProgress,
 } from './u3Engine.mjs';
+import {
+  createInitialU4State,
+  tickU4,
+  applyU4OfflineProgress,
+} from './u4Engine.mjs';
 export * from './bignum.mjs';
 export * from './u3Grid.mjs';
 export * from './u3Conduit.mjs';
 export * from './u3Astrolabe.mjs';
 export * from './u3Engine.mjs';
+export * from './u4Grid.mjs';
+export * from './u4Manifold.mjs';
+export * from './u4Vault.mjs';
+export * from './u4Engine.mjs';
 import {
   TELEMETRY_MAX_CYCLE_POINTS,
   TELEMETRY_MAX_PAST_CYCLES,
@@ -201,6 +210,9 @@ import {
 
 export function getUnlockedTelemetryLayers(state) {
   if (!state) return [TELEMETRY_LAYERS[1][0]];
+  if (state.universe === 4 && state.u4) {
+    return [TELEMETRY_LAYERS[4][0]];
+  }
   if (state.universe === 3 && state.u3) {
     return [TELEMETRY_LAYERS[3][0]];
   }
@@ -240,6 +252,11 @@ export function getPrestigeMetricForLayer(state, layerKey = 'auto') {
   if (!layerKey || layerKey === 'auto') {
     const unlocked = getUnlockedTelemetryLayers(state);
     layerKey = unlocked[unlocked.length - 1].key;
+  }
+  if (state.universe === 4 && state.u4) {
+    const runHrs = Math.max(10 / 3600, (state.u4.runTime || 0) / 3600);
+    const p = state.u4.realignment?.bankedShards || 0;
+    return { layer: 'axiom_shards', label: 'Axiom Shards', pending: p, perHr: p / runHrs };
   }
   if (state.universe === 3 && state.u3) {
     const runHrs = Math.max(10 / 3600, (state.u3.runTime || 0) / 3600);
@@ -901,7 +918,16 @@ function tickSingleStep(state, rawDt) {
  */
 export function switchContinuum(state, targetUniverse) {
   if (!state) return false;
-  const target = targetUniverse === 3 ? 3 : targetUniverse === 2 ? 2 : targetUniverse === 1 ? 1 : 0;
+  const target =
+    targetUniverse === 4
+      ? 4
+      : targetUniverse === 3
+      ? 3
+      : targetUniverse === 2
+      ? 2
+      : targetUniverse === 1
+      ? 1
+      : 0;
   if (!target) return false;
 
   if (target === 2) {
@@ -911,6 +937,10 @@ export function switchContinuum(state, targetUniverse) {
   } else if (target === 3) {
     if (!state.u3 || typeof state.u3 !== 'object') {
       state.u3 = createInitialU3State();
+    }
+  } else if (target === 4) {
+    if (!state.u4 || typeof state.u4 !== 'object') {
+      state.u4 = createInitialU4State();
     }
   } else if (target === 1) {
     const needsU1Init =
@@ -955,6 +985,10 @@ export function switchContinuum(state, targetUniverse) {
  */
 export function tick(state, dtSeconds) {
   if (!Number.isFinite(dtSeconds) || dtSeconds <= 0) return;
+  if (state?.universe === 4) {
+    tickU4(state, dtSeconds);
+    return;
+  }
   if (state?.universe === 3) {
     tickU3(state, dtSeconds);
     return;
@@ -980,6 +1014,9 @@ export function tick(state, dtSeconds) {
 }
 
 export function applyOfflineProgress(state, now = Date.now()) {
+  if (state?.universe === 4) {
+    return applyU4OfflineProgress(state, now);
+  }
   if (state?.universe === 3) {
     return applyU3OfflineProgress(state, now);
   }

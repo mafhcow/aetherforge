@@ -73,7 +73,22 @@ function hasU1Progress(state) {
 
 export function encodeSave(state, { activeOnly = false } = {}) {
   let toSerialize = state;
-  if (activeOnly && state && state.universe === 3 && state.u3) {
+  if (activeOnly && state && state.universe === 4 && state.u4) {
+    // Active-only compact cookie encoding for The Axiom Citadel (~6-9 KB, 2-3 cookies)
+    toSerialize = {
+      version: state.version,
+      createdAt: state.createdAt,
+      lastTickAt: state.lastTickAt,
+      totalPlayTime: state.totalPlayTime,
+      universe: 4,
+      u4: state.u4,
+      settings: state.settings,
+      seenTutorials: state.seenTutorials,
+      log: Array.isArray(state.log) ? state.log.slice(-20) : [],
+      ...(state._saveSeq !== undefined ? { _saveSeq: state._saveSeq } : {}),
+      ...(state._saveTabId !== undefined ? { _saveTabId: state._saveTabId } : {}),
+    };
+  } else if (activeOnly && state && state.universe === 3 && state.u3) {
     // Active-only compact cookie encoding for The Sovereign Expanse (~6-9 KB, 2-3 cookies)
     toSerialize = {
       version: state.version,
@@ -108,15 +123,15 @@ export function encodeSave(state, { activeOnly = false } = {}) {
       ...(state._saveTabId !== undefined ? { _saveTabId: state._saveTabId } : {}),
     };
   } else if (activeOnly && state) {
-    // Active-only compact cookie encoding for First Continuum (omit inactive u2/u3 & telemetry)
-    const { telemetry: _omitTelemetry, u2: _omitU2, u3: _omitU3, ...u1Only } = state;
+    // Active-only compact cookie encoding for First Continuum (omit inactive u2/u3/u4 & telemetry)
+    const { telemetry: _omitTelemetry, u2: _omitU2, u3: _omitU3, u4: _omitU4, ...u1Only } = state;
     toSerialize = {
       ...u1Only,
       log: Array.isArray(state.log) ? state.log.slice(-20) : [],
     };
   } else if (state && typeof state === 'object') {
     // Full save (localStorage & manual AF7: export): preserve ALL initialized Continua with progress,
-    // omitting untouched/empty U1 boilerplate when inactive so single-Continuum U2/U3 exports stay compact.
+    // omitting untouched/empty U1 boilerplate when inactive so single-Continuum U2/U3/U4 exports stay compact.
     if (state.universe !== 1 && !hasU1Progress(state)) {
       toSerialize = {
         version: state.version,
@@ -128,6 +143,7 @@ export function encodeSave(state, { activeOnly = false } = {}) {
         u2Legacy: state.u2Legacy || null,
         ...(state.u2 ? { u2: state.u2 } : {}),
         ...(state.u3 ? { u3: serializeU3ForSave(state.u3) } : {}),
+        ...(state.u4 ? { u4: state.u4 } : {}),
         ...(state.transcendence?.omegaCleared ? { transcendence: { omegaCleared: true } } : {}),
         settings: state.settings,
         seenTutorials: state.seenTutorials,
@@ -188,7 +204,11 @@ function parseCookies(cookieStr) {
  * on spending or resets) plus lifetime maxZoneAll as a monotonic tie-breaker.
  */
 export function getSaveProgressSignature(state) {
-  const universe = state?.universe === 3 ? 3 : state?.universe === 2 ? 2 : 1;
+  const universe = state?.universe === 4 ? 4 : state?.universe === 3 ? 3 : state?.universe === 2 ? 2 : 1;
+  const u4 = state?.u4;
+  const u4Shards = Number(u4?.realignment?.totalShards) || 0;
+  const u4Aether = Number(u4?.totalAetherAll) || 0;
+  const u4MaxZoneAll = Number(u4?.rift?.maxZoneAll) || 0;
   const u3 = state?.u3;
   const u3Echoes = Number(u3?.ascension?.totalEchoes) || 0;
   const u3Aether = bn(u3?.totalAetherAll || 0);
@@ -212,7 +232,19 @@ export function getSaveProgressSignature(state) {
   let label = 'Lifetime Aether';
   let value = aether;
 
-  if (universe === 3) {
+  if (universe === 4) {
+    if (u4Shards > 0) {
+      tier = 12;
+      key = 'u4_shards';
+      label = 'Axiom Shards';
+      value = u4Shards;
+    } else {
+      tier = 11;
+      key = 'u4_aether';
+      label = 'Axiom Aether';
+      value = u4Aether;
+    }
+  } else if (universe === 3) {
     if (u3Echoes > 0) {
       tier = 10;
       key = 'u3_echoes';
@@ -274,17 +306,23 @@ export function getSaveProgressSignature(state) {
     key,
     label,
     value,
+    hasU4: u4 && typeof u4 === 'object' ? 1 : 0,
     hasU3: u3 && typeof u3 === 'object' ? 1 : 0,
     hasU2: u2 && typeof u2 === 'object' ? 1 : 0,
-    maxZoneAll: universe === 3 ? u3MaxZoneAll : universe === 2 ? u2MaxZoneAll : maxZoneAll,
+    maxZoneAll: universe === 4 ? u4MaxZoneAll : universe === 3 ? u3MaxZoneAll : universe === 2 ? u2MaxZoneAll : maxZoneAll,
+    u4MaxZoneAll,
     u3MaxZoneAll,
     u2MaxZoneAll,
     u1MaxZoneAll: maxZoneAll,
-    totals: { aether, shards, chronons, essence, cores, u2Aether, u2Shards, u2Prisms, u2Pearls, u3Echoes, u3Aether },
+    totals: { aether, shards, chronons, essence, cores, u2Aether, u2Shards, u2Prisms, u2Pearls, u3Echoes, u3Aether, u4Shards, u4Aether },
   };
 }
 
 const PROGRESS_METRICS = [
+  { key: 'u4_shards', label: 'Axiom Shards', get: (sig) => sig.totals.u4Shards, isInt: false },
+  { key: 'u4MaxZoneAll', label: 'Axiom Best Zone', get: (sig) => sig.u4MaxZoneAll, isInt: true },
+  { key: 'u4_aether', label: 'Axiom Aether', get: (sig) => sig.totals.u4Aether, isInt: false },
+  { key: 'u4_active', label: 'Axiom Citadel', get: (sig) => sig.hasU4, isInt: true },
   { key: 'u3_echoes', label: 'Sovereign Echoes', get: (sig) => sig.totals.u3Echoes, isInt: false },
   { key: 'u3MaxZoneAll', label: 'Sovereign Best Zone', get: (sig) => sig.u3MaxZoneAll, isInt: true },
   { key: 'u3_aether', label: 'Sovereign Aether', get: (sig) => sig.totals.u3Aether, isBn: true },
@@ -490,8 +528,8 @@ function readStoredSave(doc) {
   if (localTick > cookieTick) return { state: localSave, storage: 'localStorage' };
 
   // Prefer full localStorage save when it carries more initialized Continua than active-only cookie
-  const localContinua = (localSave.u2 ? 1 : 0) + (localSave.u3 ? 1 : 0);
-  const cookieContinua = (cookieSave.u2 ? 1 : 0) + (cookieSave.u3 ? 1 : 0);
+  const localContinua = (localSave.u2 ? 1 : 0) + (localSave.u3 ? 1 : 0) + (localSave.u4 ? 1 : 0);
+  const cookieContinua = (cookieSave.u2 ? 1 : 0) + (cookieSave.u3 ? 1 : 0) + (cookieSave.u4 ? 1 : 0);
   if (localContinua > cookieContinua) return { state: localSave, storage: 'localStorage' };
 
   return { state: cookieSave, storage: 'cookie' };

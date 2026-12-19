@@ -126,6 +126,45 @@ import {
   renderU3Astrolabe,
   invalidateU3ConduitFlow,
 } from './u3Renderers.mjs';
+import {
+  getU4CurrentPhase,
+  computeU4Multipliers,
+  buyU4Armament,
+  buyAllU4ArmamentsMax,
+  upgradeU4Chassis,
+  setU4WardenDiscipline,
+  buyU4Perk,
+  canAxiomRealign,
+  doAxiomRealignment,
+} from '../engine/u4Engine.mjs';
+import {
+  placeU4ManifoldPipe,
+  rotateU4ManifoldPipe,
+  clearU4ManifoldCell,
+  clearU4Manifold,
+  saveU4ManifoldBlueprint,
+  loadU4ManifoldBlueprint,
+  encodeU4ManifoldBlueprint,
+  importU4ManifoldBlueprint,
+} from '../engine/u4Manifold.mjs';
+import {
+  getRotatedPlateCells,
+  placeU4VaultPlate,
+  removeU4VaultPlate,
+  clearU4Vault,
+  buyU4VaultBlessing,
+  expandU4VaultStage,
+  saveU4VaultBlueprint,
+  loadU4VaultBlueprint,
+  encodeU4VaultBlueprint,
+  importU4VaultBlueprint,
+} from '../engine/u4Vault.mjs';
+import {
+  renderU4Manifold,
+  updateManifoldDragGhost,
+  renderU4Vault,
+  getVaultPlateGrabAnchor,
+} from './u4Renderers.mjs';
 import { CONTINUUM_ADAPTERS, getContinuumAdapter } from './continuumAdapters.mjs';
 import { TUTORIALS } from './tutorials.mjs';
 
@@ -149,9 +188,19 @@ let pendingChallengeId = null;
 let pendingPrestigeLayer = null;
 let lastRenderedUniverse = 1;
 let u3ShowMaxedPerks = true;
+let u4ShowMaxedPerks = true;
 let selectedConduitTile = 'extractor';
 let selectedConduitCell = null;
 let hoveredConduitCell = null;
+let selectedManifoldPipe = 'straight';
+let manifoldPipeRot = 0;
+let manifoldDrag = null;
+let suppressManifoldClick = false;
+let selectedVaultPlate = 'bar_a';
+let vaultPlateRot = 0;
+let hoveredVaultCell = null;
+let vaultDrag = null;
+let suppressVaultClick = false;
 let blueprintModalMode = 'grid';
 
 function isU2() {
@@ -162,10 +211,15 @@ function isU3() {
   return (state?.universe || 1) === 3 && Boolean(state?.u3);
 }
 
+function isU4() {
+  return (state?.universe || 1) === 4 && Boolean(state?.u4);
+}
+
 function syncUniverseTheme() {
-  const curU = isU3() ? 3 : isU2() ? 2 : 1;
+  const curU = isU4() ? 4 : isU3() ? 3 : isU2() ? 2 : 1;
   document.body.classList.toggle('universe-2', curU === 2);
   document.body.classList.toggle('universe-3', curU === 3);
+  document.body.classList.toggle('universe-4', curU === 4);
   const switcher = $('continuum-switcher');
   if (switcher) {
     for (const btn of switcher.querySelectorAll('[data-switch-u]')) {
@@ -180,10 +234,27 @@ function syncUniverseTheme() {
     selectedNodeId = null;
     hoveredGridCell = null;
     selectedConduitCell = null;
+    hoveredVaultCell = null;
+    manifoldDrag = null;
+    updateManifoldDragGhost(null);
+    vaultDrag = null;
+    const forgeSub = $('forge-conduits-sub');
+    if (forgeSub && curU !== 4) {
+      forgeSub.textContent = 'Cascading tiers: each tier manufactures the tier below it. Every 10 bought boosts tier output.';
+    }
 
     // Restore universe-specific visibility toggles cleanly
+    if (curU !== 3 && curU !== 4) {
+      $('u3-thermal-gauge')?.classList.add('hidden');
+      $('u3-loadout-bar')?.classList.add('hidden');
+      $('u3-auto-loadout-bar')?.classList.add('hidden');
+      $('focus-card')?.classList.remove('hidden');
+      $('relic-list')?.closest('.card')?.classList.remove('hidden');
+      $('loadout-bar')?.classList.remove('hidden');
+      $('prestige-subtabs')?.classList.remove('hidden');
+      if ($('tab-btn-prestige')) $('tab-btn-prestige').textContent = 'Prestige';
+    }
     if (curU !== 3) {
-      $('hdr-u3-badge')?.classList.add('hidden');
       for (const id of [
         'hdr-u3-dust-pill',
         'hdr-u3-echo-pill',
@@ -197,29 +268,44 @@ function syncUniverseTheme() {
         'u3-superboss-banner',
         'u3-expedition-warden-section',
         'u3-rift-right-card',
-        'u3-thermal-gauge',
-        'u3-loadout-bar',
-        'u3-auto-loadout-bar',
       ]) {
         $(id)?.classList.add('hidden');
       }
-      $('focus-card')?.classList.remove('hidden');
-      $('relic-list')?.closest('.card')?.classList.remove('hidden');
-      $('loadout-bar')?.classList.remove('hidden');
-      $('prestige-subtabs')?.classList.remove('hidden');
-      if ($('tab-btn-prestige')) $('tab-btn-prestige').textContent = 'Prestige';
       if (activeTab === 'conduit' || activeTab === 'astrolabe') switchTab('forge');
     }
+    if (curU !== 4) {
+      for (const id of [
+        'hdr-u4-dust-pill',
+        'hdr-u4-shards-pill',
+        'hdr-u4-essence-pill',
+        'tab-btn-manifold',
+        'tab-btn-vault',
+        'subtab-rift-u4_warden',
+        'subtab-prestige-u4_realignment',
+        'u4-forge-overview-card',
+        'u4-superboss-banner',
+        'u4-zone-grid-wrap',
+        'u4-expedition-warden-section',
+        'u4-rift-right-card',
+      ]) {
+        $(id)?.classList.add('hidden');
+      }
+      $('rift-cells')?.classList.remove('hidden');
+      if (activeTab === 'manifold' || activeTab === 'vault') switchTab('forge');
+    }
 
-    if (curU === 3) {
-      if (riftSubTab === 'incubators' || riftSubTab === 'sentinel') switchRiftSubTab('expeditions');
+    if (curU === 4) {
+      if (riftSubTab !== 'expeditions' && riftSubTab !== 'u4_warden') switchRiftSubTab('expeditions');
+      if (prestigeSubTab !== 'u4_realignment') switchPrestigeSubTab('u4_realignment');
+    } else if (curU === 3) {
+      if (riftSubTab === 'incubators' || riftSubTab === 'sentinel' || riftSubTab === 'u4_warden') switchRiftSubTab('expeditions');
       if (prestigeSubTab !== 'u3_ascension') switchPrestigeSubTab('u3_ascension');
     } else if (curU === 2) {
-      if (riftSubTab === 'incubators' || riftSubTab === 'warden') switchRiftSubTab('expeditions');
+      if (riftSubTab === 'incubators' || riftSubTab === 'warden' || riftSubTab === 'u4_warden') switchRiftSubTab('expeditions');
       if (!prestigeSubTab.startsWith('u2_')) switchPrestigeSubTab('u2_void');
     } else {
-      if (riftSubTab === 'sentinel' || riftSubTab === 'warden') switchRiftSubTab('expeditions');
-      if (prestigeSubTab.startsWith('u2_') || prestigeSubTab === 'u3_ascension') switchPrestigeSubTab('collapse');
+      if (riftSubTab === 'sentinel' || riftSubTab === 'warden' || riftSubTab === 'u4_warden') switchRiftSubTab('expeditions');
+      if (prestigeSubTab.startsWith('u2_') || prestigeSubTab === 'u3_ascension' || prestigeSubTab === 'u4_realignment') switchPrestigeSubTab('collapse');
     }
   }
 }
@@ -269,6 +355,7 @@ function boot() {
 }
 
 function getCurrentPhaseNumber(s) {
+  if (s?.universe === 4 && s?.u4) return getU4CurrentPhase(s.u4).phase;
   if (s?.universe === 3 && s?.u3) return getU3CurrentPhase(s.u3).phase;
   return getCurrentPhase(s);
 }
@@ -526,8 +613,12 @@ function renderAll() {
     renderU3Conduit(state, selectedConduitTile, selectedConduitCell, hoveredConduitCell);
   } else if (activeTab === 'astrolabe' && isU3()) {
     renderU3Astrolabe(state);
+  } else if (activeTab === 'manifold' && isU4()) {
+    renderU4Manifold(state, selectedManifoldPipe, manifoldPipeRot, manifoldDrag);
+  } else if (activeTab === 'vault' && isU4()) {
+    renderU4Vault(state, selectedVaultPlate, vaultPlateRot, hoveredVaultCell, vaultDrag);
   } else if (activeTab === 'prestige') {
-    adapter.renderPrestige(state, { prestigeSubTab, u3ShowMaxedPerks });
+    adapter.renderPrestige(state, { prestigeSubTab, u3ShowMaxedPerks, u4ShowMaxedPerks });
   } else if (activeTab === 'stats') {
     adapter.renderStats(state);
   }
@@ -540,7 +631,7 @@ function bindEvents() {
     const btn = e.target.closest('[data-switch-u]');
     if (!btn) return;
     const targetU = Number(btn.dataset.switchU);
-    if (![1, 2, 3].includes(targetU) || targetU === (state.universe || 1)) return;
+    if (![1, 2, 3, 4].includes(targetU) || targetU === (state.universe || 1)) return;
     if (!switchContinuum(state, targetU)) return;
     for (const adapter of Object.values(CONTINUUM_ADAPTERS)) adapter.resetDomCache();
     syncUniverseTheme();
@@ -549,7 +640,7 @@ function bindEvents() {
     state.lastTickAt = Date.now();
     performSave();
     renderAll();
-    const names = { 1: 'First Continuum (I)', 2: 'Shattered Continuum (II)', 3: 'The Sovereign Expanse (III)' };
+    const names = { 1: 'First Continuum (I)', 2: 'Shattered Continuum (II)', 3: 'The Sovereign Expanse (III)', 4: 'The Axiom Citadel (IV)' };
     showToast(`Switched to ${names[targetU]}. Other Continua are frozen.`, 'info');
   });
 
@@ -775,6 +866,12 @@ function bindEvents() {
       res = importU3ConduitPreset(state, raw);
     } else if (blueprintModalMode === 'astrolabe' || raw.startsWith('AFA3:')) {
       res = importU3AstrolabePreset(state, raw);
+    } else if (blueprintModalMode === 'manifold' || raw.startsWith('AFM4:')) {
+      res = importU4ManifoldBlueprint(state, raw);
+    } else if (blueprintModalMode === 'vault' || raw.startsWith('AFV4:')) {
+      res = importU4VaultBlueprint(state, raw);
+    } else if (raw.startsWith('AFG4:')) {
+      res = CONTINUUM_ADAPTERS[4].importGridBlueprint(state, raw);
     } else if (raw.startsWith('AFG3:')) {
       res = CONTINUUM_ADAPTERS[3].importGridBlueprint(state, raw);
     } else {
@@ -836,6 +933,9 @@ function bindEvents() {
     } else if (layer === 'u3_ascension') {
       if (!isU3() || !canSovereignAscend(state)) return;
       gained = doSovereignAscension(state);
+    } else if (layer === 'u4_realignment') {
+      if (!isU4() || !canAxiomRealign(state)) return;
+      gained = doAxiomRealignment(state);
     }
     if (gained > 0) {
       performSave();
@@ -844,9 +944,16 @@ function bindEvents() {
   };
 
   const requestPrestige = (layer) => {
+    const isU4Layer = layer === 'u4_realignment';
     const isU3Layer = layer === 'u3_ascension';
     const isU2Layer = layer === 'u2_void' || layer === 'u2_fracture' || layer === 'u2_reckoning';
-    const mults = isU3Layer ? (isU3() ? computeU3Multipliers(state) : null) : isU2Layer ? (isU2() ? computeU2Multipliers(state) : null) : computeMultipliers(state);
+    const mults = isU4Layer
+      ? (isU4() ? computeU4Multipliers(state) : null)
+      : isU3Layer
+        ? (isU3() ? computeU3Multipliers(state) : null)
+        : isU2Layer
+          ? (isU2() ? computeU2Multipliers(state) : null)
+          : computeMultipliers(state);
     const fmt = (v) => formatNumber(v, state.settings.notation || 'standard', 0);
     const willHavePrismStartBoost = ((state.u2?.fracture?.count || 0) + 1) >= 3;
     const metaByLayer = {
@@ -940,6 +1047,16 @@ function bindEvents() {
         resets: 'Sovereign Aether, Forge Tiers, Sovereign Dust, Armaments, Chassis Tier, Rift Zone & Constructs.',
         keeps: 'Claimed Sovereign Echoes, all Sovereign Perks & Automation, Sovereign Warden XP & Traits, Sovereign Circuit & Loadouts, Super-Boss Unlocks, Sovereign Trials, Harmonic Prism Conduit & Stellar Astrolabe progress.',
       },
+      u4_realignment: {
+        can: () => isU4() && canAxiomRealign(state),
+        reward: () => `+${fmt(state.u4?.realignment?.bankedShards || 0)} Axiom Shards`,
+        title: '⟐ Confirm Axiom Realignment',
+        theme: 'theme-emerald',
+        btnCls: 'btn-primary',
+        btnText: 'Trigger Axiom Realignment',
+        resets: 'Axiom Aether, Forge Tiers, Void Dust, Armaments, Chassis Tier, In-Run Row Upgrades, Citadel Zone & Constructs.',
+        keeps: 'Claimed Axiom Shards, all Axiom Perks & Automation, Axiom Warden XP & Traits, Axiom Circuit & Loadouts, Super-Boss Unlocks, Citadel Trials, Flux Manifold pipes & blueprints, Tessellation Vault plates, Essence & Blessings.',
+      },
     };
     const cfg = metaByLayer[layer];
     if (!cfg || !cfg.can()) return;
@@ -957,17 +1074,23 @@ function bindEvents() {
     $('pr-confirm-keeps').textContent = cfg.keeps;
 
     const chalWarn = $('pr-confirm-chal-warn');
-    const activeChalId = isU3Layer ? state.u3?.trials?.active : isU2Layer ? state.u2?.challenges?.active : state.challenges?.active;
+    const activeChalId = isU4Layer
+      ? state.u4?.challenges?.active
+      : isU3Layer
+        ? state.u3?.trials?.active
+        : isU2Layer
+          ? state.u2?.challenges?.active
+          : state.challenges?.active;
     if (activeChalId) {
       const ch = getContinuumAdapter(state).getChallengeById(activeChalId);
-      chalWarn.textContent = `⚠ Warning: Active ${isU3Layer || isU2Layer ? 'Trial' : 'Challenge'} (${ch?.name || activeChalId}) will be aborted!`;
+      chalWarn.textContent = `⚠ Warning: Active ${isU4Layer || isU3Layer || isU2Layer ? 'Trial' : 'Challenge'} (${ch?.name || activeChalId}) will be aborted!`;
       chalWarn.classList.remove('hidden');
     } else {
       chalWarn.classList.add('hidden');
     }
 
     const harvestTip = $('pr-confirm-harvest-tip');
-    if (isU3Layer) {
+    if (isU3Layer || isU4Layer) {
       harvestTip.classList.add('hidden');
     } else {
       const hasHarvestLoadout = isU2Layer
@@ -1157,20 +1280,20 @@ function bindEvents() {
   $('u3-warden-disc-grid')?.addEventListener('click', handleU3WardenDisciplineClick);
   $('u3-expedition-warden-grid')?.addEventListener('click', handleU3WardenDisciplineClick);
 
-  // Sovereign Circuit Loadouts, Auto-Loadout & AFG3 Blueprints
+  // Sovereign / Axiom Circuit Loadouts, Auto-Loadout & AFG3/AFG4 Blueprints
   $('u3-loadout-bar')?.addEventListener('click', (e) => {
-    if (!isU3()) return;
+    if (!isU3() && !isU4()) return;
     const loadBtn = e.target.closest('[data-u3-loadout-load]');
     if (loadBtn) {
       getContinuumAdapter(state).loadGridLoadout(state, loadBtn.dataset.u3LoadoutLoad);
-      showToast(`Loaded "${loadBtn.dataset.u3LoadoutLoad.toUpperCase()}" Sovereign Loadout.`);
+      showToast(`Loaded "${loadBtn.dataset.u3LoadoutLoad.toUpperCase()}" Circuit Loadout.`);
       renderAll();
       return;
     }
     const saveBtn = e.target.closest('[data-u3-loadout-save]');
     if (saveBtn) {
       getContinuumAdapter(state).saveGridLoadout(state, saveBtn.dataset.u3LoadoutSave);
-      showToast(`Saved "${saveBtn.dataset.u3LoadoutSave.toUpperCase()}" Sovereign Loadout.`, 'success');
+      showToast(`Saved "${saveBtn.dataset.u3LoadoutSave.toUpperCase()}" Circuit Loadout.`, 'success');
       performSave();
       renderAll();
     }
@@ -1192,8 +1315,9 @@ function bindEvents() {
   };
 
   $('btn-u3-grid-copy-bp')?.addEventListener('click', () => {
-    if (!isU3()) return;
-    copyPresetCode(getContinuumAdapter(state).encodeGridBlueprint(state), $('btn-u3-grid-copy-bp'), 'AFG3 Sovereign Circuit Blueprint');
+    if (!isU3() && !isU4()) return;
+    const lbl = isU4() ? 'AFG4 Axiom Circuit Blueprint' : 'AFG3 Sovereign Circuit Blueprint';
+    copyPresetCode(getContinuumAdapter(state).encodeGridBlueprint(state), $('btn-u3-grid-copy-bp'), lbl);
   });
   $('btn-u3-grid-paste-bp')?.addEventListener('click', () => {
     blueprintModalMode = 'grid';
@@ -1204,21 +1328,548 @@ function bindEvents() {
   });
 
   $('btn-u3-auto-loadout-toggle')?.addEventListener('click', () => {
-    if (!isU3()) return;
-    state.u3.grid.autoLoadout.enabled = !state.u3.grid.autoLoadout.enabled;
+    const gObj = isU4() ? state.u4?.grid : isU3() ? state.u3?.grid : null;
+    if (!gObj) return;
+    gObj.autoLoadout.enabled = !gObj.autoLoadout.enabled;
     flashElement($('btn-u3-auto-loadout-toggle'));
     performSave();
     renderAll();
   });
   $('btn-u3-auto-loadout-set')?.addEventListener('click', () => {
-    if (!isU3()) return;
-    const fVal = Math.max(0, Math.min(300, Math.floor(Number($('input-u3-farm-until').value) || 0)));
-    const hVal = Math.max(0, Math.min(300, Math.floor(Number($('input-u3-harvest-at').value) || 0)));
-    state.u3.grid.autoLoadout.farmUntilZone = fVal;
-    state.u3.grid.autoLoadout.harvestAtZone = hVal;
+    const gObj = isU4() ? state.u4?.grid : isU3() ? state.u3?.grid : null;
+    if (!gObj) return;
+    const maxZ = isU4() ? 240 : 300;
+    const fVal = Math.max(0, Math.min(maxZ, Math.floor(Number($('input-u3-farm-until').value) || 0)));
+    const hVal = Math.max(0, Math.min(maxZ, Math.floor(Number($('input-u3-harvest-at').value) || 0)));
+    gObj.autoLoadout.farmUntilZone = fVal;
+    gObj.autoLoadout.harvestAtZone = hVal;
     flashElement($('btn-u3-auto-loadout-set'));
     showToast(`Auto-Loadout thresholds set: Farm ≤ Z${fVal}, Harvest ≥ Z${hVal}.`, 'success');
     performSave();
+    renderAll();
+  });
+
+  // ============================================================================
+  // PART 4 — THE AXIOM CITADEL EVENT HANDLERS
+  // ============================================================================
+  $('btn-u4-realign')?.addEventListener('click', () => requestPrestige('u4_realignment'));
+
+  $('btn-u4-arm-buy-all')?.addEventListener('click', () => {
+    if (!isU4() || state.u4.challenges?.active === 'c_iron_axiom') return;
+    const bought = buyAllU4ArmamentsMax(state);
+    if (bought > 0) {
+      flashElement($('btn-u4-arm-buy-all'));
+      showToast(`Forged +${bought} Axiom Armament level${bought === 1 ? '' : 's'} (Buy All Max).`, 'success');
+      renderAll();
+    }
+  });
+  $('u4-armaments-list')?.addEventListener('click', (e) => {
+    if (!isU4()) return;
+    const maxBtn = e.target.closest('[data-u4-arm-max]');
+    if (maxBtn) {
+      const n = buyMaxLoop(() => buyU4Armament(state, maxBtn.dataset.u4ArmMax));
+      if (n > 0) {
+        flashElement(maxBtn);
+        showToast(`Forged +${n} Axiom Armament level${n === 1 ? '' : 's'}.`, 'success');
+      }
+      renderAll();
+      return;
+    }
+    const btn = e.target.closest('[data-u4-arm]');
+    if (!btn) return;
+    if (buyU4Armament(state, btn.dataset.u4Arm)) flashElement(btn);
+    renderAll();
+  });
+  $('u4-auto-arm-btns')?.addEventListener('click', (e) => {
+    if (!isU4()) return;
+    const btn = e.target.closest('[data-u4-arm-mode]');
+    if (!btn) return;
+    state.u4.autoArmamentMode = btn.dataset.u4ArmMode;
+    flashElement(btn);
+    showToast(`Auto-Armament Priority: ${btn.textContent}`, 'info');
+    renderAll();
+  });
+  $('btn-u4-upgrade-chassis')?.addEventListener('click', () => {
+    if (!isU4()) return;
+    if (upgradeU4Chassis(state)) {
+      flashElement($('btn-u4-upgrade-chassis'));
+      showToast(`Evolved Construct Chassis to Mk.${state.u4.chassisTier}!`, 'success');
+      performSave();
+      renderAll();
+    }
+  });
+  const handleU4WardenDisciplineClick = (e) => {
+    if (!isU4()) return;
+    const btn = e.target.closest('[data-u4-warden-disc]');
+    if (!btn || btn.disabled) return;
+    if (setU4WardenDiscipline(state, btn.dataset.u4WardenDisc)) {
+      flashElement(btn);
+      showToast(`Axiom Warden Discipline: ${btn.querySelector('.u2-aura-name')?.textContent || btn.dataset.u4WardenDisc}`, 'info');
+      renderAll();
+    }
+  };
+  $('u4-warden-disc-grid')?.addEventListener('click', handleU4WardenDisciplineClick);
+  $('u4-expedition-warden-grid')?.addEventListener('click', handleU4WardenDisciplineClick);
+
+  $('btn-u4-show-maxed')?.addEventListener('click', () => {
+    u4ShowMaxedPerks = !u4ShowMaxedPerks;
+    renderAll();
+  });
+  $('btn-u4-auto-perk-pct-set')?.addEventListener('click', () => {
+    if (!isU4()) return;
+    const v = Math.max(1, Math.min(100, Math.floor(Number($('input-u4-auto-perk-pct').value) || 100)));
+    state.u4.automation.autoPerkMaxPct = v;
+    flashElement($('btn-u4-auto-perk-pct-set'));
+    showToast(`Auto-Perks budget set to <= ${v}%.`, 'success');
+    performSave();
+    renderAll();
+  });
+  $('u4-perks-list')?.addEventListener('click', (e) => {
+    if (!isU4()) return;
+    const maxBtn = e.target.closest('[data-u4-perk-max]');
+    if (maxBtn) {
+      const n = buyMaxLoop(() => buyU4Perk(state, maxBtn.dataset.u4PerkMax));
+      if (n > 0) {
+        flashElement(maxBtn);
+        showToast(`Upgraded Axiom Perk +${n} level${n === 1 ? '' : 's'}.`, 'success');
+      }
+      renderAll();
+      return;
+    }
+    const btn = e.target.closest('[data-u4-perk]');
+    if (!btn) return;
+    if (buyU4Perk(state, btn.dataset.u4Perk)) flashElement(btn);
+    renderAll();
+  });
+  $('u4-challenges-list')?.addEventListener('click', (e) => {
+    if (!isU4()) return;
+    const btn = e.target.closest('[data-u4-challenge]');
+    if (!btn || btn.disabled) return;
+    const ch = getContinuumAdapter(state).getChallengeById(btn.dataset.u4Challenge);
+    if (!ch) return;
+    pendingChallengeId = ch.id;
+    $('chal-confirm-title').textContent = `⚠ Enter ${ch.name}`;
+    $('chal-confirm-desc').textContent = ch.desc;
+    $('chal-confirm-goal').textContent = `Goal: Clear Citadel Zone ${ch.goalZone}`;
+    $('chal-confirm-reward').textContent = `Permanent Reward: ${ch.rewardDesc}`;
+    const notice = $('chal-confirm-shards');
+    const banked = state.u4?.realignment?.bankedShards || 0;
+    if (banked > 0) {
+      notice.className = 'chal-shard-notice safe';
+      notice.textContent = `You will automatically claim +${formatNumber(banked, state.settings.notation || 'standard', 0)} Axiom Shards via Realignment before entering this Trial.`;
+    } else {
+      notice.className = 'chal-shard-notice';
+      notice.textContent = 'Warning: You have 0 banked Axiom Shards — entering now resets your current run for 0 Shards!';
+    }
+    $('challenge-confirm-modal').classList.remove('hidden');
+  });
+
+  // Part 4 Minigame 1: The Flux Manifold (Click + Pointer Drag-and-Drop + Mid-Drag R Rotate)
+  $('u4-manifold-palette')?.addEventListener('click', (e) => {
+    if (suppressManifoldClick) {
+      suppressManifoldClick = false;
+      return;
+    }
+    const btn = e.target.closest('[data-mf-pipe]');
+    if (!btn || btn.disabled || btn.getAttribute('aria-disabled') === 'true' || btn.classList.contains('locked')) return;
+    selectedManifoldPipe = btn.dataset.mfPipe;
+    renderAll();
+  });
+  $('u4-manifold-palette')?.addEventListener('pointerdown', (e) => {
+    if (!isU4() || e.button !== 0) return;
+    const btn = e.target.closest('[data-mf-pipe]');
+    if (!btn || btn.disabled || btn.getAttribute('aria-disabled') === 'true' || btn.classList.contains('locked')) return;
+    manifoldDrag = {
+      pipeId: btn.dataset.mfPipe,
+      rot: manifoldPipeRot,
+      source: 'palette',
+      origIdx: null,
+      startX: e.clientX,
+      startY: e.clientY,
+      moved: false,
+      hoverIdx: null,
+    };
+  });
+  $('btn-u4-manifold-rotate')?.addEventListener('click', () => {
+    manifoldPipeRot = (manifoldPipeRot + 1) % 4;
+    if (manifoldDrag) manifoldDrag.rot = manifoldPipeRot;
+    if (isU4() && activeTab === 'manifold') renderU4Manifold(state, selectedManifoldPipe, manifoldPipeRot, manifoldDrag);
+  });
+  $('btn-u4-manifold-clear')?.addEventListener('click', () => {
+    if (!isU4()) return;
+    clearU4Manifold(state);
+    performSave();
+    renderAll();
+  });
+  $('u4-manifold-bar')?.addEventListener('click', (e) => {
+    if (!isU4()) return;
+    const loadBtn = e.target.closest('[data-mf-bp-load]');
+    if (loadBtn) {
+      if (loadU4ManifoldBlueprint(state, Number(loadBtn.dataset.mfBpLoad))) {
+        showToast(`Loaded Manifold Blueprint ${Number(loadBtn.dataset.mfBpLoad) + 1}.`);
+        renderAll();
+      }
+      return;
+    }
+    const saveBtn = e.target.closest('[data-mf-bp-save]');
+    if (saveBtn) {
+      saveU4ManifoldBlueprint(state, Number(saveBtn.dataset.mfBpSave));
+      showToast(`Saved Manifold Blueprint ${Number(saveBtn.dataset.mfBpSave) + 1}.`, 'success');
+      performSave();
+      renderAll();
+    }
+  });
+  $('btn-u4-manifold-copy')?.addEventListener('click', () => {
+    if (!isU4()) return;
+    copyPresetCode(encodeU4ManifoldBlueprint(state.u4), $('btn-u4-manifold-copy'), 'AFM4 Flux Manifold Blueprint');
+  });
+  $('btn-u4-manifold-paste')?.addEventListener('click', () => {
+    blueprintModalMode = 'manifold';
+    $('blueprint-feedback').textContent = '';
+    $('blueprint-textarea').value = '';
+    $('blueprint-modal').classList.remove('hidden');
+    $('blueprint-textarea').focus();
+  });
+  $('u4-manifold-grid')?.addEventListener('pointerdown', (e) => {
+    if (!isU4() || e.button !== 0) return;
+    const cell = e.target.closest('[data-mf-cell]');
+    if (!cell || cell.disabled || cell.getAttribute('aria-disabled') === 'true') return;
+    const idx = Number(cell.dataset.mfCell);
+    const existing = state.u4.manifold.cells[idx];
+    if (!existing || !existing.id) return;
+    e.preventDefault();
+    selectedManifoldPipe = existing.id;
+    manifoldPipeRot = existing.rot || 0;
+    manifoldDrag = {
+      pipeId: existing.id,
+      rot: existing.rot || 0,
+      source: 'board',
+      origIdx: idx,
+      startX: e.clientX,
+      startY: e.clientY,
+      moved: false,
+      hoverIdx: idx,
+    };
+    renderU4Manifold(state, selectedManifoldPipe, manifoldPipeRot, manifoldDrag);
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!manifoldDrag) return;
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const cell = el?.closest?.('[data-mf-cell]');
+    const nextIdx = cell ? Number(cell.dataset.mfCell) : null;
+    const dist = Math.hypot(e.clientX - manifoldDrag.startX, e.clientY - manifoldDrag.startY);
+    const cellChanged = nextIdx !== manifoldDrag.hoverIdx;
+    const becameMoved = !manifoldDrag.moved && (dist >= 5 || (cellChanged && nextIdx !== null));
+    if (becameMoved) {
+      manifoldDrag.moved = true;
+      selectedManifoldPipe = manifoldDrag.pipeId;
+      manifoldPipeRot = manifoldDrag.rot;
+    }
+    if (manifoldDrag.moved) {
+      manifoldDrag.clientX = e.clientX;
+      manifoldDrag.clientY = e.clientY;
+      updateManifoldDragGhost(manifoldDrag, e.clientX, e.clientY);
+    }
+    if (becameMoved || (manifoldDrag.moved && cellChanged)) {
+      manifoldDrag.hoverIdx = nextIdx;
+      if (isU4() && activeTab === 'manifold') renderU4Manifold(state, selectedManifoldPipe, manifoldPipeRot, manifoldDrag);
+    }
+  });
+  const finishManifoldDrag = (e) => {
+    if (!manifoldDrag) return;
+    const drag = manifoldDrag;
+    manifoldDrag = null;
+    updateManifoldDragGhost(null);
+    if (e.type === 'pointerup' && drag.moved) {
+      suppressManifoldClick = true;
+      setTimeout(() => { suppressManifoldClick = false; }, 0);
+      const el = document.elementFromPoint(e.clientX, e.clientY);
+      const cell = el?.closest?.('[data-mf-cell]');
+      const targetCell = cell || (drag.hoverIdx !== null ? document.querySelector(`[data-mf-cell="${drag.hoverIdx}"]`) : null);
+      const targetValid = targetCell && !targetCell.disabled && targetCell.getAttribute('aria-disabled') !== 'true';
+      if (targetValid) {
+        const targetIdx = Number(targetCell.dataset.mfCell);
+        if (drag.source === 'board' && drag.origIdx !== null) {
+          if (targetIdx === drag.origIdx) {
+            if (state.u4.manifold.cells[drag.origIdx]) {
+              state.u4.manifold.cells[drag.origIdx].rot = ((drag.rot % 4) + 4) % 4;
+              performSave();
+            }
+          } else {
+            // Atomic move or swap between two playable cells (never trips inventory cap!)
+            const dst = state.u4.manifold.cells[targetIdx] || null;
+            state.u4.manifold.cells[drag.origIdx] = dst;
+            state.u4.manifold.cells[targetIdx] = { id: drag.pipeId, rot: ((drag.rot % 4) + 4) % 4 };
+            performSave();
+          }
+        } else if (drag.source === 'palette') {
+          if (placeU4ManifoldPipe(state, targetIdx, drag.pipeId, drag.rot)) {
+            performSave();
+          }
+        }
+      }
+      renderAll();
+    } else if (isU4() && activeTab === 'manifold') {
+      renderU4Manifold(state, selectedManifoldPipe, manifoldPipeRot, null);
+    }
+  };
+  window.addEventListener('pointerup', finishManifoldDrag);
+  window.addEventListener('pointercancel', finishManifoldDrag);
+
+  $('u4-manifold-grid')?.addEventListener('click', (e) => {
+    if (!isU4()) return;
+    if (suppressManifoldClick) {
+      suppressManifoldClick = false;
+      return;
+    }
+    const cell = e.target.closest('[data-mf-cell]');
+    if (!cell || cell.disabled || cell.getAttribute('aria-disabled') === 'true') return;
+    const idx = Number(cell.dataset.mfCell);
+    const existing = state.u4.manifold.cells[idx];
+    if (existing) {
+      rotateU4ManifoldPipe(state, idx, 1);
+    } else if (selectedManifoldPipe) {
+      placeU4ManifoldPipe(state, idx, selectedManifoldPipe, manifoldPipeRot);
+    }
+    performSave();
+    renderAll();
+  });
+  $('u4-manifold-grid')?.addEventListener('contextmenu', (e) => {
+    if (!isU4()) return;
+    const cell = e.target.closest('[data-mf-cell]');
+    if (!cell || cell.disabled || cell.getAttribute('aria-disabled') === 'true') return;
+    e.preventDefault();
+    clearU4ManifoldCell(state, Number(cell.dataset.mfCell));
+    performSave();
+    renderAll();
+  });
+
+  // Part 4 Minigame 2: The Tessellation Vault (Click-to-Place + Pointer Drag-and-Drop + Mid-Drag R Rotate)
+  $('u4-vault-palette')?.addEventListener('click', (e) => {
+    if (suppressVaultClick) {
+      suppressVaultClick = false;
+      return;
+    }
+    const btn = e.target.closest('[data-vt-plate]');
+    if (!btn || btn.disabled || btn.getAttribute('aria-disabled') === 'true' || btn.classList.contains('locked')) return;
+    selectedVaultPlate = selectedVaultPlate === btn.dataset.vtPlate ? null : btn.dataset.vtPlate;
+    renderAll();
+  });
+  $('u4-vault-palette')?.addEventListener('pointerdown', (e) => {
+    if (!isU4() || e.button !== 0) return;
+    const btn = e.target.closest('[data-vt-plate]');
+    if (!btn || btn.disabled || btn.getAttribute('aria-disabled') === 'true' || btn.classList.contains('locked')) return;
+    const [grabDr, grabDc] = getVaultPlateGrabAnchor(btn.dataset.vtPlate, vaultPlateRot);
+    vaultDrag = {
+      plateId: btn.dataset.vtPlate,
+      rot: vaultPlateRot,
+      source: 'palette',
+      origR: null,
+      origC: null,
+      origRot: vaultPlateRot,
+      grabDr,
+      grabDc,
+      startX: e.clientX,
+      startY: e.clientY,
+      moved: false,
+      hoverCell: null,
+    };
+  });
+  $('btn-u4-vault-rotate')?.addEventListener('click', () => {
+    vaultPlateRot = (vaultPlateRot + 1) % 4;
+    if (vaultDrag) {
+      vaultDrag.rot = vaultPlateRot;
+      const [gDr, gDc] = getVaultPlateGrabAnchor(vaultDrag.plateId, vaultDrag.rot);
+      vaultDrag.grabDr = gDr;
+      vaultDrag.grabDc = gDc;
+    }
+    if (isU4() && activeTab === 'vault') renderU4Vault(state, selectedVaultPlate, vaultPlateRot, hoveredVaultCell, vaultDrag);
+  });
+  $('btn-u4-vault-clear')?.addEventListener('click', () => {
+    if (!isU4()) return;
+    clearU4Vault(state);
+    performSave();
+    renderAll();
+  });
+  $('btn-u4-vault-expand')?.addEventListener('click', () => {
+    if (!isU4()) return;
+    if (expandU4VaultStage(state)) {
+      flashElement($('btn-u4-vault-expand'));
+      showToast(`Expanded Tessellation Vault to Stage ${state.u4.vault.stage}!`, 'success');
+      performSave();
+      renderAll();
+    }
+  });
+  $('u4-vault-bar')?.addEventListener('click', (e) => {
+    if (!isU4()) return;
+    const loadBtn = e.target.closest('[data-vt-bp-load]');
+    if (loadBtn) {
+      if (loadU4VaultBlueprint(state, Number(loadBtn.dataset.vtBpLoad))) {
+        showToast(`Loaded Vault Blueprint ${Number(loadBtn.dataset.vtBpLoad) + 1}.`);
+        renderAll();
+      }
+      return;
+    }
+    const saveBtn = e.target.closest('[data-vt-bp-save]');
+    if (saveBtn) {
+      saveU4VaultBlueprint(state, Number(saveBtn.dataset.vtBpSave));
+      showToast(`Saved Vault Blueprint ${Number(saveBtn.dataset.vtBpSave) + 1}.`, 'success');
+      performSave();
+      renderAll();
+    }
+  });
+  $('btn-u4-vault-copy')?.addEventListener('click', () => {
+    if (!isU4()) return;
+    copyPresetCode(encodeU4VaultBlueprint(state.u4), $('btn-u4-vault-copy'), 'AFV4 Tessellation Vault Blueprint');
+  });
+  $('btn-u4-vault-paste')?.addEventListener('click', () => {
+    blueprintModalMode = 'vault';
+    $('blueprint-feedback').textContent = '';
+    $('blueprint-textarea').value = '';
+    $('blueprint-modal').classList.remove('hidden');
+    $('blueprint-textarea').focus();
+  });
+  $('u4-vault-grid')?.addEventListener('pointerdown', (e) => {
+    if (!isU4() || e.button !== 0) return;
+    const cell = e.target.closest('[data-vt-r]');
+    if (!cell || cell.disabled) return;
+    const r = Number(cell.dataset.vtR);
+    const c = Number(cell.dataset.vtC);
+    const pl = state.u4.vault.placements.find((p) => {
+      const cells = getRotatedPlateCells(p.id, p.rot);
+      return cells.some(([dr, dc]) => p.r + dr === r && p.c + dc === c);
+    });
+    if (!pl) return;
+    e.preventDefault();
+    // Do NOT alter selectedVaultPlate or activate drag until pointer moves >= 6px
+    // so clicking an occupied cell with another plate selected cleanly rejects overlap!
+    vaultDrag = {
+      plateId: pl.id,
+      rot: pl.rot,
+      source: 'board',
+      origR: pl.r,
+      origC: pl.c,
+      origRot: pl.rot,
+      grabDr: r - pl.r,
+      grabDc: c - pl.c,
+      startX: e.clientX,
+      startY: e.clientY,
+      moved: false,
+      hoverCell: { r, c },
+    };
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!vaultDrag) return;
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const cell = el?.closest?.('[data-vt-r]');
+    const nextHover = cell && !cell.disabled ? { r: Number(cell.dataset.vtR), c: Number(cell.dataset.vtC) } : null;
+    const dist = Math.hypot(e.clientX - vaultDrag.startX, e.clientY - vaultDrag.startY);
+    const cellChanged = nextHover?.r !== vaultDrag.hoverCell?.r || nextHover?.c !== vaultDrag.hoverCell?.c;
+    const becameMoved = !vaultDrag.moved && dist >= 6;
+    if (becameMoved) {
+      vaultDrag.moved = true;
+      selectedVaultPlate = vaultDrag.plateId;
+      vaultPlateRot = vaultDrag.rot;
+    }
+    if (becameMoved || (vaultDrag.moved && cellChanged)) {
+      vaultDrag.hoverCell = nextHover;
+      hoveredVaultCell = nextHover;
+      if (isU4() && activeTab === 'vault') renderU4Vault(state, selectedVaultPlate, vaultPlateRot, hoveredVaultCell, vaultDrag);
+    }
+  });
+  const finishVaultDrag = (e) => {
+    if (!vaultDrag) return;
+    const drag = vaultDrag;
+    vaultDrag = null;
+    if (e.type === 'pointerup' && drag.moved) {
+      suppressVaultClick = true;
+      setTimeout(() => { suppressVaultClick = false; }, 0);
+      const el = document.elementFromPoint(e.clientX, e.clientY);
+      const cell = el?.closest?.('[data-vt-r]');
+      const dropCell = cell && !cell.disabled ? { r: Number(cell.dataset.vtR), c: Number(cell.dataset.vtC) } : drag.hoverCell;
+      if (dropCell) {
+        const anchorR = dropCell.r - drag.grabDr;
+        const anchorC = dropCell.c - drag.grabDc;
+        if (placeU4VaultPlate(state, drag.plateId, anchorR, anchorC, drag.rot)) {
+          performSave();
+        }
+      }
+      selectedVaultPlate = null;
+      renderAll();
+    } else if (isU4() && activeTab === 'vault') {
+      renderU4Vault(state, selectedVaultPlate, vaultPlateRot, hoveredVaultCell, null);
+    }
+  };
+  window.addEventListener('pointerup', finishVaultDrag);
+  window.addEventListener('pointercancel', finishVaultDrag);
+
+  $('u4-vault-grid')?.addEventListener('pointerover', (e) => {
+    if (!isU4() || vaultDrag?.moved) return;
+    const cell = e.target.closest('[data-vt-r]');
+    const next = cell && !cell.disabled ? { r: Number(cell.dataset.vtR), c: Number(cell.dataset.vtC) } : null;
+    if (next?.r !== hoveredVaultCell?.r || next?.c !== hoveredVaultCell?.c) {
+      hoveredVaultCell = next;
+      renderU4Vault(state, selectedVaultPlate, vaultPlateRot, hoveredVaultCell, vaultDrag);
+    }
+  });
+  $('u4-vault-grid')?.addEventListener('pointerleave', () => {
+    if (vaultDrag?.moved) return;
+    if (hoveredVaultCell) {
+      hoveredVaultCell = null;
+      if (isU4() && activeTab === 'vault') renderU4Vault(state, selectedVaultPlate, vaultPlateRot, hoveredVaultCell, vaultDrag);
+    }
+  });
+  $('u4-vault-grid')?.addEventListener('click', (e) => {
+    if (!isU4()) return;
+    if (suppressVaultClick) {
+      suppressVaultClick = false;
+      return;
+    }
+    const cell = e.target.closest('[data-vt-r]');
+    if (!cell || cell.disabled || !selectedVaultPlate) return;
+    const r = Number(cell.dataset.vtR);
+    const c = Number(cell.dataset.vtC);
+    const [gDr, gDc] = getVaultPlateGrabAnchor(selectedVaultPlate, vaultPlateRot);
+    if (placeU4VaultPlate(state, selectedVaultPlate, r - gDr, c - gDc, vaultPlateRot)) {
+      selectedVaultPlate = null;
+      performSave();
+      renderAll();
+    } else if (cell.classList.contains('vt-occupied')) {
+      showToast('Cannot overlap existing plate — right-click to remove or drag to move.', 'warn');
+    }
+  });
+  $('u4-vault-grid')?.addEventListener('contextmenu', (e) => {
+    if (!isU4()) return;
+    const cell = e.target.closest('[data-vt-r]');
+    if (!cell || cell.disabled) return;
+    e.preventDefault();
+    const r = Number(cell.dataset.vtR);
+    const c = Number(cell.dataset.vtC);
+    const pl = state.u4.vault.placements.find((p) => {
+      const cells = getRotatedPlateCells(p.id, p.rot);
+      return cells.some(([dr, dc]) => p.r + dr === r && p.c + dc === c);
+    });
+    if (pl) {
+      removeU4VaultPlate(state, pl.id);
+      performSave();
+      renderAll();
+    }
+  });
+  $('u4-vault-blessings-list')?.addEventListener('click', (e) => {
+    if (!isU4()) return;
+    const maxBtn = e.target.closest('[data-u4-vault-blessing-max]');
+    if (maxBtn) {
+      const n = buyMaxLoop(() => buyU4VaultBlessing(state, maxBtn.dataset.u4VaultBlessingMax));
+      if (n > 0) {
+        flashElement(maxBtn);
+        showToast(`Upgraded Vault Blessing +${n} level${n === 1 ? '' : 's'}.`, 'success');
+      }
+      renderAll();
+      return;
+    }
+    const btn = e.target.closest('[data-u4-vault-blessing]');
+    if (!btn) return;
+    if (buyU4VaultBlessing(state, btn.dataset.u4VaultBlessing)) flashElement(btn);
     renderAll();
   });
 
@@ -1923,6 +2574,16 @@ function bindEvents() {
 
   // Automation status strip quick toggles
   $('auto-strip-pills').addEventListener('click', (e) => {
+    const u4Btn = e.target.closest('[data-u4-auto-strip]');
+    if (u4Btn && isU4()) {
+      const k = u4Btn.dataset.u4AutoStrip;
+      state.u4.automation[k] = state.u4.automation[k] === false ? true : false;
+      const on = state.u4.automation[k];
+      flashElement(u4Btn);
+      showToast(`Automation (${k}) ${on ? 'ENABLED' : 'PAUSED'}.`, on ? 'success' : 'info');
+      renderAll();
+      return;
+    }
     const u3Btn = e.target.closest('[data-u3-auto-strip]');
     if (u3Btn && isU3()) {
       const k = u3Btn.dataset.u3AutoStrip;
@@ -2076,7 +2737,7 @@ function bindEvents() {
       const n = adapter.buyAllTiers(state);
       if (n > 0) showToast(`Purchased ${n} Conduit${n === 1 ? '' : 's'} (Buy All).`, 'success');
       renderAll();
-    } else if (key === 'b' && !isU3() && (isU2() || state.milestones.focusUnlocked)) {
+    } else if (key === 'b' && !isU3() && !isU4() && (isU2() || state.milestones.focusUnlocked)) {
       if (isU2()) {
         balanceAllU2Focus(state);
         renderU2Focus(state);
@@ -2085,6 +2746,32 @@ function bindEvents() {
         renderFocus(state);
       }
       showToast('Balanced Focus Pool evenly across channels.');
+    } else if (key === 'r' && isU4()) {
+      if (activeTab === 'manifold') {
+        if (manifoldDrag) {
+          manifoldDrag.rot = (manifoldDrag.rot + 1) % 4;
+          manifoldPipeRot = manifoldDrag.rot;
+          manifoldDrag.moved = true;
+          selectedManifoldPipe = manifoldDrag.pipeId;
+          updateManifoldDragGhost(manifoldDrag, manifoldDrag.clientX ?? null, manifoldDrag.clientY ?? null);
+        } else {
+          manifoldPipeRot = (manifoldPipeRot + 1) % 4;
+        }
+        renderU4Manifold(state, selectedManifoldPipe, manifoldPipeRot, manifoldDrag);
+      } else if (activeTab === 'vault') {
+        if (vaultDrag) {
+          vaultDrag.rot = (vaultDrag.rot + 1) % 4;
+          vaultPlateRot = vaultDrag.rot;
+          const [gDr, gDc] = getVaultPlateGrabAnchor(vaultDrag.plateId, vaultDrag.rot);
+          vaultDrag.grabDr = gDr;
+          vaultDrag.grabDc = gDc;
+          vaultDrag.moved = true;
+          selectedVaultPlate = vaultDrag.plateId;
+        } else {
+          vaultPlateRot = (vaultPlateRot + 1) % 4;
+        }
+        renderU4Vault(state, selectedVaultPlate, vaultPlateRot, hoveredVaultCell, vaultDrag);
+      }
     } else if (key === 'o') {
       const on = adapter.activateOverdrive(state);
       showToast(on ? 'Temporal Overdrive ENGAGED (3.5×).' : 'Temporal Overdrive paused.');

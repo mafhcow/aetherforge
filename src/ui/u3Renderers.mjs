@@ -1272,10 +1272,11 @@ export function renderU3Grid(state, selectedNodeId = null, hoveredCell = null) {
   tBadge.className = `badge ${g.isMeltdown ? 'rose' : g.thermalRegime === 'cryo' ? '' : g.thermalRegime === 'pyro' ? 'amber' : 'purple'}`;
   tBadge.textContent = `Net Heat: ${g.netHeat >= 0 ? '+' : ''}${g.netHeat} (Meltdown >= +${g.meltdownLimit})`;
 
-  const minH = U3_BALANCE.thermalMin;
-  const maxH = g.meltdownLimit + 2;
+  const halfSpan = Math.max(Math.abs(U3_BALANCE.thermalMin), g.meltdownLimit + 2);
+  const minH = -halfSpan;
+  const maxH = halfSpan;
   const normPct = Math.max(0, Math.min(100, ((g.netHeat - minH) / (maxH - minH)) * 100));
-  const zeroPct = ((0 - minH) / (maxH - minH)) * 100;
+  const zeroPct = 50;
   const marker = $('u3-tg-marker');
   const fill = $('u3-tg-fill');
   if (marker) marker.style.left = `${normPct.toFixed(1)}%`;

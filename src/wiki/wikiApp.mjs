@@ -49,10 +49,44 @@ import {
   U3_ASTROLABE_BODIES,
   U3_ASTROLABE_CROWNS,
 } from '../engine/u3Config.mjs';
+import {
+  U4_PHASES,
+  U4_TIERS,
+  U4_ARMAMENTS,
+  U4_CHASSIS,
+  U4_BOSS_ARCHETYPES,
+  U4_SUPER_BOSSES,
+  U4_WARDEN_DISCIPLINES,
+  U4_WARDEN_TRAITS,
+  U4_GRID_NODES,
+  U4_PERKS,
+  U4_CHALLENGES,
+  U4_MANIFOLD_SIZE,
+  U4_MANIFOLD_CENTER,
+  U4_MANIFOLD_SINKS,
+  U4_MANIFOLD_PIPES,
+  U4_VAULT_STAGES,
+  U4_VAULT_PLATES,
+  U4_VAULT_BLESSINGS,
+} from '../engine/u4Config.mjs';
 import { formatNumber, formatDuration } from '../engine/format.mjs';
 import { encodeGridBlueprint, getThermalCap } from '../engine/grid.mjs';
 import { encodeU2GridBlueprint } from '../engine/u2Grid.mjs';
 import { evaluateU3Grid } from '../engine/u3Grid.mjs';
+import { evaluateU4Grid } from '../engine/u4Grid.mjs';
+import {
+  evaluateU4Manifold,
+  isU4ManifoldWall,
+  getU4ManifoldSinkAt,
+  normalizeU4PipeId,
+  getU4PipePorts,
+  getU4PipeDirections,
+} from '../engine/u4Manifold.mjs';
+import {
+  evaluateU4Vault,
+  isU4VaultCellValid,
+  getRotatedPlateCells,
+} from '../engine/u4Vault.mjs';
 import { getCurrentPhase } from '../engine/engine.mjs';
 import { loadFromCookies } from '../engine/save.mjs';
 import { PHASES, WIKI_TOPICS } from './wikiData.mjs';
@@ -62,6 +96,13 @@ const MAX_PHASE = PHASES.length;
 
 function detectPhaseFromState(state) {
   if (!state) return 1;
+  if (state.universe === 4) {
+    const z = Math.max(1, state.u4?.rift?.maxZoneAll || state.u4?.rift?.zone || 1);
+    for (let i = U4_PHASES.length - 1; i >= 0; i--) {
+      if (z >= U4_PHASES[i].minZone) return U4_PHASES[i].phase;
+    }
+    return U4_PHASES[0].phase;
+  }
   if (state.universe === 3) {
     const z = Math.max(1, state.u3?.rift?.maxZoneAll || state.u3?.rift?.zone || 1);
     for (let i = U3_PHASES.length - 1; i >= 0; i--) {
@@ -116,6 +157,34 @@ function u3PhaseForUnlockZone(zone) {
   return 19;
 }
 
+function u4PhaseForUnlockZone(zone) {
+  for (let i = U4_PHASES.length - 1; i >= 0; i--) {
+    if (zone >= U4_PHASES[i].minZone) return U4_PHASES[i].phase;
+  }
+  return U4_PHASES[0].phase;
+}
+
+function formatU4PerkUnlock(req) {
+  if (!req || req.type === 'always') return 'Start';
+  if (req.type === 'zone') return `Clear Z${req.value}`;
+  if (req.type === 'superBoss') {
+    const sb = U4_SUPER_BOSSES.find((b) => b.id === req.value);
+    return sb ? `Defeat Z${sb.zone} Super-Boss` : 'Super-Boss';
+  }
+  return 'Progression';
+}
+
+function u4PhaseForPerk(perk) {
+  const req = perk.unlockReq;
+  if (!req || req.type === 'always') return 27;
+  if (req.type === 'zone') return u4PhaseForUnlockZone(req.value);
+  if (req.type === 'superBoss') {
+    const sb = U4_SUPER_BOSSES.find((b) => b.id === req.value);
+    return sb ? u4PhaseForUnlockZone(sb.zone) : 27;
+  }
+  return 27;
+}
+
 function formatU3PerkUnlock(req) {
   if (!req || req.type === 'always') return 'Start';
   if (req.type === 'zone') return `Clear Z${req.value}`;
@@ -148,6 +217,378 @@ function u3PhaseForPerk(perk) {
   if (req.type === 'conduitTier') return 20;
   if (req.type === 'astrolabeCrown') return 21;
   return 19;
+}
+
+const SINK_ICONS = {
+  forge_sink: '⚒',
+  vanguard_sink: '⚔',
+  axiom_sink: '◈',
+  dust_sink: '✦',
+  vault_sink: '❖',
+  circuit_sink: '⊞',
+  aegis_sink: '🛡',
+  bounty_sink: '★',
+  armament_sink: '⚡',
+  ascendant_sink: '♛',
+};
+
+function flowTierColor(flow) {
+  if (flow >= 2.5) return '#f472b6';
+  if (flow >= 1.6) return '#fbbf24';
+  if (flow >= 1.0) return '#34d399';
+  if (flow >= 0.5) return '#2dd4bf';
+  if (flow > 0) return '#38bdf8';
+  return '#475569';
+}
+
+function renderManifoldSvg(blueprint) {
+  if (!blueprint || !blueprint.startsWith('AFM4:')) return '';
+  const parts = blueprint.split(':');
+  const rad = Math.max(2, Math.min(6, Number(parts[1]) || 2));
+  const entriesStr = parts.slice(2).join(':');
+  const cells = new Array(U4_MANIFOLD_SIZE * U4_MANIFOLD_SIZE).fill(null);
+  if (entriesStr) {
+    for (const token of entriesStr.split(',')) {
+      if (!token) continue;
+      const [idxStr, rawPipeId, rotStr] = token.split(':');
+      const idx = Number(idxStr);
+      const pipeId = normalizeU4PipeId(rawPipeId);
+      if (Number.isInteger(idx) && idx >= 0 && idx < cells.length && pipeId && U4_MANIFOLD_PIPES[pipeId]) {
+        cells[idx] = { id: pipeId, rot: ((Number(rotStr) || 0) % 4 + 4) % 4 };
+      }
+    }
+  }
+  const sb = {};
+  if (rad >= 3) sb.sb_020 = true;
+  if (rad >= 4) sb.sb_060 = true;
+  if (rad >= 5) sb.sb_120 = true;
+  if (rad >= 6) sb.sb_180 = true;
+  const mockU4 = { superBossesCleared: sb, manifold: { cells }, challenges: { active: null } };
+  const ev = evaluateU4Manifold(mockU4, 1.0);
+
+  const minRC = U4_MANIFOLD_CENTER - rad;
+  const dim = rad * 2 + 1;
+  const cs = 40;
+  const pad = 8;
+  const W = dim * cs + pad * 2;
+  const toXY = (r, c) => [pad + (c - minRC) * cs, pad + (r - minRC) * cs];
+
+  let bg = '';
+  let pipesSvg = '';
+  let chevronsSvg = '';
+  let overlaysSvg = '';
+
+  // 1. Tiles, Walls, Source, Sinks
+  for (let r = minRC; r <= U4_MANIFOLD_CENTER + rad; r++) {
+    for (let c = minRC; c <= U4_MANIFOLD_CENTER + rad; c++) {
+      const [x, y] = toXY(r, c);
+      const isCenter = r === U4_MANIFOLD_CENTER && c === U4_MANIFOLD_CENTER;
+      const isWall = isU4ManifoldWall(r, c);
+      const sink = getU4ManifoldSinkAt(r, c);
+      if (isWall) {
+        bg += `<rect x="${x + 2}" y="${y + 2}" width="${cs - 4}" height="${cs - 4}" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.2"/>`;
+        bg += `<path d="M${x + 6} ${y + 6} L${x + cs - 6} ${y + cs - 6} M${x + cs - 6} ${y + 6} L${x + 6} ${y + cs - 6}" stroke="#334155" stroke-width="1.4"/>`;
+      } else {
+        bg += `<rect x="${x + 1}" y="${y + 1}" width="${cs - 2}" height="${cs - 2}" rx="4" fill="#0b1220" stroke="#1e293b" stroke-width="0.9"/>`;
+      }
+
+      if (isCenter) {
+        const cx = x + cs / 2;
+        const cy = y + cs / 2;
+        overlaysSvg += `
+          <line x1="${cx}" y1="${cy}" x2="${cx}" y2="${y + cs}" stroke="#334155" stroke-width="10" stroke-linecap="butt"/>
+          <line x1="${cx}" y1="${cy}" x2="${cx}" y2="${y + cs}" stroke="#38bdf8" stroke-width="5" stroke-linecap="butt"/>
+          <circle cx="${cx}" cy="${cy}" r="13" fill="#0c4a6e" stroke="#38bdf8" stroke-width="2"/>
+          <circle cx="${cx}" cy="${cy}" r="6.5" fill="#e0f2fe"/>
+        `;
+      } else if (sink) {
+        const sData = ev.sinks[sink.id];
+        const pct = Math.round((sData?.fillRatio || 0) * 100);
+        const col = pct >= 90 ? '#fbbf24' : pct >= 50 ? '#34d399' : pct > 0 ? '#38bdf8' : '#64748b';
+        const icon = SINK_ICONS[sink.id] || '◈';
+        const barW = Math.max(0, Math.round(((cs - 10) * Math.min(100, pct)) / 100));
+        overlaysSvg += `
+          <rect x="${x + 2.5}" y="${y + 2.5}" width="${cs - 5}" height="${cs - 5}" rx="6" fill="#0f172a" stroke="${col}" stroke-width="1.6"/>
+          <text x="${x + cs / 2}" y="${y + 18}" text-anchor="middle" fill="${col}" font-size="13" font-weight="700">${icon}</text>
+          <text x="${x + cs / 2}" y="${y + 29}" text-anchor="middle" fill="#e2e8f0" font-size="8.5" font-weight="600">${pct}%</text>
+          <rect x="${x + 5}" y="${y + cs - 7}" width="${cs - 10}" height="3" rx="1.5" fill="#1e293b"/>
+          <rect x="${x + 5}" y="${y + cs - 7}" width="${barW}" height="3" rx="1.5" fill="${col}"/>
+        `;
+      }
+    }
+  }
+
+  // 2. Pipes (2-layer casing + 5-tier flow core, Bezier elbows, Dual-Bridge, Aura crystals)
+  const portCoords = (x, y) => [
+    [x + cs / 2, y],
+    [x + cs, y + cs / 2],
+    [x + cs / 2, y + cs],
+    [x, y + cs / 2],
+  ];
+
+  for (let r = minRC; r <= U4_MANIFOLD_CENTER + rad; r++) {
+    for (let c = minRC; c <= U4_MANIFOLD_CENTER + rad; c++) {
+      const idx = r * U4_MANIFOLD_SIZE + c;
+      const cell = cells[idx];
+      if (!cell) continue;
+      const def = U4_MANIFOLD_PIPES[cell.id];
+      if (!def) continue;
+      const [x, y] = toXY(r, c);
+      const cx = x + cs / 2;
+      const cy = y + cs / 2;
+      const flow = ev.cellFlow[idx] || 0;
+      const col = flowTierColor(flow);
+
+      if (def.cat === 'aura') {
+        const isDiag = cell.id === 'diagonal_harm';
+        const auraCol = def.color || '#a855f7';
+        if (isDiag) {
+          pipesSvg += `<polygon points="${cx},${cy - 12} ${cx + 4},${cy - 4} ${cx + 12},${cy} ${cx + 4},${cy + 4} ${cx},${cy + 12} ${cx - 4},${cy + 4} ${cx - 12},${cy} ${cx - 4},${cy - 4}" fill="${auraCol}33" stroke="${auraCol}" stroke-width="1.6"/>`;
+        } else {
+          pipesSvg += `<polygon points="${cx},${cy - 11} ${cx + 11},${cy} ${cx},${cy + 11} ${cx - 11},${cy}" fill="${auraCol}33" stroke="${auraCol}" stroke-width="1.6"/>`;
+        }
+        pipesSvg += `<circle cx="${cx}" cy="${cy}" r="3.5" fill="${auraCol}"/>`;
+        continue;
+      }
+
+      const dirsVec = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+      const pDirs = getU4PipeDirections(cell.id, cell.rot);
+      const drawWikiArrows = (outList) => {
+        for (const d of outList) {
+          const [dx, dy] = dirsVec[d];
+          const px = -dy;
+          const py = dx;
+          const ax = cx + dx * (cs * 0.32);
+          const ay = cy + dy * (cs * 0.32);
+          const tipX = (ax + dx * 3.1).toFixed(1);
+          const tipY = (ay + dy * 3.1).toFixed(1);
+          const lwX = (ax - dx * 2.2 + px * 2.9).toFixed(1);
+          const lwY = (ay - dy * 2.2 + py * 2.9).toFixed(1);
+          const nX = (ax - dx * 0.7).toFixed(1);
+          const nY = (ay - dy * 0.7).toFixed(1);
+          const rwX = (ax - dx * 2.2 - px * 2.9).toFixed(1);
+          const rwY = (ay - dy * 2.2 - py * 2.9).toFixed(1);
+          pipesSvg += `<polygon points="${tipX},${tipY} ${lwX},${lwY} ${nX},${nY} ${rwX},${rwY}" fill="#f8fafc" fill-opacity="0.92" stroke="#020617" stroke-width="0.9" stroke-linejoin="round"/>`;
+        }
+      };
+
+      if (cell.id === 'dual_bridge') {
+        pipesSvg += `<line x1="${cx}" y1="${y}" x2="${cx}" y2="${y + cs}" stroke="#334155" stroke-width="10"/>`;
+        pipesSvg += `<line x1="${cx}" y1="${y}" x2="${cx}" y2="${y + cs}" stroke="${col}" stroke-width="4.5"/>`;
+        pipesSvg += `<line x1="${x}" y1="${cy}" x2="${x + cs}" y2="${cy}" stroke="#0b1220" stroke-width="13"/>`;
+        pipesSvg += `<line x1="${x}" y1="${cy}" x2="${x + cs}" y2="${cy}" stroke="#334155" stroke-width="10"/>`;
+        pipesSvg += `<line x1="${x}" y1="${cy}" x2="${x + cs}" y2="${cy}" stroke="${col}" stroke-width="4.5"/>`;
+        pipesSvg += `<rect x="${cx - 4}" y="${cy - 4}" width="8" height="8" rx="2" fill="#14b8a6" stroke="#0f172a" stroke-width="1"/>`;
+        drawWikiArrows(pDirs.outPorts);
+        continue;
+      }
+
+      const ports = getU4PipePorts(cell.id, cell.rot);
+      const activeDirs = [];
+      for (let d = 0; d < 4; d++) if (ports[d]) activeDirs.push(d);
+      const pts = portCoords(x, y);
+
+      if (activeDirs.length === 2 && (activeDirs[0] + activeDirs[1]) % 2 === 1) {
+        // 90° Elbow with smooth quadratic Bezier + true t=0.5 midpoint gem
+        const [x1, y1] = pts[activeDirs[0]];
+        const [x2, y2] = pts[activeDirs[1]];
+        const dPath = `M${x1} ${y1} Q${cx} ${cy} ${x2} ${y2}`;
+        const gx = 0.25 * x1 + 0.5 * cx + 0.25 * x2;
+        const gy = 0.25 * y1 + 0.5 * cy + 0.25 * y2;
+        pipesSvg += `<path d="${dPath}" fill="none" stroke="#334155" stroke-width="10" stroke-linecap="butt"/>`;
+        pipesSvg += `<path d="${dPath}" fill="none" stroke="${col}" stroke-width="4.8" stroke-linecap="butt"/>`;
+        const gemCol = def.cat === 'conditional' ? '#fb923c' : def.cat === 'multiplier' ? '#38bdf8' : '#94a3b8';
+        pipesSvg += `<circle cx="${gx}" cy="${gy}" r="3.6" fill="${gemCol}" stroke="#0f172a" stroke-width="1"/>`;
+      } else {
+        for (const d of activeDirs) {
+          const [px, py] = pts[d];
+          pipesSvg += `<line x1="${cx}" y1="${cy}" x2="${px}" y2="${py}" stroke="#334155" stroke-width="10" stroke-linecap="round"/>`;
+        }
+        for (const d of activeDirs) {
+          const [px, py] = pts[d];
+          pipesSvg += `<line x1="${cx}" y1="${cy}" x2="${px}" y2="${py}" stroke="${col}" stroke-width="4.8" stroke-linecap="round"/>`;
+        }
+        const hubCol = def.cat === 'conditional' ? '#f59e0b' : def.cat === 'multiplier' ? '#38bdf8' : '#64748b';
+        pipesSvg += `<circle cx="${cx}" cy="${cy}" r="${activeDirs.length >= 3 ? 5 : 3.4}" fill="${hubCol}" stroke="#0f172a" stroke-width="1"/>`;
+      }
+      drawWikiArrows(pDirs.outPorts);
+    }
+  }
+
+  // 3. Directional flow chevrons on active edges
+  for (const edge of ev.flowEdges || []) {
+    if (edge.flow <= 0) continue;
+    const r1 = Math.floor(edge.from / U4_MANIFOLD_SIZE);
+    const c1 = edge.from % U4_MANIFOLD_SIZE;
+    const r2 = Math.floor(edge.to / U4_MANIFOLD_SIZE);
+    const c2 = edge.to % U4_MANIFOLD_SIZE;
+    const [x1, y1] = toXY(r1, c1);
+    const [x2, y2] = toXY(r2, c2);
+    const mx = (x1 + x2 + cs) / 2;
+    const my = (y1 + y2 + cs) / 2;
+    const ang = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI;
+    chevronsSvg += `<path d="M-2.5,-2.5 L2.5,0 L-2.5,2.5" fill="none" stroke="#f8fafc" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" transform="translate(${mx},${my}) rotate(${ang})"/>`;
+  }
+
+  return `
+    <div class="wiki-svg-wrap">
+      <svg class="wiki-manifold-svg" viewBox="0 0 ${W} ${W}" role="img" aria-label="Flux Manifold ${dim}x${dim} pipe routing diagram">
+        <rect x="0" y="0" width="${W}" height="${W}" rx="8" fill="#060b16"/>
+        ${bg}
+        ${pipesSvg}
+        ${chevronsSvg}
+        ${overlaysSvg}
+      </svg>
+    </div>
+  `;
+}
+
+function renderVaultSvg(blueprint) {
+  if (!blueprint || !blueprint.startsWith('AFV4:')) return '';
+  const parts = blueprint.split(':');
+  const stageNum = Math.max(1, Math.min(4, Number(parts[1]) || 1));
+  const stageDef = U4_VAULT_STAGES.find((s) => s.stage === stageNum) || U4_VAULT_STAGES[0];
+  const dim = stageDef.dim;
+  const placements = [];
+  const entriesStr = parts.slice(2).join(':');
+  if (entriesStr) {
+    for (const token of entriesStr.split(',')) {
+      if (!token) continue;
+      const [id, rStr, cStr, rotStr] = token.split('/');
+      if (id) {
+        placements.push({
+          id,
+          r: Number(rStr) || 0,
+          c: Number(cStr) || 0,
+          rot: ((Number(rotStr) || 0) % 4 + 4) % 4,
+        });
+      }
+    }
+  }
+  const mockU4 = {
+    rift: { maxZoneAll: 240 },
+    vault: { stage: stageNum, placements },
+  };
+  const ev = evaluateU4Vault(mockU4, 1.0);
+
+  const cs = 42;
+  const pad = 10;
+  const W = dim * cs + pad * 2;
+  const gap = 3;
+
+  // Map every cell to its owning plate
+  const cellOwner = new Map();
+  const plateCells = new Map();
+  for (const pl of placements) {
+    const rel = getRotatedPlateCells(pl.id, pl.rot);
+    const abs = [];
+    for (const [dr, dc] of rel) {
+      const r = pl.r + dr;
+      const c = pl.c + dc;
+      if (isU4VaultCellValid(dim, r, c)) {
+        cellOwner.set(`${r},${c}`, pl.id);
+        abs.push([r, c]);
+      }
+    }
+    plateCells.set(pl.id, abs);
+  }
+
+  let bgSvg = '';
+  let socketsSvg = '';
+  let platesSvg = '';
+  let rimsSvg = '';
+  let labelsSvg = '';
+
+  // 1. Chamfered octagonal board tiles
+  for (let r = 0; r < dim; r++) {
+    for (let c = 0; c < dim; c++) {
+      if (!isU4VaultCellValid(dim, r, c)) continue;
+      const x = pad + c * cs;
+      const y = pad + r * cs;
+      bgSvg += `<rect x="${x + 1.5}" y="${y + 1.5}" width="${cs - 3}" height="${cs - 3}" rx="5" fill="#0d1526" stroke="#1e293b" stroke-width="1"/>`;
+    }
+  }
+
+  // 2. Floor Sockets
+  const socketIcons = { solar: ['☀', '#f59e0b'], bridge: ['◈', '#38bdf8'], crown: ['♛', '#facc15'] };
+  for (const s of stageDef.sockets || []) {
+    const x = pad + s.c * cs;
+    const y = pad + s.r * cs;
+    const [sym, col] = socketIcons[s.type] || ['◈', '#38bdf8'];
+    socketsSvg += `
+      <rect x="${x + 3.5}" y="${y + 3.5}" width="${cs - 7}" height="${cs - 7}" rx="5" fill="${col}18" stroke="${col}88" stroke-width="1.2" stroke-dasharray="3 2"/>
+      <text x="${x + cs / 2}" y="${y + cs / 2 + 4.5}" text-anchor="middle" fill="${col}" font-size="13" opacity="0.85">${sym}</text>
+    `;
+  }
+
+  // 3. Seamless gemstone polyomino fills + crisp 2px outer perimeter rims + score badges
+  for (const pl of placements) {
+    const def = U4_VAULT_PLATES.find((p) => p.id === pl.id);
+    const abs = plateCells.get(pl.id) || [];
+    if (!def || !abs.length) continue;
+    const col = def.color || '#38bdf8';
+
+    let sumX = 0;
+    let sumY = 0;
+    for (const [r, c] of abs) {
+      const x = pad + c * cs;
+      const y = pad + r * cs;
+      const sameN = cellOwner.get(`${r - 1},${c}`) === pl.id;
+      const sameS = cellOwner.get(`${r + 1},${c}`) === pl.id;
+      const sameW = cellOwner.get(`${r},${c - 1}`) === pl.id;
+      const sameE = cellOwner.get(`${r},${c + 1}`) === pl.id;
+
+      const x0 = x + (sameW ? 0 : gap);
+      const y0 = y + (sameN ? 0 : gap);
+      const x1 = x + cs - (sameE ? 0 : gap);
+      const y1 = y + cs - (sameS ? 0 : gap);
+      platesSvg += `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" fill="${col}42"/>`;
+
+      if (!sameN) rimsSvg += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y0}" stroke="${col}" stroke-width="2" stroke-linecap="round"/>`;
+      if (!sameS) rimsSvg += `<line x1="${x0}" y1="${y1}" x2="${x1}" y2="${y1}" stroke="${col}" stroke-width="2" stroke-linecap="round"/>`;
+      if (!sameW) rimsSvg += `<line x1="${x0}" y1="${y0}" x2="${x0}" y2="${y1}" stroke="${col}" stroke-width="2" stroke-linecap="round"/>`;
+      if (!sameE) rimsSvg += `<line x1="${x1}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${col}" stroke-width="2" stroke-linecap="round"/>`;
+
+      sumX += x + cs / 2;
+      sumY += y + cs / 2;
+    }
+
+    // Place score badge on the plate cell closest to centroid so it always sits inside the polyomino
+    const avgX = sumX / abs.length;
+    const avgY = sumY / abs.length;
+    let bestCell = abs[0];
+    let bestDist = Infinity;
+    for (const [r, c] of abs) {
+      const cx = pad + c * cs + cs / 2;
+      const cy = pad + r * cs + cs / 2;
+      const d = (cx - avgX) ** 2 + (cy - avgY) ** 2;
+      if (d < bestDist) {
+        bestDist = d;
+        bestCell = [r, c];
+      }
+    }
+    const bx = pad + bestCell[1] * cs + cs / 2;
+    const by = pad + bestCell[0] * cs + cs / 2;
+    const sc = ev.plateScores?.[pl.id]?.score;
+    const scText = Number.isFinite(sc) ? sc.toFixed(0) : `${def.baseScore}`;
+    labelsSvg += `
+      <rect x="${bx - 12}" y="${by - 7.5}" width="24" height="15" rx="4" fill="#060b16cc" stroke="${col}99" stroke-width="0.9"/>
+      <text x="${bx}" y="${by + 3.2}" text-anchor="middle" fill="#f8fafc" font-size="9" font-weight="700">${scText}</text>
+    `;
+  }
+
+  return `
+    <div class="wiki-svg-wrap">
+      <svg class="wiki-vault-svg" viewBox="0 0 ${W} ${W}" role="img" aria-label="Tessellation Vault Stage ${stageNum} polyomino packing diagram">
+        <rect x="0" y="0" width="${W}" height="${W}" rx="8" fill="#060b16"/>
+        ${bgSvg}
+        ${platesSvg}
+        ${socketsSvg}
+        ${rimsSvg}
+        ${labelsSvg}
+      </svg>
+    </div>
+  `;
 }
 
 function buildCircuitCard(circuit) {
@@ -227,18 +668,94 @@ function buildCircuitCard(circuit) {
     `;
   }
 
+  // Part 4 Minigame 1: The Flux Manifold preset card (AFM4)
+  if (circuit.kind === 'manifold') {
+    const blueprint = circuit.blueprint;
+    const svgHtml = renderManifoldSvg(blueprint);
+    return `
+      <div class="circuit-card">
+        <div class="circuit-card-head">
+          <div>
+            <div class="circuit-title">${circuit.name}</div>
+            <div class="circuit-meta">
+              <span class="circuit-role">${circuit.role}</span>
+              <span class="circuit-badge cool">✦ ${circuit.badge || 'Flux Manifold'}</span>
+            </div>
+          </div>
+          <button class="btn-ghost circuit-copy-btn" data-copy-blueprint="${blueprint}" title="Copy AFM4 blueprint to paste into The Flux Manifold">📋 Copy Blueprint</button>
+        </div>
+        <p class="circuit-note">${circuit.note}</p>
+        ${svgHtml}
+      </div>
+    `;
+  }
+
+  // Part 4 Minigame 2: The Tessellation Vault preset card (AFV4)
+  if (circuit.kind === 'vault') {
+    const blueprint = circuit.blueprint;
+    const svgHtml = renderVaultSvg(blueprint);
+    const platesHtml = (circuit.plateIds || [])
+      .map((pid) => {
+        const p = U4_VAULT_PLATES.find((x) => x.id === pid);
+        if (!p) return '';
+        return `<div class="astrolabe-ring-chip" style="border-color:${p.color}55;background:${p.color}14" title="${p.name} — ${p.desc}"><span><strong style="color:${p.color}">${p.name}</strong></span><span class="astrolabe-ring-meta">Base ${p.baseScore}</span></div>`;
+      })
+      .join('');
+    return `
+      <div class="circuit-card">
+        <div class="circuit-card-head">
+          <div>
+            <div class="circuit-title">${circuit.name}</div>
+            <div class="circuit-meta">
+              <span class="circuit-role">${circuit.role}</span>
+              <span class="circuit-badge cool">✦ ${circuit.badge || 'Tessellation Vault'}</span>
+            </div>
+          </div>
+          <button class="btn-ghost circuit-copy-btn" data-copy-blueprint="${blueprint}" title="Copy AFV4 blueprint to paste into The Tessellation Vault">📋 Copy Blueprint</button>
+        </div>
+        <p class="circuit-note">${circuit.note}</p>
+        ${svgHtml}
+        ${platesHtml ? `<div class="astrolabe-ring-list">${platesHtml}</div>` : ''}
+      </div>
+    `;
+  }
+
   const dim = circuit.dim;
+  const isU4 = circuit.universe === 4;
   const isU3 = circuit.universe === 3;
   const isU2 = circuit.universe === 2;
-  const nodeCatalog = isU3 ? U3_GRID_NODES : isU2 ? U2_GRID_NODES : GRID_NODES;
-  const blueprint = circuit.blueprint || (isU3
-    ? `AFG3:${dim}:${circuit.cells.map((c) => c || '').join(',')}`
-    : isU2
-      ? encodeU2GridBlueprint(circuit.cells, dim)
-      : encodeGridBlueprint(circuit.cells, dim));
+  const nodeCatalog = isU4 ? U4_GRID_NODES : isU3 ? U3_GRID_NODES : isU2 ? U2_GRID_NODES : GRID_NODES;
+  const blueprint = circuit.blueprint || (isU4
+    ? `AFG4:${dim}:${circuit.cells.map((c) => c || '').join(',')}`
+    : isU3
+      ? `AFG3:${dim}:${circuit.cells.map((c) => c || '').join(',')}`
+      : isU2
+        ? encodeU2GridBlueprint(circuit.cells, dim)
+        : encodeGridBlueprint(circuit.cells, dim));
 
   let heatBadge = '';
-  if (isU3) {
+  if (isU4) {
+    const evalU4 = {
+      grid: { dim, cells: circuit.cells },
+      perks: {
+        grid_expand_5_u4: dim >= 5 ? 1 : 0,
+        grid_expand_6_u4: dim >= 6 ? 1 : 0,
+        grid_expand_7_u4: dim >= 7 ? 1 : 0,
+      },
+      warden: { level: circuit.wardenLevel || 0 },
+    };
+    const ev = evaluateU4Grid(evalU4, { manifoldBonusSum: 4.0, vaultScore: 250 });
+    const netHeat = ev.netHeat;
+    const netStr = netHeat > 0 ? `+${netHeat}` : `${netHeat}`;
+    const reg = ev.regime || ev.thermalRegime;
+    heatBadge = ev.isMeltdown
+      ? `<span class="circuit-badge hot">⚠ Meltdown (Net ${netStr})</span>`
+      : reg === 'temperate' || Math.abs(netHeat) <= 2
+        ? `<span class="circuit-badge cool">✦ Temperate (Net ${netStr})</span>`
+        : reg === 'cryo' || netHeat < 0
+          ? `<span class="circuit-badge cool">❄ Cryo (Net ${netStr})</span>`
+          : `<span class="circuit-badge hot">🔥 Pyro (Net ${netStr})</span>`;
+  } else if (isU3) {
     const evalCtx = circuit.wardenLevel ? { warden: { level: circuit.wardenLevel } } : null;
     const ev = evaluateU3Grid(evalCtx, circuit.cells, dim);
     const netHeat = ev.netHeat;
@@ -304,10 +821,11 @@ function buildCircuitCard(circuit) {
         return `<div class="circuit-cell empty" title="Empty slot">·</div>`;
       }
       const shortName = node.name.split(' ').slice(-1)[0];
+      const sym = node.symbol || node.short || '◆';
       const heatStr = node.heat > 0 ? `+${node.heat}` : `${node.heat}`;
       return `
         <div class="circuit-cell filled" style="border-color:${node.color}55;background:${node.color}14" title="${node.name} (Heat ${heatStr}) — ${node.desc}">
-          <span class="circuit-sym" style="color:${node.color}">${node.symbol}</span>
+          <span class="circuit-sym" style="color:${node.color}">${sym}</span>
           <span class="circuit-lbl">${shortName}</span>
           <span class="circuit-heat ${node.heat < 0 ? 'cool' : node.heat > 0 ? 'warm' : ''}">${heatStr}</span>
         </div>
@@ -325,7 +843,7 @@ function buildCircuitCard(circuit) {
             ${heatBadge}
           </div>
         </div>
-        <button class="btn-ghost circuit-copy-btn" data-copy-blueprint="${blueprint}" title="Copy ${isU3 ? 'AFG3' : isU2 ? 'AFG2' : 'AFG1'} blueprint to paste into the ${isU3 ? 'Sovereign Circuit' : isU2 ? 'Astral Circuit' : 'Resonance Grid'}">📋 Copy Blueprint</button>
+        <button class="btn-ghost circuit-copy-btn" data-copy-blueprint="${blueprint}" title="Copy ${isU4 ? 'AFG4' : isU3 ? 'AFG3' : isU2 ? 'AFG2' : 'AFG1'} blueprint to paste into the ${isU4 ? 'Axiom Circuit' : isU3 ? 'Sovereign Circuit' : isU2 ? 'Astral Circuit' : 'Resonance Grid'}">📋 Copy Blueprint</button>
       </div>
       <p class="circuit-note">${circuit.note}</p>
       <div class="circuit-mini-grid dim-${dim}" style="grid-template-columns:repeat(${dim},minmax(0,1fr))">
@@ -778,7 +1296,7 @@ function buildDynamicTable(tableType, phaseLimit) {
           ${rows
             .map(
               (n) =>
-                `<tr><td><span style="color:${n.color}">${n.symbol}</span> <strong>${n.name}</strong></td><td>${n.heat > 0 ? `+${n.heat}` : n.heat}</td><td>${n.maxCopies}</td><td>Zone ${n.unlockZone}</td><td>${n.desc}</td></tr>`
+                `<tr><td><span style="color:${n.color}">${n.symbol || n.short || '◆'}</span> <strong>${n.name}</strong></td><td>${n.heat > 0 ? `+${n.heat}` : n.heat}</td><td>${n.maxCopies}</td><td>Zone ${n.unlockZone}</td><td>${n.desc}</td></tr>`
             )
             .join('')}
         </tbody>
@@ -880,6 +1398,241 @@ function buildDynamicTable(tableType, phaseLimit) {
     `;
   }
 
+  if (tableType === 'u4_tiers') {
+    const rows = U4_TIERS.filter((t) => u4PhaseForUnlockZone(t.unlockZone) <= phaseLimit);
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Tier</th><th>Name</th><th>Base Cost</th><th>Unlock Zone</th><th>Milestone (×/25)</th></tr></thead>
+        <tbody>
+          ${rows
+            .map(
+              (t) =>
+                `<tr><td>${t.short}</td><td><strong>${t.name}</strong></td><td>${formatNumber(t.baseCost)}</td><td>Zone ${t.unlockZone}</td><td>${t.milestoneMult}×</td></tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u4_armaments') {
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Armament</th><th>Base Cost</th><th>Max Lv</th><th>Effect</th></tr></thead>
+        <tbody>
+          ${U4_ARMAMENTS.map(
+            (a) =>
+              `<tr><td><strong>${a.name}</strong></td><td>${formatNumber(a.baseAether)} Aether + ${formatNumber(a.baseDust)} Dust</td><td>${a.maxLevel}</td><td>${a.desc}</td></tr>`
+          ).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u4_chassis') {
+    const rows = U4_CHASSIS.filter((c) => u4PhaseForUnlockZone(c.unlockZone) <= phaseLimit);
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Chassis</th><th>Unlock</th><th>Cost</th><th>Linear Bonus</th></tr></thead>
+        <tbody>
+          ${rows
+            .map(
+              (c) =>
+                `<tr><td><strong>${c.name}</strong></td><td>${c.unlockZone > 1 ? `Clear Z${c.unlockZone}` : 'Start'}</td><td>${c.costAether > 0 ? `${formatNumber(c.costAether)} Aether` : 'Free'}</td><td>${c.desc}</td></tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u4_boss_archetypes') {
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Archetype</th><th>Tag</th><th>HP / ATK</th><th>Lethal Mechanic</th></tr></thead>
+        <tbody>
+          ${U4_BOSS_ARCHETYPES.map(
+            (b) =>
+              `<tr><td><strong>${b.name}</strong></td><td>${b.tag}</td><td>${b.hpMult}× HP / ${b.atkMult}× ATK</td><td>${b.desc}</td></tr>`
+          ).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u4_super_bosses') {
+    const rows = U4_SUPER_BOSSES.filter((b) => u4PhaseForUnlockZone(b.zone) <= phaseLimit);
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Zone</th><th>Super-Boss</th><th>Archetypes &amp; Stats</th><th>Permanent First-Clear Reward</th></tr></thead>
+        <tbody>
+          ${rows
+            .map((b) => {
+              const archNames = (b.archetypes || [])
+                .map((id) => {
+                  const a = U4_BOSS_ARCHETYPES.find((x) => x.id === id);
+                  return a ? `${a.name} (${a.tag})` : id;
+                })
+                .join(' + ');
+              return `<tr><td><strong>Z${b.zone}</strong></td><td><strong>${b.name}</strong></td><td>${archNames} · ${b.hpMult}× HP / ${b.atkMult}× ATK</td><td style="color:#34d399">${b.rewardDesc}</td></tr>`;
+            })
+            .join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u4_warden_disciplines') {
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Discipline</th><th>Modifiers</th><th>Role</th></tr></thead>
+        <tbody>
+          ${U4_WARDEN_DISCIPLINES.map(
+            (d) =>
+              `<tr><td><strong>${d.name}</strong></td><td>${d.atkMult.toFixed(2)}× ATK · ${d.hpMult.toFixed(2)}× HP · ${d.shardMult.toFixed(2)}× Shards</td><td>${d.desc}</td></tr>`
+          ).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u4_warden_traits') {
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Level</th><th>Trait</th><th>Permanent Effect</th></tr></thead>
+        <tbody>
+          ${U4_WARDEN_TRAITS.map((t) => `<tr><td><strong>Lv.${t.level}</strong></td><td><strong>${t.title}</strong></td><td>${t.desc}</td></tr>`).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u4_nodes') {
+    const rows = Object.values(U4_GRID_NODES).filter((n) => u4PhaseForUnlockZone(n.unlockZone) <= phaseLimit);
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Node</th><th>Heat</th><th>Max</th><th>Unlock</th><th>Effect</th></tr></thead>
+        <tbody>
+          ${rows
+            .map(
+              (n) =>
+                `<tr><td><span style="color:${n.color}">${n.symbol || n.short || '◆'}</span> <strong>${n.name}</strong></td><td>${n.heat > 0 ? `+${n.heat}` : n.heat}</td><td>${n.maxCopies}</td><td>Zone ${n.unlockZone}</td><td>${n.desc}</td></tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u4_perks') {
+    const rows = U4_PERKS.filter((p) => u4PhaseForPerk(p) <= phaseLimit);
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Axiom Perk</th><th>Base Cost</th><th>Max Lv</th><th>Unlock</th><th>Effect</th></tr></thead>
+        <tbody>
+          ${rows
+            .map(
+              (p) =>
+                `<tr><td><strong>${p.name}</strong></td><td>${formatNumber(p.baseCost)} Shards</td><td>${p.maxLevel}</td><td>${formatU4PerkUnlock(p.unlockReq)}</td><td>${p.desc}</td></tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u4_challenges') {
+    const rows = U4_CHALLENGES.filter((c) => u4PhaseForUnlockZone(c.unlockZone) <= phaseLimit);
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Axiom Challenge</th><th>Goal</th><th>Constraint</th><th>Permanent Reward</th></tr></thead>
+        <tbody>
+          ${rows
+            .map(
+              (c) =>
+                `<tr><td><strong>${c.name}</strong></td><td>Clear Z${c.goalZone}</td><td>${c.desc}</td><td style="color:#34d399">${c.rewardDesc}</td></tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u4_manifold_sinks') {
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Flux Sink</th><th>Ring</th><th>Flow Cap</th><th>Max Bonus</th><th>Effect</th></tr></thead>
+        <tbody>
+          ${U4_MANIFOLD_SINKS.map(
+            (s) =>
+              `<tr><td><strong>${s.name}</strong></td><td>Ring ${s.ringRadius}</td><td>${s.flowCap}</td><td>+${Math.round(s.maxBonus * 100)}%</td><td>${s.desc}</td></tr>`
+          ).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u4_manifold_pipes') {
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Pipe</th><th>Category</th><th>Effect</th></tr></thead>
+        <tbody>
+          ${Object.values(U4_MANIFOLD_PIPES)
+            .map(
+              (p) =>
+                `<tr><td><span style="color:${p.color}"><strong>${p.short}</strong></span> <strong>${p.name}</strong></td><td>${p.cat}</td><td>${p.desc}</td></tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u4_vault_stages') {
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Stage</th><th>Chamber</th><th>Sockets</th><th>Unlock</th><th>Details</th></tr></thead>
+        <tbody>
+          ${U4_VAULT_STAGES.map(
+            (s) =>
+              `<tr><td><strong>Stage ${s.stage}</strong></td><td>${s.dim}×${s.dim} (${s.cells} cells)</td><td>${s.sockets.length}</td><td>Zone ${s.unlockZone}${s.costEssence > 0 ? ` · ${formatNumber(s.costEssence)} Essence` : ''}</td><td>${s.desc}</td></tr>`
+          ).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u4_vault_plates') {
+    const rows = U4_VAULT_PLATES.filter((p) => u4PhaseForUnlockZone(p.unlockZone) <= phaseLimit);
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Polyomino Plate</th><th>Base Score</th><th>Unlock</th><th>Synergy Rule</th></tr></thead>
+        <tbody>
+          ${rows
+            .map(
+              (p) =>
+                `<tr><td><strong style="color:${p.color}">${p.name}</strong></td><td>${p.baseScore}</td><td>Zone ${p.unlockZone}</td><td>${p.desc}</td></tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (tableType === 'u4_vault_blessings') {
+    return `
+      <table class="wiki-table">
+        <thead><tr><th>Vault Blessing</th><th>Base Cost</th><th>Effect</th></tr></thead>
+        <tbody>
+          ${U4_VAULT_BLESSINGS.map(
+            (b) =>
+              `<tr><td><strong>${b.name}</strong></td><td>${formatNumber(b.baseCost)} Essence</td><td>${b.desc}</td></tr>`
+          ).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
   return '';
 }
 
@@ -907,11 +1660,11 @@ function render() {
       ? `Viewing Phase ${currentPhaseInfo.roman} (${currentPhaseInfo.name})${peekNote} · ${hiddenCount} later section${hiddenCount === 1 ? '' : 's'} hidden`
       : `Viewing All ${MAX_PHASE} Phases${peekNote}`;
 
-  // All Phase pills (Phases I–X First Continuum, XI–XVIII Shattered Continuum, XIX–XXVI Sovereign Expanse) are freely clickable
+  // All Phase pills (I–X First Continuum, XI–XVIII Shattered Continuum, XIX–XXVI Sovereign Expanse, XXVII–XXXIV Axiom Citadel)
   $('phase-pills').innerHTML = PHASES.map((p) => {
     const isCurrent = p.id === maxUnlockedPhase;
     const isAhead = p.id > maxUnlockedPhase;
-    const tierCls = p.universe === 3 ? ' u3-pill' : p.universe === 2 ? ' u2-pill' : '';
+    const tierCls = p.universe === 4 ? ' u4-pill' : p.universe === 3 ? ' u3-pill' : p.universe === 2 ? ' u2-pill' : '';
     return `
       <button class="chip${tierCls} ${p.id === effectivePhase ? 'active' : ''}" data-phase="${p.id}" title="${isCurrent ? 'Your current phase' : isAhead ? `Peek ahead to Phase ${p.roman} (${p.name})` : `Phase ${p.roman} (${p.name})`}">
         Phase ${p.roman}${isCurrent ? ' ★' : ''}

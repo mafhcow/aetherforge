@@ -127,3 +127,26 @@ Unlocked via a one-way **Sovereign Gate** after clearing Shattered Continuum Zon
 | **TOTAL** | **Zone 300 Completion** | **`12.76 d`** | **`13.99 d`** | **`16.97 d`** | **`23.35 d`** | **`54.92 d`** | **`90.83 d`** | `239 Asc` |
 
 - **All 4 Simulator Gates PASS**: Anti-Swap Invariant (`5.76×`), 0 `NaN`/`Infinity` across all 6 profiles, **100% strict monotonicity** (`12.76d < 13.99d < 16.97d < 23.35d < 54.92d < 90.83d`), every `Std (2h)` phase `≤ 8.42d` (Total `54.92d`, 239 Ascensions), genuine Construct survival pressure (`enemyAtkHpRatio = 0.0045`) across all 6 Boss Archetypes & Super-Bosses, full Multi-Zone Overkill cascading (crediting Echoes & Warden XP per cleared zone), and `Momentum Leap` capped at `50%` of Highest Zone.
+
+---
+
+## The Axiom Citadel (Phases XXVII–XXXIV · Pure Linear 6-Profile Multi-Cadence Arc)
+
+Accessible freely from Day 1 via the 4-Continuum Switcher (`I · First`, `II · Shattered`, `III · Sovereign`, `IV · Axiom`), **The Axiom Citadel** (Phases XXVII–XXXIV, Zones 1–240) is built on a **strict linear multiplier economy** (`1 + k × lv`, zero wall-breakers, `1.60/s` attack speed cap, `50%` Overkill Zone Ceiling, Challenge-only Overkill Cells max `5`, zero Anomaly Breach / zero Zone Skipping, `Peak Aether < 1e45 << 1e100`) verified across all 6 check-in cadences (`node sim/u4_sim.mjs`, 0 `NaN`/`Infinity`):
+
+| Phase | Name | Active 5m | Active 30m | **Std (2h)** | 5m MeanRun | Std MeanRun |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: |
+| **Phase XXVII** | **The Axiom Threshold** (Z1–25) | `1.37 d` | `1.19 d` | `3.58 d` | `127m` | `12.75h` |
+| **Phase XXVIII** | **The Tessellation Vault** (Z26–55) | `0.59 d` | `3.60 d` | `9.00 d` | `128m` | `14.69h` |
+| **Phase XXIX** | **Harmonic Conduits** (Z56–85) | `5.45 d` | `9.71 d` | `24.67 d` | `104m` | `11.88h` |
+| **Phase XXX** | **The Lethal Bastion** (Z86–120) | `14.41 d` | `17.25 d` | `27.67 d` | `142m` | `8.97h` |
+| **Phase XXXI** | **Manifold Nexus** (Z121–155) | `13.78 d` | `19.69 d` | `30.58 d` | `181m` | `11.68h` |
+| **Phase XXXII** | **Grand Tessellation** (Z156–190) | `13.73 d` | `16.91 d` | `25.17 d` | `136m` | `9.83h` |
+| **Phase XXXIII** | **Citadel Ascendant** (Z191–220) | `5.09 d` | `8.40 d` | `18.08 d` | `118m` | `11.37h` |
+| **Phase XXXIV** | **The Axiom Crown** (Z221–240) | `6.60 d` | `8.15 d` | `16.00 d` | `125m` | `14.00h` |
+| **TOTAL** | **Zone 240 Completion** | **`61.02 d`** | **`84.90 d`** | **`154.75 d`** | `> 100m` | — |
+
+- **All 6 Profiles Strictly Monotonic (`0` Anomalies, `5/5` Challenges, Vault Stage 4)**: `52.47d (5m) < 54.81d (10m) < 57.25d (15m) < 77.56d (30m) < 148.42d (Std 2h) < 240.00d (Idle 4h)` (`Peak Aether 5.01e38 – 4.06e46 << 1e100`).
+- **Deep Spatial Puzzle Solver Benchmarks (`sim/u4_solvers.mjs`)**:
+  - **Tessellation Vault (`BigInt` Branch-and-Bound LNS)**: Stage 1 `19/21 (90.5%)`, Stage 2 `32/32 (100.0%)`, Stage 3 `45/45 (100.0%)`, Stage 4 `57–59/60 (95.0–98.3%)`.
+  - **Flux Manifold (`13×13` Strictly Directional Single-South-Exit Zero-Leak Lattice)**: Central Source `(6,6)` emits `F_0 = 1.0` strictly South into `(7,6)`, with 19 strictly directional gentle-compounding pipes (`×1.05–×1.25`, `inPorts` → `outPorts`, evaluated via Kahn's topological sort with cycle blocking & open-port leakage), 10 sparse pillars, and 10 Sinks scattered across NW/NE/SW/SE quadrants (calibrated caps `0.9 → 1.0 → 1.4 → 2.0 → 2.8`); Ring 2–6 zero-leak Shared-Spine + Split-Merge solutions pack **`13 → 23 → 60 → 94 → 132` pipes** (`65.0% → 57.5% → 88.2% → 90.4% → 89.2%` board density, `0` inventory violations, `0` dangling/leaked ports, `0` cycles, **`83.4% → 54.0% → 86.6% → 93.3% → 95.9%` avg fill** with zero runaway over-cap, `+961%` Sink bonus on `13×13`).

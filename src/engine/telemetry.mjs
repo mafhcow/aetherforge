@@ -94,16 +94,31 @@ export const TELEMETRY_LAYERS = {
       tierIndex: 0,
     },
   ],
+  4: [
+    {
+      key: 'axiom_shards',
+      label: 'Axiom Shards',
+      shortLabel: 'Axiom',
+      subLabel: 'Zones',
+      subSingular: 'Zone',
+      stepMetricLabel: 'Time / Zone',
+      tierIndex: 0,
+    },
+  ],
 };
 
+function normU(u) {
+  return u === 4 ? 4 : u === 3 ? 3 : u === 2 ? 2 : 1;
+}
+
 export function getLayerIndex(u, layerKey) {
-  const list = TELEMETRY_LAYERS[u === 3 ? 3 : u === 2 ? 2 : 1];
+  const list = TELEMETRY_LAYERS[normU(u)];
   const idx = list.findIndex((l) => l.key === layerKey);
   return idx >= 0 ? idx : 0;
 }
 
 export function getLayerMeta(u, layerKey) {
-  const list = TELEMETRY_LAYERS[u === 3 ? 3 : u === 2 ? 2 : 1];
+  const list = TELEMETRY_LAYERS[normU(u)];
   return list.find((l) => l.key === layerKey) || list[0];
 }
 
@@ -140,7 +155,7 @@ function createEmptyCycle() {
 export function createInitialTelemetry() {
   const currentCycles = {};
   const pastCycles = {};
-  for (const list of [TELEMETRY_LAYERS[1], TELEMETRY_LAYERS[2], TELEMETRY_LAYERS[3]]) {
+  for (const list of [TELEMETRY_LAYERS[1], TELEMETRY_LAYERS[2], TELEMETRY_LAYERS[3], TELEMETRY_LAYERS[4]]) {
     for (const l of list) {
       currentCycles[l.key] = createEmptyCycle();
       pastCycles[l.key] = [];
@@ -213,7 +228,7 @@ function ensureTelemetryShape(state) {
     state.telemetry = createInitialTelemetry();
     return state.telemetry;
   }
-  for (const list of [TELEMETRY_LAYERS[1], TELEMETRY_LAYERS[2], TELEMETRY_LAYERS[3]]) {
+  for (const list of [TELEMETRY_LAYERS[1], TELEMETRY_LAYERS[2], TELEMETRY_LAYERS[3], TELEMETRY_LAYERS[4]]) {
     for (const l of list) {
       if (!state.telemetry.currentCycles[l.key]) {
         state.telemetry.currentCycles[l.key] = createEmptyCycle();
@@ -255,7 +270,7 @@ export function mergeTelemetryWithDefaults(raw) {
         .filter((c) => c && typeof c === 'object')
         .map((c, idx) => ({
           id: Number(c.id) || idx + 1,
-          u: c.u === 3 ? 3 : c.u === 2 ? 2 : 1,
+          u: normU(c.u),
           layer: String(c.layer || key),
           cycleSec: Math.max(1, Number(c.cycleSec) || 1),
           subCount: Math.max(0, Math.floor(Number(c.subCount) || 0)),
@@ -274,7 +289,7 @@ export function mergeTelemetryWithDefaults(raw) {
 export function resetRunTelemetry(state) {
   if (!state) return;
   const tel = ensureTelemetryShape(state);
-  const u = state.universe === 3 ? 3 : state.universe === 2 ? 2 : 1;
+  const u = normU(state.universe);
   for (const l of TELEMETRY_LAYERS[u]) {
     tel.currentCycles[l.key] = createEmptyCycle();
   }
@@ -287,7 +302,7 @@ export function resetRunTelemetry(state) {
 export function tickTelemetryCycles(state, dt) {
   if (!state || !Number.isFinite(dt) || dt <= 0) return;
   const tel = ensureTelemetryShape(state);
-  const u = state.universe === 3 ? 3 : state.universe === 2 ? 2 : 1;
+  const u = normU(state.universe);
   for (const l of TELEMETRY_LAYERS[u]) {
     tel.currentCycles[l.key].cycleSec += dt;
   }
@@ -309,7 +324,7 @@ export function recordZoneClear(state, clearedZone, snapshotOrRunSec) {
       ? snapshotOrRunSec
       : { runSec: Number(snapshotOrRunSec) || 0 };
 
-  const u = snap.universe === 3 ? 3 : snap.universe === 2 ? 2 : state.universe === 3 ? 3 : state.universe === 2 ? 2 : 1;
+  const u = normU(snap.universe || state.universe);
   const layers = TELEMETRY_LAYERS[u];
   const aether = roundCompact(snap.aether);
   const dust = roundCompact(snap.dustOrRelics);
@@ -363,7 +378,7 @@ export function recordZoneClear(state, clearedZone, snapshotOrRunSec) {
 export function recordPrestigeRun(state, { universe, layer, runSec, maxZone, reward, pendingByLayer, aether, dustOrRelics }) {
   if (!state) return;
   const tel = ensureTelemetryShape(state);
-  const u = universe === 3 ? 3 : universe === 2 ? 2 : state.universe === 3 ? 3 : state.universe === 2 ? 2 : 1;
+  const u = normU(universe || state.universe);
   const layers = TELEMETRY_LAYERS[u];
   const targetIdx = getLayerIndex(u, layer);
   const targetMeta = layers[targetIdx];

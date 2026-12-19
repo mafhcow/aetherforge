@@ -173,7 +173,41 @@ import {
   bnSerialize,
   bnDeserialize,
   bnCalcMaxAffordable,
+  computeU4Multipliers,
+  getU4ZoneGridSize,
+  getU4ZoneCellCount,
+  getU4RowReward,
+  getU4OverkillMaxZone,
+  getU4OverkillCells,
+  getU4BossArchetype,
+  getU4EnemyStats,
+  setU4Sector,
+  setU4Stance,
+  setU4WardenDiscipline,
+  buyU4Tier,
+  buildU4Constructs,
+  buyU4Armament,
+  buyU4Perk,
+  doAxiomRealignment,
+  startU4Challenge,
+  tickU4,
+  applyU4OfflineProgress,
+  placeU4GridNode,
+  evaluateU4Grid,
+  encodeU4GridBlueprint,
+  importU4GridBlueprint,
+  placeU4ManifoldPipe,
+  evaluateU4Manifold,
+  encodeU4ManifoldBlueprint,
+  importU4ManifoldBlueprint,
+  placeU4VaultPlate,
+  evaluateU4Vault,
+  expandU4VaultStage,
+  buyU4VaultBlessing,
+  encodeU4VaultBlueprint,
+  importU4VaultBlueprint,
 } from '../src/engine/engine.mjs';
+import * as U4_CONFIG from '../src/engine/u4Config.mjs';
 import * as U3_CONFIG from '../src/engine/u3Config.mjs';
 import { evaluateGrid } from '../src/engine/grid.mjs';
 import * as CONFIG from '../src/engine/config.mjs';
@@ -3863,4 +3897,202 @@ test('Free independent 3-Continuum switcher (U1 <-> U2 <-> U3): Day-1 access, fr
   assert.equal(compactedU3.universe, 1);
   assert.equal(compactedU3.tiers.length, CONFIG.FORGE_TIERS.length, 'Compacted U3 save switching to U1 must restore full U1 tiers');
   assert.equal(bnCmp(compactedU3.u3.aether, u3AetherSnap), 0, 'Restoring U1 must leave u3 completely untouched');
+});
+
+test('Part 4 (The Axiom Citadel): 4-Continuum isolation, 6x6/8x8 grids, Row-Clear Rewards, linear caps, 6 lethal bosses, & AF7 save', () => {
+  // 1. Day-1 switch to U4, completely frozen U1/U2/U3
+  const s = createInitialState(1000);
+  s.aether = 250;
+  switchContinuum(s, 2);
+  s.u2.aether = 500;
+  switchContinuum(s, 3);
+  s.u3.aether = bn(750);
+  assert.equal(switchContinuum(s, 4), true);
+  assert.equal(s.universe, 4);
+  assert.ok(s.u4 && typeof s.u4 === 'object');
+
+  s.u4.aether = 500;
+  assert.ok(buyU4Tier(s, 0, 5) > 0);
+  assert.ok(buildU4Constructs(s, 3) > 0);
+  tick(s, 60);
+  assert.equal(s.aether, 250, 'U1 must stay 100% frozen while U4 ticks');
+  assert.equal(s.u2.aether, 500, 'U2 must stay 100% frozen while U4 ticks');
+  assert.equal(bnCmp(s.u3.aether, bn(750)), 0, 'U3 must stay 100% frozen while U4 ticks');
+
+  // 2. Square Zone Grids: 6x6 (36) standard, 8x8 (64) Super-Boss
+  assert.equal(getU4ZoneGridSize(1), 6);
+  assert.equal(getU4ZoneCellCount(1), 36);
+  assert.equal(getU4ZoneGridSize(20), 8);
+  assert.equal(getU4ZoneCellCount(20), 64);
+
+  // 3. Deterministic Row-Clear Rewards (zero RNG) & NO Anomaly Breach
+  assert.deepEqual(getU4RowReward(15, 2), getU4RowReward(15, 2));
+  assert.equal(setU4Sector(s, 'breach'), false, 'Part 4 must strictly forbid Anomaly Breach');
+  assert.equal(setU4Sector(s, 'nebula'), 'applied');
+  assert.equal(setU4Sector(s, 'core'), 'applied');
+
+  // 4. Hard caps: Attack Speed <= 1.60/s, Overkill Ceiling = floor(min(0.50, 0.05*SB)*highestZone), Overkill Cells from Challenges ONLY
+  s.u4.armaments.chrono_servo = 20;
+  s.u4.perks.kinetic_tempo = 10;
+  const mCap = computeU4Multipliers(s);
+  assert.ok(mCap.attackSpeed <= 1.600001, `Attack speed must hard-cap at 1.6/s, got ${mCap.attackSpeed}`);
+  assert.equal(getU4OverkillCells(s.u4), 0, 'Overkill Cells must be 0 with 0 Challenges completed');
+  s.u4.challenges.completed.c_iron_axiom = true;
+  s.u4.challenges.completed.c_silent_manifold = true;
+  assert.equal(getU4OverkillCells(s.u4), 2);
+  s.u4.rift.maxZoneAll = 200;
+  assert.equal(getU4OverkillMaxZone(s.u4), 0, '0 Super-Bosses -> 0% Overkill Ceiling');
+  s.u4.superBossesCleared.sb_020 = true;
+  s.u4.superBossesCleared.sb_040 = true;
+  assert.equal(getU4OverkillMaxZone(s.u4), 20, '2 Super-Bosses -> 10% of Z200 = Z20');
+  for (const sb of U4_CONFIG.U4_SUPER_BOSSES) s.u4.superBossesCleared[sb.id] = true;
+  assert.equal(getU4OverkillMaxZone(s.u4), 100, '12 Super-Bosses -> capped at 50% of Z200 = Z100');
+
+  // 5. All 6 Lethal Boss Archetypes rotate cleanly & Super-Bosses combine 2-3 mechanics
+  const seenArchs = new Set();
+  for (let z = 1; z <= 6; z++) seenArchs.add(getU4BossArchetype(z).id);
+  assert.equal(seenArchs.size, 6, 'All 6 lethal boss archetypes must rotate across Z1..Z6');
+  const sb200 = getU4EnemyStats(s, 200, 64);
+  assert.ok(sb200.superBoss && sb200.gravityDrainPct > 0 && sb200.burstPeriod > 0 && sb200.armorMeltPerHit > 0);
+
+  // 6. computeU4Multipliers().breakdown exact product parity
+  const m = computeU4Multipliers(s);
+  const prod = (arr) => arr.reduce((a, f) => a * f.value, 1.0);
+  assert.ok(Math.abs(prod(m.breakdown.forge) - m.forgeMult) / m.forgeMult < 1e-9);
+  assert.ok(Math.abs(prod(m.breakdown.atk) - m.atkMult) / m.atkMult < 1e-9);
+  assert.ok(Math.abs(prod(m.breakdown.hp) - m.hpMult) / m.hpMult < 1e-9);
+  assert.ok(Math.abs(prod(m.breakdown.shards) - m.shardMult) / m.shardMult < 1e-9);
+  assert.ok(Math.abs(prod(m.breakdown.rowReward) - m.rowRewardMult) / m.rowRewardMult < 1e-9);
+
+  // 7. Full 4-Continuum AF7 round-trip + U4 -> U1 zero false Save Clash + Copy Guardrail
+  const enc = encodeSave(s);
+  assert.ok(enc.startsWith('AF7:'));
+  const dec = decodeSave(enc);
+  assert.equal(dec.universe, 4);
+  assert.equal(dec.aether, 250);
+  assert.equal(dec.u2.aether, 500);
+  assert.equal(bnCmp(dec.u3.aether, bn(750)), 0);
+  assert.equal(dec.u4.rift.maxZoneAll, 200);
+
+  switchContinuum(s, 1);
+  assert.equal(isSaveRegression(s, dec), false, 'Switching U4 -> U1 must NOT trigger false Save Clash');
+
+  // Strict non-decreasing unlockZone on U4_GRID_NODES & zero banned jargon in Part 4 config
+  let prevZ = 0;
+  for (const n of Object.values(U4_CONFIG.U4_GRID_NODES)) {
+    assert.ok(n.unlockZone >= prevZ, `U4_GRID_NODES ${n.id} unlockZone ${n.unlockZone} < ${prevZ}`);
+    prevZ = n.unlockZone;
+    assert.ok(n.desc && n.desc.length > 5);
+    assert.ok(!/\b(U1|U2|U3|U4|Universe|90-day|3-month)\b/i.test(n.desc), `Banned term in U4 node ${n.id}: ${n.desc}`);
+  }
+});
+
+test('Part 4 Spatial Minigames: Flux Manifold (13x13 DAG + Bridge + Inventory), Tessellation Vault (Polyominoes + O(1) Offline), & Axiom Circuit Grid', () => {
+  const s = createInitialState(1000);
+  switchContinuum(s, 4);
+  s.u4.rift.maxZoneAll = 220;
+  for (const sb of U4_CONFIG.U4_SUPER_BOSSES) s.u4.superBossesCleared[sb.id] = true;
+
+  // 1. Flux Manifold: single South-only Source (6,6) -> (7,6) [N->S] -> (8,6) [N->E] -> (8,7) [W->E] -> Vanguard Sink (8,8)
+  assert.equal(placeU4ManifoldPipe(s, 7 * 13 + 6, 'amp_straight', 0), true); // 1.10x (N->S)
+  assert.equal(placeU4ManifoldPipe(s, 8 * 13 + 6, 'elbow_ccw', 0), true);    // 1.0x (N->E)
+  assert.equal(placeU4ManifoldPipe(s, 8 * 13 + 7, 'straight', 3), true);     // 1.0x (W->E)
+  // Place Resonance Node orthogonally adjacent to BOTH (7,6) and (8,7) at (7,7) -> 1.12x * 1.12x aura!
+  assert.equal(placeU4ManifoldPipe(s, 7 * 13 + 7, 'resonance_node', 0), true);
+  // Confirm North of Source (5,6) receives 0 flow (strictly South-only Source exit!)
+  assert.equal(placeU4ManifoldPipe(s, 5 * 13 + 6, 'straight', 2), true);
+  const mf = evaluateU4Manifold(s.u4, 1.0);
+  assert.equal(mf.cellFlow[5 * 13 + 6], 0, 'North of Source (5,6) must receive 0 flow (South-only Source)');
+  const expectedFlow = 1.0 * 1.05 * 1.06 * 1.06;
+  assert.ok(Math.abs(mf.sinks.vanguard_sink.flowIn - expectedFlow) < 1e-9, `Expected ${expectedFlow} flow into Vanguard Sink, got ${mf.sinks.vanguard_sink.flowIn}`);
+  // AFM4 round-trip preserves exact flow
+  const mfCode = encodeU4ManifoldBlueprint(s.u4);
+  assert.ok(mfCode.startsWith('AFM4:'));
+  const mfImp = importU4ManifoldBlueprint(s, mfCode);
+  assert.equal(mfImp.ok, true);
+  assert.ok(Math.abs(evaluateU4Manifold(s.u4, 1.0).sinks.vanguard_sink.flowIn - expectedFlow) < 1e-9);
+
+  // 1b. True Open-Port Splitting / Leakage & Kahn's Cycle Blocking:
+  const sLeak = createInitialState(1000);
+  switchContinuum(sLeak, 4);
+  sLeak.u4.rift.maxZoneAll = 220;
+  for (const sb of U4_CONFIG.U4_SUPER_BOSSES) sLeak.u4.superBossesCleared[sb.id] = true;
+  // Case A: 1-in booster_t (1.32x, rot=0 -> N->E,W) at (7,6) with W dangling, E -> (7,7) [W->S] -> (8,7) [N->E] -> Vanguard Sink (8,8)
+  assert.equal(placeU4ManifoldPipe(sLeak, 7 * 13 + 6, 'booster_t', 0), true);
+  assert.equal(placeU4ManifoldPipe(sLeak, 7 * 13 + 7, 'elbow_cw', 3), true);
+  assert.equal(placeU4ManifoldPipe(sLeak, 8 * 13 + 7, 'elbow_ccw', 0), true);
+  const mfLeakA = evaluateU4Manifold(sLeak.u4, 1.0);
+  assert.ok(Math.abs(mfLeakA.sinks.vanguard_sink.flowIn - 0.575) < 1e-9, `Expected 50% leaked flow (0.575), got ${mfLeakA.sinks.vanguard_sink.flowIn}`);
+  assert.equal(mfLeakA.cellLeakedPorts[7 * 13 + 6], 1, '1-in T-Splitter with 1 dangling outPort must report 1 leaked port');
+  assert.ok(Math.abs(mfLeakA.cellLeaked[7 * 13 + 6] - 0.575) < 1e-9, `Expected 0.575 leaked flow, got ${mfLeakA.cellLeaked[7 * 13 + 6]}`);
+
+  // Case B: Symmetric Split-Merge around Source -> merge_condenser (1.48x, rot=2 -> W,E->N) at (5,6) -> Forge Sink (4,4), 0% leak
+  sLeak.u4.manifold.cells.fill(null);
+  assert.equal(placeU4ManifoldPipe(sLeak, 7 * 13 + 6, 't_split', 0), true);         // N -> E, W
+  assert.equal(placeU4ManifoldPipe(sLeak, 7 * 13 + 5, 'elbow_cw', 1), true);        // E -> N
+  assert.equal(placeU4ManifoldPipe(sLeak, 6 * 13 + 5, 'straight', 2), true);        // S -> N
+  assert.equal(placeU4ManifoldPipe(sLeak, 5 * 13 + 5, 'elbow_cw', 2), true);        // S -> E
+  assert.equal(placeU4ManifoldPipe(sLeak, 7 * 13 + 7, 'elbow_ccw', 3), true);       // W -> N
+  assert.equal(placeU4ManifoldPipe(sLeak, 6 * 13 + 7, 'straight', 2), true);        // S -> N
+  assert.equal(placeU4ManifoldPipe(sLeak, 5 * 13 + 7, 'elbow_ccw', 2), true);       // S -> W
+  assert.equal(placeU4ManifoldPipe(sLeak, 5 * 13 + 6, 'merge_condenser', 2), true); // W, E -> N (1.48x)
+  assert.equal(placeU4ManifoldPipe(sLeak, 4 * 13 + 6, 'elbow_ccw', 2), true);       // S -> W
+  assert.equal(placeU4ManifoldPipe(sLeak, 4 * 13 + 5, 'straight', 1), true);        // E -> W -> Forge Sink (4,4)
+  const mfLeakB = evaluateU4Manifold(sLeak.u4, 1.0);
+  assert.ok(Math.abs(mfLeakB.sinks.forge_sink.flowIn - 1.25) < 1e-9, `Expected 0% leak merged flow (1.25), got ${mfLeakB.sinks.forge_sink.flowIn}`);
+  assert.equal(mfLeakB.cellLeakedPorts[5 * 13 + 6], 0, '2-in -> 1-out merge_condenser must have 0 leaked ports');
+  assert.equal(mfLeakB.cellLeaked[5 * 13 + 6], 0, '2-in -> 1-out merge_condenser must leak 0 flow');
+
+  // Case C: Directed cycle blocked by Kahn's topological sort (cellInCycle === 1, cellFlow === 0)
+  sLeak.u4.manifold.cells.fill(null);
+  assert.equal(placeU4ManifoldPipe(sLeak, 7 * 13 + 6, 'wall_hugger', 1), true); // E, N -> S
+  assert.equal(placeU4ManifoldPipe(sLeak, 8 * 13 + 6, 'elbow_ccw', 0), true);   // N -> E
+  assert.equal(placeU4ManifoldPipe(sLeak, 8 * 13 + 7, 'elbow_ccw', 3), true);   // W -> N
+  assert.equal(placeU4ManifoldPipe(sLeak, 7 * 13 + 7, 'elbow_ccw', 2), true);   // S -> W (closes cycle!)
+  const mfCycle = evaluateU4Manifold(sLeak.u4, 1.0);
+  assert.equal(mfCycle.cellInCycle[7 * 13 + 6], 1, 'Directed cycle entry must be flagged in cellInCycle');
+  assert.equal(mfCycle.cellFlow[7 * 13 + 6], 0, 'Directed cycle must remain unpowered');
+
+  // 2. Tessellation Vault: chamfered corner rejection, zero overlap, Cradle pocket synergy, O(1) live-vs-offline parity
+  assert.equal(placeU4VaultPlate(s, 'bar_a', 0, 0, 0), false, 'Chamfered corner (0,0) must reject placement');
+  assert.equal(placeU4VaultPlate(s, 'core_a', 1, 1, 0), true, 'Valid interior 2x2 Core placement');
+  assert.equal(placeU4VaultPlate(s, 'bar_a', 1, 1, 0), false, 'Overlapping plate must be rejected');
+  assert.equal(placeU4VaultPlate(s, 'bar_a', 0, 1, 0), true, 'Flush top-wall 1x3 Bar placement');
+  const vEv = evaluateU4Vault(s.u4, 1.0);
+  assert.ok(vEv.totalScore > 20 && vEv.essencePerHr > 0);
+  const vCode = encodeU4VaultBlueprint(s.u4);
+  assert.ok(vCode.startsWith('AFV4:'));
+  assert.equal(importU4VaultBlueprint(s, vCode).ok, true);
+
+  // O(1) live-vs-offline Vault Essence parity (300s)
+  const sLive = decodeSave(encodeSave(s));
+  const sOff = decodeSave(encodeSave(s));
+  for (let i = 0; i < 300; i++) tickU4(sLive, 1);
+  sOff.lastTickAt = 1000;
+  applyU4OfflineProgress(sOff, 1000 + 300 * 1000);
+  assert.ok(Math.abs(sLive.u4.vault.essence - sOff.u4.vault.essence) < 1e-6, 'Vault Essence must have 100% O(1) live-vs-offline parity');
+
+  // Chamber Expansion (Stage 1 -> 2 -> 3 -> 4) must preserve all existing placements in-place with zero Essence/hr wipe!
+  s.u4.vault.essence = 1e9;
+  const beforeExpand = s.u4.vault.placements.map((p) => ({ ...p }));
+  for (let nextStage = 2; nextStage <= 4; nextStage++) {
+    assert.equal(expandU4VaultStage(s), true, `Expected expandU4VaultStage to succeed for Stage ${nextStage}`);
+    assert.equal(s.u4.vault.stage, nextStage);
+    assert.deepEqual(
+      s.u4.vault.placements.map((p) => ({ plateId: p.plateId, r: p.r, c: p.c, rot: p.rot })),
+      beforeExpand.map((p) => ({ plateId: p.plateId, r: p.r, c: p.c, rot: p.rot })),
+      `Stage ${nextStage} expansion must preserve all existing polyomino placements in-place`
+    );
+    assert.ok(evaluateU4Vault(s.u4, 1.0).essencePerHr > 0, `Stage ${nextStage} expansion must keep Essence/hr > 0`);
+  }
+
+  // 3. Axiom Circuit Grid: Thermal Inverter flips north neighbor heat, Perimeter Anchor & Knight Relay boost, AFG4 round-trip
+  assert.equal(placeU4GridNode(s, 0 * 4 + 1, 'pyro_igniter'), true);     // +4 Heat at (0,1)
+  assert.equal(placeU4GridNode(s, 1 * 4 + 1, 'thermal_inverter'), true); // flips (0,1) to -4 Heat!
+  const gEv = evaluateU4Grid(s.u4);
+  assert.equal(gEv.cellHeats[0 * 4 + 1], -4, 'Thermal Inverter must flip north neighbor heat sign (+4 -> -4)');
+  assert.equal(gEv.netHeat, -4);
+  const gCode = encodeU4GridBlueprint(s.u4);
+  assert.ok(gCode.startsWith('AFG4:'));
+  assert.equal(importU4GridBlueprint(s, gCode).ok, true);
 });

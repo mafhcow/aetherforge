@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AETHERFORGE — Incremental Stellar Engine</title>
-  <link rel="stylesheet" href="styles.css?v=3.3.1" />
+  <link rel="stylesheet" href="styles.css?v=4.0.0" />
 </head>
 <body>
   <div id="app">
@@ -14,13 +14,14 @@
         <div>
           <div class="brand-title-row">
             <h1>AETHERFORGE</h1>
-            <button type="button" id="btn-open-changelog" class="version-badge version-pill" data-tip-title="View Changelog" data-tip-body="Click to inspect Aetherforge's release history and recent changes."><span id="game-version">v3.3.1</span></button>
+            <button type="button" id="btn-open-changelog" class="version-badge version-pill" data-tip-title="View Changelog" data-tip-body="Click to inspect Aetherforge's release history and recent changes."><span id="game-version">v4.0.0</span></button>
           </div>
           <div class="subtitle" id="phase-label">Phase I · The Ignition</div>
           <div class="continuum-switcher" id="continuum-switcher" role="group" aria-label="Switch Continuum">
             <button type="button" class="cont-btn active" data-switch-u="1" aria-pressed="true" data-tip-title="First Continuum (Part I)" data-tip-body="Phases I–X (Zones 1–200). Independent continuum — only your active Continuum ticks and receives offline progress; the other two remain 100% frozen.">I · First</button>
             <button type="button" class="cont-btn" data-switch-u="2" aria-pressed="false" data-tip-title="Shattered Continuum (Part II)" data-tip-body="Phases XI–XVIII (Zones 1–200). Independent continuum — only your active Continuum ticks and receives offline progress; the other two remain 100% frozen.">II · Shattered</button>
-            <button type="button" class="cont-btn" data-switch-u="3" aria-pressed="false" data-tip-title="The Sovereign Expanse (Part III)" data-tip-body="Phases XIX–XXVI (Zones 1–300). Independent continuum — only your active Continuum ticks and receives offline progress; the other two remain 100% frozen.">III · Sovereign</button>
+            <button type="button" class="cont-btn" data-switch-u="3" aria-pressed="false" data-tip-title="The Sovereign Expanse (Part III)" data-tip-body="Phases XIX–XXVI (Zones 1–300). Independent continuum — only your active Continuum ticks and receives offline progress; the other three remain 100% frozen.">III · Sovereign</button>
+            <button type="button" class="cont-btn" data-switch-u="4" aria-pressed="false" data-tip-title="The Axiom Citadel (Part IV)" data-tip-body="Phases XXVII–XXXIV (Zones 1–240). Strict linear economy, square 6×6/8×8 zone grids, Flux Manifold pipe routing, and Tessellation Vault polyomino packing. Independent continuum — frozen when inactive.">IV · Axiom</button>
           </div>
         </div>
       </div>
@@ -109,6 +110,24 @@
           <span class="res-val" id="hdr-u3-harmonics">0</span>
           <span class="res-rate" id="hdr-u3-harmonics-rate">+0/hr</span>
         </div>
+
+        <div class="res-pill rose hidden" id="hdr-u4-dust-pill">
+          <span class="res-label">Void Dust</span>
+          <span class="res-val" id="hdr-u4-dust">0</span>
+          <span class="res-rate" id="hdr-u4-dust-sub">1.00× Dust</span>
+        </div>
+
+        <div class="res-pill emerald hidden" id="hdr-u4-shards-pill">
+          <span class="res-label">Axiom Shards</span>
+          <span class="res-val" id="hdr-u4-shards">0</span>
+          <span class="res-rate" id="hdr-u4-shards-banked">+0 banked</span>
+        </div>
+
+        <div class="res-pill cosmic hidden" id="hdr-u4-essence-pill">
+          <span class="res-label">Vault Essence</span>
+          <span class="res-val" id="hdr-u4-essence">0</span>
+          <span class="res-rate" id="hdr-u4-essence-rate">+0/hr</span>
+        </div>
       </div>
 
       <div class="topbar-actions">
@@ -145,6 +164,8 @@
       <button class="tab hidden" data-tab="grid" id="tab-btn-grid">Grid</button>
       <button class="tab hidden" data-tab="conduit" id="tab-btn-conduit">◈ Conduit</button>
       <button class="tab hidden" data-tab="astrolabe" id="tab-btn-astrolabe">☉ Astrolabe</button>
+      <button class="tab hidden" data-tab="manifold" id="tab-btn-manifold">⚙ Manifold</button>
+      <button class="tab hidden" data-tab="vault" id="tab-btn-vault">❖ Vault</button>
       <button class="tab hidden" data-tab="prestige" id="tab-btn-prestige">Prestige</button>
       <button class="tab" data-tab="stats">Stats</button>
     </nav>
@@ -157,7 +178,7 @@
             <div class="card-header">
               <div>
                 <h2>Aether Conduits</h2>
-                <p class="muted">Cascading tiers: each tier manufactures the tier below it. Every 10 bought boosts tier output.</p>
+                <p class="muted" id="forge-conduits-sub">Cascading tiers: each tier manufactures the tier below it. Every 10 bought boosts tier output.</p>
               </div>
               <div class="buy-mode-group" id="buy-mode-group">
                 <button class="chip active" data-buy="1">×1</button>
@@ -209,6 +230,19 @@
             <div class="u3-overview-grid" id="u3-overview-stats"></div>
             <div class="u3-next-sb-box" id="u3-next-sb-box"></div>
           </div>
+
+          <div class="card hidden" id="u4-forge-overview-card">
+            <div class="card-header">
+              <div>
+                <h2>⟐ The Axiom Citadel</h2>
+                <p class="muted" id="u4-overview-phase-sub">Conquer 240 Zones across 8 Phases with linear scaling, Flux Manifold routing &amp; Tessellation Vault packing.</p>
+              </div>
+              <span class="badge" id="u4-overview-realign-badge">0 Realignments</span>
+            </div>
+            <div class="u3-overview-grid" id="u4-overview-stats"></div>
+            <div class="muted small" id="u4-row-upgrades-summary" style="margin:8px 0 10px;"></div>
+            <div class="u3-next-sb-box" id="u4-next-sb-box"></div>
+          </div>
         </div>
       </section>
 
@@ -219,6 +253,7 @@
           <button class="subtab" data-rift-sub="incubators" id="subtab-rift-incubators">◷ Incubators</button>
           <button class="subtab hidden" data-rift-sub="sentinel" id="subtab-rift-sentinel">★ Astral Sentinel</button>
           <button class="subtab hidden" data-rift-sub="warden" id="subtab-rift-warden">♛ Sovereign Warden</button>
+          <button class="subtab hidden" data-rift-sub="u4_warden" id="subtab-rift-u4_warden">⟐ Axiom Warden</button>
         </div>
 
         <div class="sub-panel active" id="rift-sub-expeditions">
@@ -234,8 +269,12 @@
 
             <div class="rift-hazard-banner hidden" id="rift-hazard-banner"></div>
             <div class="u3-superboss-banner hidden" id="u3-superboss-banner"></div>
+            <div class="u3-superboss-banner hidden" id="u4-superboss-banner"></div>
 
             <div class="zone-cells" id="rift-cells"></div>
+            <div class="u4-zone-grid-wrap hidden" id="u4-zone-grid-wrap">
+              <div class="u4-zone-grid" id="u4-zone-grid"></div>
+            </div>
 
             <div class="combat-arena">
               <div class="combatant combatant-clickable" id="rift-construct-card" role="button" tabindex="0">
@@ -293,6 +332,11 @@
               <div class="u2-aura-grid" id="u3-expedition-warden-grid"></div>
             </div>
 
+            <div class="stance-section hidden" id="u4-expedition-warden-section">
+              <div class="section-label">Axiom Warden Discipline</div>
+              <div class="u2-aura-grid" id="u4-expedition-warden-grid"></div>
+            </div>
+
             <div class="construct-actions">
               <button id="btn-build-construct" class="btn-primary">
                 Deploy Construct (+1) — <span id="construct-cost">140</span> Aether
@@ -341,6 +385,34 @@
                 <button class="btn-primary" id="btn-u3-upgrade-chassis">Upgrade Chassis</button>
               </div>
               <div id="u3-chassis-list" class="perks-list"></div>
+            </div>
+          </div>
+
+          <div class="card hidden" id="u4-rift-right-card">
+            <div class="card-header">
+              <div>
+                <h2>Axiom Armaments</h2>
+                <p class="muted">10 mid-run armaments forged with Aether &amp; Void Dust. Resets on Realignment.</p>
+              </div>
+              <div class="header-actions-inline">
+                <span class="badge rose" id="u4-arm-dust-badge">0 Dust</span>
+                <button class="chip accent" id="btn-u4-arm-buy-all" disabled>Buy All Max</button>
+              </div>
+            </div>
+            <div class="u2-auto-arm-bar hidden" id="u4-auto-arm-bar">
+              <span class="muted small">Auto-Armament Priority:</span>
+              <div class="u2-auto-arm-btns" id="u4-auto-arm-btns"></div>
+            </div>
+            <div id="u4-armaments-list" class="perks-list"></div>
+            <div class="u3-chassis-section">
+              <div class="card-header" style="margin-top:14px; margin-bottom:8px;">
+                <div>
+                  <h3 style="margin:0; font-size:14px;">Chassis Evolution &amp; Overkill</h3>
+                  <p class="muted" id="u4-overkill-readout">Overkill: 0/5 cells · Zone Ceiling: Z0</p>
+                </div>
+                <button class="btn-primary" id="btn-u4-upgrade-chassis">Upgrade Chassis</button>
+              </div>
+              <div id="u4-chassis-list" class="perks-list"></div>
             </div>
           </div>
         </div>
@@ -492,6 +564,49 @@
             <div id="u3-warden-traits-list" class="perks-list"></div>
           </div>
         </div>
+
+        <!-- AXIOM WARDEN SUB-TAB -->
+        <div class="sub-panel" id="rift-sub-u4_warden">
+          <div class="prestige-hero">
+            <div>
+              <h2>⟐ The Axiom Warden <span class="badge" id="u4-warden-lvl-badge">Lv.0</span></h2>
+              <p class="muted">Permanent commander gaining XP on the first Boss clear of each Zone per run — persisting across every Axiom Realignment!</p>
+            </div>
+            <div class="prestige-cta">
+              <div class="badge" id="u4-warden-power-badge">1.00× Warden Power</div>
+              <div class="muted small" id="u4-warden-boss-xp">Next Boss XP: +0</div>
+            </div>
+          </div>
+          <div class="card" style="margin-bottom:16px;">
+            <div class="focus-row-head" style="margin-bottom:6px;">
+              <strong>Warden XP Progress</strong>
+              <span class="muted small" id="u4-warden-xp-text">0 / 1.00K XP</span>
+            </div>
+            <div class="focus-bar-track">
+              <div class="focus-bar-fill" id="u4-warden-xp-bar" style="background:linear-gradient(90deg, #10b981, #34d399, #38bdf8); width:0%;"></div>
+            </div>
+          </div>
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-header" style="margin-bottom:8px;">
+              <div>
+                <h2>Warden Discipline</h2>
+                <p class="muted">Swap anytime to counter lethal Boss archetypes or maximize Shard harvests.</p>
+              </div>
+              <span class="badge" id="u4-warden-disc-badge">Vanguard Marshal</span>
+            </div>
+            <div class="u2-aura-grid" id="u4-warden-disc-grid"></div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Warden Milestone Traits</h2>
+                <p class="muted">Permanent traits unlocked at Warden levels 5 through 50.</p>
+              </div>
+              <span class="badge" id="u4-warden-total-xp">Total XP: 0</span>
+            </div>
+            <div id="u4-warden-traits-list" class="perks-list"></div>
+          </div>
+        </div>
       </section>
 
       <!-- TAB 3: RESONANCE GRID -->
@@ -616,6 +731,7 @@
           <button class="subtab hidden" data-prestige-sub="u2_fracture" id="subtab-prestige-u2_fracture">◇ Astral Fracture</button>
           <button class="subtab hidden" data-prestige-sub="u2_reckoning" id="subtab-prestige-u2_reckoning">✺ Singularity Reckoning</button>
           <button class="subtab hidden" data-prestige-sub="u3_ascension" id="subtab-prestige-u3_ascension">♛ Sovereign Ascension</button>
+          <button class="subtab hidden" data-prestige-sub="u4_realignment" id="subtab-prestige-u4_realignment">⟐ Axiom Realignment</button>
         </div>
 
         <div class="sub-panel active" id="prestige-sub-collapse">
@@ -1015,6 +1131,61 @@
             </div>
           </div>
         </div>
+
+        <!-- AXIOM REALIGNMENT SUB-PANEL -->
+        <div class="sub-panel" id="subpanel-prestige-u4_realignment">
+          <div id="u4-victory-banner" class="omega-banner hidden">
+            <strong>⟐ THE AXIOM CROWN CONQUERED (ZONE 240)!</strong>
+            <span>You have mastered the Axiom Citadel, Flux Manifold, and Tessellation Vault. Endless Citadel Mode is now active.</span>
+          </div>
+
+          <div class="prestige-hero">
+            <div>
+              <h2>⟐ Axiom Realignment</h2>
+              <p class="muted">Axiom Shards are <strong>banked immediately on every Zone Boss clear (Z10+)</strong> using your live Shard multiplier. Realign to claim banked Shards and invest in deep Axiom Perks.</p>
+            </div>
+            <div class="prestige-cta">
+              <button id="btn-u4-realign" class="btn-primary">
+                Realign (+<span id="u4-realign-reward">0</span> Shards)
+              </button>
+              <div class="muted small" id="u4-realign-req">Clear Zone 10 to begin banking Axiom Shards</div>
+            </div>
+          </div>
+
+          <div class="split-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Axiom Perks</h2>
+                  <p class="muted" id="u4-perks-sub">36 progressive Axiom Perks — zero wall-breakers, pure multiplicative buckets.</p>
+                </div>
+                <div class="header-actions-inline">
+                  <span class="badge" id="u4-shards-avail">0 Shards</span>
+                  <button class="chip" id="btn-u4-show-maxed">Show Maxed: ON</button>
+                </div>
+              </div>
+              <div class="auto-nebula-row hidden" id="u4-auto-perk-pct-row">
+                <label for="input-u4-auto-perk-pct" class="muted small">Auto-Perks max spend:</label>
+                <input type="number" id="input-u4-auto-perk-pct" class="input-compact" style="width:58px;" min="1" max="100" step="1" placeholder="100" />
+                <span class="muted small">%</span>
+                <button class="chip accent" id="btn-u4-auto-perk-pct-set">Set</button>
+                <span class="badge" id="u4-auto-perk-pct-status">&lt;= 100%</span>
+              </div>
+              <div id="u4-perks-list" class="perks-list"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Citadel Trials (Overkill Cells)</h2>
+                  <p class="muted">5 constrained single-run Trials — the sole source of Overkill Cells (+1 each, max 5).</p>
+                </div>
+                <span class="badge" id="u4-realign-count-badge">0 Realignments</span>
+              </div>
+              <div id="u4-challenges-list" class="challenges-list"></div>
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- MINIGAME 1: HARMONIC PRISM CONDUIT (Z30+) -->
@@ -1132,6 +1303,145 @@
               </div>
               <div id="u3-astrolabe-bodies-ref" class="u3-bodies-ref-grid"></div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PART 4 MINIGAME 1: THE FLUX MANIFOLD (13x13 PIPE ROUTING) -->
+      <section class="tab-panel" id="panel-manifold">
+        <div class="split-2">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>⚙ The Flux Manifold</h2>
+                <p class="muted" id="u4-manifold-sub">Route cardinal flow from Source (6,6) to fixed Sinks. Zero pipe levelling — pure deterministic pipe acquisition!</p>
+              </div>
+              <div class="header-actions-inline">
+                <span class="badge" id="u4-manifold-ring-badge">5×5 Ring</span>
+                <span class="badge amber" id="u4-manifold-total-badge">+0% Sink Total</span>
+              </div>
+            </div>
+            <div class="loadout-bar" id="u4-manifold-bar" style="margin-bottom:10px;">
+              <button class="chip accent" id="btn-u4-manifold-rotate"><span id="u4-manifold-rot-label">Rot: 0° (R)</span></button>
+              <button class="chip" id="btn-u4-manifold-clear">Clear</button>
+              <span class="loadout-group">
+                <button class="chip" data-mf-bp-load="0">BP 1</button>
+                <button class="chip" data-mf-bp-save="0" title="Save Blueprint 1">💾</button>
+              </span>
+              <span class="loadout-group">
+                <button class="chip" data-mf-bp-load="1">BP 2</button>
+                <button class="chip" data-mf-bp-save="1" title="Save Blueprint 2">💾</button>
+              </span>
+              <span class="loadout-group">
+                <button class="chip" data-mf-bp-load="2">BP 3</button>
+                <button class="chip" data-mf-bp-save="2" title="Save Blueprint 3">💾</button>
+              </span>
+              <span class="loadout-group blueprint-group">
+                <button class="chip accent" id="btn-u4-manifold-copy" title="Copy AFM4 Blueprint">📋 Copy</button>
+                <button class="chip" id="btn-u4-manifold-paste" title="Paste AFM4 Blueprint">📥 Paste</button>
+              </span>
+            </div>
+            <div class="u4-active-preview" id="u4-manifold-active-preview">
+              <svg id="u4-manifold-preview-svg" class="u4-preview-svg" viewBox="0 0 30 30" aria-hidden="true"></svg>
+              <div class="u4-preview-info">
+                <div class="u4-preview-title" id="u4-manifold-preview-name">Straight Pipe</div>
+                <div class="u4-preview-sub" id="u4-manifold-preview-sub">100% Flow · Press R to rotate</div>
+              </div>
+              <span class="badge u4-preview-badge" id="u4-manifold-preview-badge">0/0</span>
+            </div>
+            <div class="u4-manifold-board-wrap">
+              <svg id="u4-manifold-svg" class="u4-manifold-svg" viewBox="0 0 390 390" aria-hidden="true"></svg>
+              <div id="u4-manifold-grid" class="u4-manifold-grid"></div>
+            </div>
+            <div class="u4-mf-legend" aria-label="Flow strength color legend">
+              <span class="mf-leg-lbl">Flow:</span>
+              <span class="mf-leg-item"><i style="background:#38bdf8"></i>&lt;0.5</span>
+              <span class="mf-leg-item"><i style="background:#2dd4bf"></i>0.5–1.0</span>
+              <span class="mf-leg-item"><i style="background:#34d399"></i>1.0–1.6</span>
+              <span class="mf-leg-item"><i style="background:#fbbf24"></i>1.6–2.5</span>
+              <span class="mf-leg-item"><i style="background:#f472b6"></i>2.5+</span>
+            </div>
+            <div class="u4-sinks-grid" id="u4-manifold-sinks-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Deterministic Pipe Inventory</h2>
+                <p class="muted">Select a pipe, press <strong>R</strong> to rotate 90°, click an open cell to place (click placed pipe to rotate, right-click to remove).</p>
+              </div>
+            </div>
+            <div id="u4-manifold-palette" class="node-palette"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PART 4 MINIGAME 2: THE TESSELLATION VAULT (POLYOMINO PACKING) -->
+      <section class="tab-panel" id="panel-vault">
+        <div class="split-2">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>❖ The Tessellation Vault</h2>
+                <p class="muted">Pack polyomino plates into the chamfered octagonal chamber for edge synergies &amp; Floor Socket bonuses.</p>
+              </div>
+              <div class="header-actions-inline">
+                <span class="badge" id="u4-vault-stage-badge">Stage 1 · 5×5</span>
+                <span class="badge amber" id="u4-vault-density-badge">Density: 0/21</span>
+                <span class="badge cosmic" id="u4-vault-score-badge">Score: 0.0</span>
+              </div>
+            </div>
+            <div class="loadout-bar" id="u4-vault-bar" style="margin-bottom:10px;">
+              <button class="chip accent" id="btn-u4-vault-rotate"><span id="u4-vault-rot-label">Rot: 0° (R)</span></button>
+              <button class="chip" id="btn-u4-vault-clear">Clear</button>
+              <button class="btn-primary" id="btn-u4-vault-expand" disabled>Expand Chamber</button>
+              <span class="loadout-group">
+                <button class="chip" data-vt-bp-load="0">BP 1</button>
+                <button class="chip" data-vt-bp-save="0" title="Save Blueprint 1">💾</button>
+              </span>
+              <span class="loadout-group">
+                <button class="chip" data-vt-bp-load="1">BP 2</button>
+                <button class="chip" data-vt-bp-save="1" title="Save Blueprint 2">💾</button>
+              </span>
+              <span class="loadout-group">
+                <button class="chip" data-vt-bp-load="2">BP 3</button>
+                <button class="chip" data-vt-bp-save="2" title="Save Blueprint 3">💾</button>
+              </span>
+              <span class="loadout-group blueprint-group">
+                <button class="chip accent" id="btn-u4-vault-copy" title="Copy AFV4 Blueprint">📋 Copy</button>
+                <button class="chip" id="btn-u4-vault-paste" title="Paste AFV4 Blueprint">📥 Paste</button>
+              </span>
+            </div>
+            <div class="u4-active-preview" id="u4-vault-active-preview">
+              <svg id="u4-vault-preview-svg" class="u4-preview-svg" viewBox="0 0 28 28" aria-hidden="true"></svg>
+              <div class="u4-preview-info">
+                <div class="u4-preview-title" id="u4-vault-preview-name">Select a Plate</div>
+                <div class="u4-preview-sub" id="u4-vault-preview-sub">Click a plate on the right · Press R to rotate</div>
+              </div>
+              <span class="badge u4-preview-badge" id="u4-vault-preview-badge">—</span>
+            </div>
+            <div class="u4-vault-board-wrap">
+              <svg id="u4-vault-svg" class="u4-vault-svg" viewBox="0 0 100 100" aria-hidden="true"></svg>
+              <div id="u4-vault-grid" class="u4-vault-grid"></div>
+            </div>
+            <div class="card-header" style="margin-top:14px; margin-bottom:8px;">
+              <div>
+                <h3 style="margin:0; font-size:14px;">Vault Blessings</h3>
+                <p class="muted">Spend passive Vault Essence on zone-capped Citadel multipliers.</p>
+              </div>
+              <span class="badge cosmic" id="u4-vault-essence-badge">0 Essence</span>
+            </div>
+            <div id="u4-vault-blessings-list" class="perks-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Polyomino Plate Inventory</h2>
+                <p class="muted">Select a plate, hover the chamber to preview placement, press <strong>R</strong> to rotate 90°, click to place, right-click to remove.</p>
+              </div>
+            </div>
+            <div id="u4-vault-palette" class="node-palette"></div>
           </div>
         </div>
       </section>
@@ -1506,7 +1816,7 @@
       <div class="modal-head">
         <div class="changelog-head-title">
           <h3>✦ Aetherforge Changelog</h3>
-          <span class="badge" id="changelog-current-ver">v3.3.1</span>
+          <span class="badge" id="changelog-current-ver">v4.0.0</span>
         </div>
         <button id="btn-close-changelog" class="chip">✕</button>
       </div>
@@ -1537,40 +1847,46 @@
   <script type="importmap">
   {
     "imports": {
-      "./src/engine/bignum.mjs": "./src/engine/bignum.mjs?v=3.3.1",
-      "./src/engine/config.mjs": "./src/engine/config.mjs?v=3.3.1",
-      "./src/engine/engine.mjs": "./src/engine/engine.mjs?v=3.3.1",
-      "./src/engine/format.mjs": "./src/engine/format.mjs?v=3.3.1",
-      "./src/engine/grid.mjs": "./src/engine/grid.mjs?v=3.3.1",
-      "./src/engine/incubators.mjs": "./src/engine/incubators.mjs?v=3.3.1",
-      "./src/engine/migrations.mjs": "./src/engine/migrations.mjs?v=3.3.1",
-      "./src/engine/multipliers.mjs": "./src/engine/multipliers.mjs?v=3.3.1",
-      "./src/engine/prestige.mjs": "./src/engine/prestige.mjs?v=3.3.1",
-      "./src/engine/rift.mjs": "./src/engine/rift.mjs?v=3.3.1",
-      "./src/engine/save.mjs": "./src/engine/save.mjs?v=3.3.1",
-      "./src/engine/state.mjs": "./src/engine/state.mjs?v=3.3.1",
-      "./src/engine/telemetry.mjs": "./src/engine/telemetry.mjs?v=3.3.1",
-      "./src/engine/u2Config.mjs": "./src/engine/u2Config.mjs?v=3.3.1",
-      "./src/engine/u2Engine.mjs": "./src/engine/u2Engine.mjs?v=3.3.1",
-      "./src/engine/u2Grid.mjs": "./src/engine/u2Grid.mjs?v=3.3.1",
-      "./src/engine/u3Astrolabe.mjs": "./src/engine/u3Astrolabe.mjs?v=3.3.1",
-      "./src/engine/u3Conduit.mjs": "./src/engine/u3Conduit.mjs?v=3.3.1",
-      "./src/engine/u3Config.mjs": "./src/engine/u3Config.mjs?v=3.3.1",
-      "./src/engine/u3Engine.mjs": "./src/engine/u3Engine.mjs?v=3.3.1",
-      "./src/engine/u3Grid.mjs": "./src/engine/u3Grid.mjs?v=3.3.1",
-      "./src/ui/app.mjs": "./src/ui/app.mjs?v=3.3.1",
-      "./src/ui/continuumAdapters.mjs": "./src/ui/continuumAdapters.mjs?v=3.3.1",
-      "./src/ui/gridShared.mjs": "./src/ui/gridShared.mjs?v=3.3.1",
-      "./src/ui/renderers.mjs": "./src/ui/renderers.mjs?v=3.3.1",
-      "./src/ui/tooltip.mjs": "./src/ui/tooltip.mjs?v=3.3.1",
-      "./src/ui/tutorials.mjs": "./src/ui/tutorials.mjs?v=3.3.1",
-      "./src/ui/u2Renderers.mjs": "./src/ui/u2Renderers.mjs?v=3.3.1",
-      "./src/ui/u3Renderers.mjs": "./src/ui/u3Renderers.mjs?v=3.3.1",
-      "./src/wiki/wikiApp.mjs": "./src/wiki/wikiApp.mjs?v=3.3.1",
-      "./src/wiki/wikiData.mjs": "./src/wiki/wikiData.mjs?v=3.3.1"
+      "./src/engine/bignum.mjs": "./src/engine/bignum.mjs?v=4.0.0",
+      "./src/engine/config.mjs": "./src/engine/config.mjs?v=4.0.0",
+      "./src/engine/engine.mjs": "./src/engine/engine.mjs?v=4.0.0",
+      "./src/engine/format.mjs": "./src/engine/format.mjs?v=4.0.0",
+      "./src/engine/grid.mjs": "./src/engine/grid.mjs?v=4.0.0",
+      "./src/engine/incubators.mjs": "./src/engine/incubators.mjs?v=4.0.0",
+      "./src/engine/migrations.mjs": "./src/engine/migrations.mjs?v=4.0.0",
+      "./src/engine/multipliers.mjs": "./src/engine/multipliers.mjs?v=4.0.0",
+      "./src/engine/prestige.mjs": "./src/engine/prestige.mjs?v=4.0.0",
+      "./src/engine/rift.mjs": "./src/engine/rift.mjs?v=4.0.0",
+      "./src/engine/save.mjs": "./src/engine/save.mjs?v=4.0.0",
+      "./src/engine/state.mjs": "./src/engine/state.mjs?v=4.0.0",
+      "./src/engine/telemetry.mjs": "./src/engine/telemetry.mjs?v=4.0.0",
+      "./src/engine/u2Config.mjs": "./src/engine/u2Config.mjs?v=4.0.0",
+      "./src/engine/u2Engine.mjs": "./src/engine/u2Engine.mjs?v=4.0.0",
+      "./src/engine/u2Grid.mjs": "./src/engine/u2Grid.mjs?v=4.0.0",
+      "./src/engine/u3Astrolabe.mjs": "./src/engine/u3Astrolabe.mjs?v=4.0.0",
+      "./src/engine/u3Conduit.mjs": "./src/engine/u3Conduit.mjs?v=4.0.0",
+      "./src/engine/u3Config.mjs": "./src/engine/u3Config.mjs?v=4.0.0",
+      "./src/engine/u3Engine.mjs": "./src/engine/u3Engine.mjs?v=4.0.0",
+      "./src/engine/u3Grid.mjs": "./src/engine/u3Grid.mjs?v=4.0.0",
+      "./src/engine/u4Config.mjs": "./src/engine/u4Config.mjs?v=4.0.0",
+      "./src/engine/u4Engine.mjs": "./src/engine/u4Engine.mjs?v=4.0.0",
+      "./src/engine/u4Grid.mjs": "./src/engine/u4Grid.mjs?v=4.0.0",
+      "./src/engine/u4Manifold.mjs": "./src/engine/u4Manifold.mjs?v=4.0.0",
+      "./src/engine/u4Vault.mjs": "./src/engine/u4Vault.mjs?v=4.0.0",
+      "./src/ui/app.mjs": "./src/ui/app.mjs?v=4.0.0",
+      "./src/ui/continuumAdapters.mjs": "./src/ui/continuumAdapters.mjs?v=4.0.0",
+      "./src/ui/gridShared.mjs": "./src/ui/gridShared.mjs?v=4.0.0",
+      "./src/ui/renderers.mjs": "./src/ui/renderers.mjs?v=4.0.0",
+      "./src/ui/tooltip.mjs": "./src/ui/tooltip.mjs?v=4.0.0",
+      "./src/ui/tutorials.mjs": "./src/ui/tutorials.mjs?v=4.0.0",
+      "./src/ui/u2Renderers.mjs": "./src/ui/u2Renderers.mjs?v=4.0.0",
+      "./src/ui/u3Renderers.mjs": "./src/ui/u3Renderers.mjs?v=4.0.0",
+      "./src/ui/u4Renderers.mjs": "./src/ui/u4Renderers.mjs?v=4.0.0",
+      "./src/wiki/wikiApp.mjs": "./src/wiki/wikiApp.mjs?v=4.0.0",
+      "./src/wiki/wikiData.mjs": "./src/wiki/wikiData.mjs?v=4.0.0"
     }
   }
   </script>
-  <script type="module" src="src/ui/app.mjs?v=3.3.1"></script>
+  <script type="module" src="src/ui/app.mjs?v=4.0.0"></script>
 </body>
 </html>

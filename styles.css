@@ -271,6 +271,17 @@ body.universe-2 .version-pill:hover {
   color: #fef3c7;
 }
 
+.cont-btn[data-switch-u="4"].active {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: rgba(52, 211, 153, 0.65);
+  color: #a7f3d0;
+}
+
+.res-pill.emerald {
+  border-color: rgba(16, 185, 129, 0.55);
+  box-shadow: inset 0 0 18px rgba(16, 185, 129, 0.1);
+}
+
 .resource-strip {
   display: flex;
   flex-wrap: wrap;
@@ -2834,8 +2845,8 @@ textarea {
     min-width: 0;
   }
   .cont-btn {
-    padding: 2px 6px;
-    font-size: 10px;
+    padding: 2px 5px;
+    font-size: 9.5px;
   }
   .automation-strip {
     padding: 5px 8px;
@@ -4349,5 +4360,626 @@ body.universe-3 {
     font-size: 7px;
     top: 1px;
     left: 1px;
+  }
+}
+
+/* ============================================================================
+ * PART 4 — THE AXIOM CITADEL (SQUARE ZONE GRIDS, FLUX MANIFOLD, TESSELLATION VAULT)
+ * ============================================================================ */
+
+body.universe-4 {
+  background: radial-gradient(circle at 18% 0%, rgba(16, 185, 129, 0.13), transparent 46%),
+              radial-gradient(circle at 82% 10%, rgba(56, 189, 248, 0.10), transparent 42%),
+              var(--bg);
+}
+
+.u4-zone-grid-wrap {
+  min-height: 158px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  margin-bottom: 14px;
+}
+
+.u4-zone-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.u4-zone-row {
+  display: grid;
+  gap: 3px;
+  align-items: center;
+}
+
+.u4-zcell {
+  height: 20px;
+  font-size: 9.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.u4-zone-grid.size-8 .u4-zcell {
+  height: 17px;
+  font-size: 8.5px;
+}
+
+.u4-zcell.u4-row-reward-cell {
+  border-color: rgba(52, 211, 153, 0.48);
+  color: #a7f3d0;
+  font-size: 11px;
+  cursor: help;
+}
+
+.u4-zone-grid.size-8 .u4-zcell.u4-row-reward-cell {
+  font-size: 10px;
+}
+
+.u4-zcell.u4-row-reward-cell.type-axiom {
+  border-color: rgba(192, 132, 252, 0.58);
+  color: #e9d5ff;
+}
+
+.u4-zcell.u4-row-reward-cell.claimed {
+  opacity: 0.72;
+}
+
+.u4-zcell.cleared.overkilled {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.36), rgba(251, 191, 36, 0.24));
+  border-color: rgba(251, 191, 36, 0.8);
+  color: #fef3c7;
+  box-shadow: inset 0 0 6px rgba(251, 191, 36, 0.32);
+}
+
+/* FLUX MANIFOLD 13x13 MODRON-CORE SVG PIPE BOARD */
+.u4-manifold-board-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 468px;
+  aspect-ratio: 1;
+  margin: 0 auto 8px;
+  background: radial-gradient(circle at 50% 50%, #0b1324 0%, #050a14 100%);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: 12px;
+  box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.7), 0 4px 20px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+
+.u4-mf-legend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 auto 12px;
+  font-size: 10.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.u4-mf-legend .mf-leg-lbl {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.u4-mf-legend .mf-leg-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.u4-mf-legend .mf-leg-item i {
+  display: inline-block;
+  width: 10px;
+  height: 4px;
+  border-radius: 2px;
+}
+
+.u4-manifold-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.u4-manifold-grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(13, minmax(0, 1fr));
+  grid-template-rows: repeat(13, minmax(0, 1fr));
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+}
+
+.u4-mf-cell {
+  position: relative;
+  background: radial-gradient(circle at 50% 50%, rgba(30, 41, 59, 0.42) 0%, rgba(15, 23, 42, 0.72) 100%);
+  border: 1px solid rgba(51, 65, 85, 0.32);
+  color: var(--text);
+  font-family: inherit;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  min-width: 0;
+  min-height: 0;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+/* Faint recessed socket dot on empty playable tiles */
+.u4-mf-cell:not(.mf-locked):not(.mf-wall):not(.mf-source):not(.mf-sink):not(.mf-filled)::after {
+  content: '';
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: rgba(148, 163, 184, 0.22);
+  pointer-events: none;
+}
+
+.u4-mf-cell:hover:not(:disabled):not([aria-disabled="true"]) {
+  background: rgba(56, 189, 248, 0.20);
+  border-color: rgba(56, 189, 248, 0.65);
+}
+
+.u4-mf-cell.mf-locked {
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(2, 6, 18, 0.92),
+    rgba(2, 6, 18, 0.92) 4px,
+    rgba(15, 23, 42, 0.85) 4px,
+    rgba(15, 23, 42, 0.85) 8px
+  );
+  border-color: rgba(30, 41, 59, 0.22);
+  cursor: not-allowed;
+}
+
+.u4-mf-cell.mf-wall {
+  background: linear-gradient(135deg, #2b384e 0%, #172033 55%, #0f172a 100%);
+  border: 1px solid rgba(100, 116, 139, 0.55);
+  box-shadow: inset 1.5px 1.5px 0 rgba(148, 163, 184, 0.22), inset -1.5px -1.5px 0 rgba(2, 6, 23, 0.78);
+  cursor: not-allowed;
+}
+
+.u4-mf-cell.mf-wall.mf-locked {
+  opacity: 0.35;
+}
+
+.u4-mf-cell.mf-source {
+  background: radial-gradient(circle, rgba(16, 185, 129, 0.35), rgba(6, 78, 59, 0.15) 70%);
+  border-color: rgba(52, 211, 153, 0.55);
+  cursor: default;
+}
+
+.u4-mf-cell.mf-sink {
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  padding-bottom: 3px;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.92) 0%, rgba(30, 41, 59, 0.88) 100%);
+  border: 1px solid rgba(148, 163, 184, 0.38);
+  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.55);
+  cursor: default;
+}
+
+.u4-mf-sink-ico {
+  font-size: 10px;
+  line-height: 1;
+  position: relative;
+  z-index: 3;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+
+.u4-mf-sink-ico:empty {
+  display: none;
+}
+
+.u4-mf-cell.mf-sink .u4-mf-tag {
+  font-size: 7.5px;
+  transform: none;
+}
+
+.u4-mf-cell.mf-sink.mf-sink-partial {
+  border-color: rgba(251, 191, 36, 0.75);
+  box-shadow: inset 0 0 10px rgba(245, 158, 11, 0.22);
+}
+
+.u4-mf-cell.mf-sink.mf-sink-full {
+  border-color: rgba(52, 211, 153, 0.85);
+  box-shadow: inset 0 0 10px rgba(16, 185, 129, 0.28);
+}
+
+.u4-mf-cell.mf-sink.mf-locked {
+  background: rgba(2, 6, 18, 0.88);
+  border-color: rgba(51, 65, 85, 0.3);
+  box-shadow: none;
+}
+
+.u4-mf-cell.mf-powered {
+  background: radial-gradient(circle at 50% 50%, rgba(14, 165, 233, 0.16) 0%, rgba(15, 23, 42, 0.65) 100%);
+}
+
+.u4-mf-cell.mf-filled {
+  cursor: grab;
+}
+
+.u4-mf-cell.mf-lifted {
+  opacity: 0.35;
+  filter: saturate(0.45);
+  cursor: grabbing;
+}
+
+.u4-mf-cell.mf-ghost-ok {
+  background: rgba(16, 185, 129, 0.38) !important;
+  border-color: #34d399 !important;
+  box-shadow: inset 0 0 8px rgba(52, 211, 153, 0.55);
+}
+
+.u4-mf-cell.mf-ghost-bad {
+  background: rgba(244, 63, 94, 0.38) !important;
+  border-color: #fb7185 !important;
+  box-shadow: inset 0 0 8px rgba(251, 113, 133, 0.55);
+}
+
+.u4-mf-drag-ghost {
+  position: fixed;
+  width: 38px;
+  height: 38px;
+  pointer-events: none;
+  z-index: 9999;
+  transform: translate(-50%, -50%);
+  border-radius: 7px;
+  background: rgba(2, 6, 23, 0.86);
+  border: 1.5px solid rgba(56, 189, 248, 0.85);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65), 0 0 12px rgba(56, 189, 248, 0.45);
+}
+
+.u4-mf-drag-ghost.hidden {
+  display: none;
+}
+
+.u4-mf-tag {
+  font-size: 8.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  position: relative;
+  z-index: 3;
+  transform: translateY(-2px);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+
+/* 2-Column Visual Pipe Inventory Cards */
+#u4-manifold-palette {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.u4-mf-pipe-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  touch-action: none;
+  user-select: none;
+  transition: border-color 0.14s ease, background 0.14s ease, transform 0.1s ease;
+}
+
+.u4-mf-pipe-card:hover:not(:disabled):not([aria-disabled="true"]) {
+  background: rgba(30, 41, 59, 0.9);
+  border-color: rgba(56, 189, 248, 0.55);
+}
+
+#btn-u4-manifold-rotate,
+#btn-u4-vault-rotate {
+  min-width: 102px;
+  font-variant-numeric: tabular-nums;
+  justify-content: center;
+}
+
+/* Active Selected Piece Preview Strip (Flux Manifold & Tessellation Vault) */
+.u4-active-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 52px;
+  padding: 6px 10px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  box-sizing: border-box;
+}
+
+.u4-preview-svg {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 7px;
+  background: rgba(2, 6, 23, 0.82);
+  border: 1px solid rgba(51, 65, 85, 0.55);
+}
+
+.u4-preview-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.u4-preview-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.u4-preview-sub {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.u4-preview-badge {
+  flex-shrink: 0;
+  min-width: 58px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.u4-mf-pipe-card.selected {
+  background: rgba(14, 165, 233, 0.16);
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35);
+}
+
+.u4-mf-pipe-card.locked {
+  opacity: 0.48;
+  cursor: not-allowed;
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.u4-mf-pipe-icon {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  background: rgba(2, 6, 23, 0.75);
+  border: 1px solid rgba(51, 65, 85, 0.45);
+}
+
+.u4-mf-pipe-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.u4-mf-pipe-name {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.u4-mf-pipe-tag {
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.u4-mf-pipe-card .mf-inv-badge {
+  flex-shrink: 0;
+  font-size: 10px;
+  padding: 2px 6px;
+}
+
+.u4-sinks-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.u4-sink-card {
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 9px;
+  min-width: 0;
+}
+
+.u4-sink-card.locked {
+  opacity: 0.45;
+}
+
+.u4-sink-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  margin-bottom: 4px;
+}
+
+.u4-sink-bonus {
+  color: #6ee7b7;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.u4-sink-fill {
+  background: linear-gradient(90deg, #10b981, #38bdf8);
+}
+
+/* TESSELLATION VAULT CHAMFERED OCTAGONAL POLYOMINO CANVAS */
+.u4-vault-board-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+  aspect-ratio: 1;
+  margin: 0 auto;
+  padding: 8px;
+  background: radial-gradient(circle at center, rgba(16, 185, 129, 0.08), rgba(5, 9, 18, 0.92) 72%);
+  border: 1px solid rgba(52, 211, 153, 0.28);
+  border-radius: 12px;
+  box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.65), 0 4px 20px rgba(0, 0, 0, 0.35);
+}
+
+.u4-vault-svg {
+  position: absolute;
+  inset: 8px;
+  width: calc(100% - 16px);
+  height: calc(100% - 16px);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.u4-vault-grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+}
+
+.u4-vt-cell {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px dashed rgba(100, 116, 139, 0.34);
+  border-radius: 0;
+  box-sizing: border-box;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  min-width: 0;
+  min-height: 0;
+  transition: filter 0.12s ease, background 0.12s ease;
+}
+
+.u4-vt-cell:hover:not(:disabled) {
+  filter: brightness(1.16);
+}
+
+.u4-vt-cell.vt-chamfer {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.u4-vt-cell.vt-occupied {
+  border-style: solid;
+  cursor: grab;
+}
+
+.u4-vt-cell.vt-lifted {
+  opacity: 0.34;
+  filter: saturate(0.45);
+  cursor: grabbing;
+}
+
+.u4-vt-cell.vt-socket-solar {
+  box-shadow: inset 0 0 14px rgba(245, 158, 11, 0.48);
+}
+
+.u4-vt-cell.vt-socket-bridge {
+  box-shadow: inset 0 0 14px rgba(56, 189, 248, 0.48);
+}
+
+.u4-vt-cell.vt-socket-crown {
+  box-shadow: inset 0 0 16px rgba(168, 85, 247, 0.56);
+}
+
+.u4-vt-cell.vt-ghost-ok {
+  background: rgba(16, 185, 129, 0.36) !important;
+  border-color: #34d399 !important;
+  border-style: solid !important;
+}
+
+.u4-vt-cell.vt-ghost-bad {
+  background: rgba(244, 63, 94, 0.36) !important;
+  border-color: #fb7185 !important;
+  border-style: solid !important;
+}
+
+.u4-vt-lbl {
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  position: relative;
+  z-index: 3;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.92);
+}
+
+.u4-vt-lbl.vt-lbl-score {
+  font-size: 10.5px;
+  color: #f8fafc;
+  background: rgba(15, 23, 42, 0.54);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  backdrop-filter: blur(2px);
+  padding: 1.5px 5px;
+  border-radius: 5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.u4-vt-lbl.vt-lbl-socket {
+  font-size: 14px;
+}
+
+/* 2-Column Visual Polyomino Plate Inventory */
+#u4-vault-palette {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.u4-vt-plate-card {
+  touch-action: none;
+  user-select: none;
+}
+
+.u4-vt-plate-card.placed {
+  border-color: rgba(52, 211, 153, 0.45);
+  background: rgba(16, 185, 129, 0.08);
+}
+
+.u4-vt-plate-card .vt-pl-badge {
+  flex-shrink: 0;
+  font-size: 10px;
+  padding: 2px 6px;
+}
+
+@media (max-width: 540px) {
+  .u4-sinks-grid {
+    grid-template-columns: 1fr;
+  }
+  .u4-mf-tag {
+    font-size: 7px;
   }
 }
