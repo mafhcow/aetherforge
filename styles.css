@@ -4975,6 +4975,11 @@ body.universe-4 {
   padding: 2px 6px;
 }
 
+.upgrade-row.locked {
+  opacity: 0.56;
+  border-style: dashed;
+}
+
 @media (max-width: 540px) {
   .u4-sinks-grid {
     grid-template-columns: 1fr;

@@ -1270,6 +1270,18 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
 
       const switcherVisible = Boolean(document.getElementById('continuum-switcher') && btnU(1) && btnU(2) && btnU(3) && btnU(4));
       const u1ActiveStart = Boolean(btnU(1)?.classList.contains('active') && btnU(1)?.getAttribute('aria-pressed') === 'true');
+      const inspectTierRow = () => {
+        const row = document.querySelector('#tiers-list .tier-row:not(.hidden)');
+        return {
+          hasTop: Boolean(row?.querySelector('.tier-top')),
+          hasTag: Boolean(row?.querySelector('.tier-top .tier-tag')?.textContent?.trim()),
+          hasName: Boolean(row?.querySelector('.tier-top .tier-name')?.textContent?.trim()),
+          hasMutedCounts: Boolean(row?.querySelector('.tier-top .tier-counts.muted')),
+          hasMeta: Boolean(row?.querySelector('.tier-meta .tier-desc') && row?.querySelector('.tier-meta .tier-prod')),
+          hasBuyBtn: Boolean(row?.querySelector('button.btn-primary.btn-buy-tier')),
+        };
+      };
+      const tierParity = { u1: inspectTierRow() };
 
       // Condense in U1 and record exact Aether
       condense(3);
@@ -1278,6 +1290,7 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
       // Switch Day-1 -> U2, condense, record exact Aether
       btnU(2).click();
       closeModals();
+      tierParity.u2 = inspectTierRow();
       const u2Active = Boolean(btnU(2)?.classList.contains('active') && btnU(2)?.getAttribute('aria-pressed') === 'true');
       condense(3);
       const u2AetherBefore = document.getElementById('hdr-aether')?.textContent?.trim() || '';
@@ -1285,12 +1298,14 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
       // Switch -> U3, condense
       btnU(3).click();
       closeModals();
+      tierParity.u3 = inspectTierRow();
       const u3Active = Boolean(btnU(3)?.classList.contains('active') && btnU(3)?.getAttribute('aria-pressed') === 'true');
       condense(3);
 
       // Switch -> U4 (IV · Axiom), condense, wait 400ms so U4 ticks while U1 & U2 stay frozen
       btnU(4).click();
       closeModals();
+      tierParity.u4 = inspectTierRow();
       const u4Active = Boolean(btnU(4)?.classList.contains('active') && btnU(4)?.getAttribute('aria-pressed') === 'true');
       condense(3);
       await wait(400);
@@ -1321,8 +1336,18 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
         u2AetherAfter,
         activeTabInU1,
         hasSaveClash: /clash/i.test(saveStatus),
+        tierParity,
       };
     })()`);
+
+    for (const uKey of ['u1', 'u2', 'u3', 'u4']) {
+      const tp = res.tierParity[uKey];
+      assert.deepEqual(
+        tp,
+        { hasTop: true, hasTag: true, hasName: true, hasMutedCounts: true, hasMeta: true, hasBuyBtn: true },
+        `Forge .tier-row DOM parity mismatch in ${uKey.toUpperCase()}: ${JSON.stringify(tp)}`
+      );
+    }
 
     assert.equal(res.switcherVisible, true, 'Missing #continuum-switcher or I/II/III/IV buttons in header');
     assert.equal(res.u1ActiveStart, true, 'Expected I · First to be active on fresh save');
@@ -1371,12 +1396,17 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
       }
       const arena = document.querySelector('.combat-arena')?.getBoundingClientRect();
       const enemy = document.getElementById('rift-enemy-card')?.getBoundingClientRect();
+      const archBadge = document.getElementById('u2-boss-archetype-badge');
+      const armColoredSymbols = document.querySelectorAll('#u4-armaments-list .upgrade-row h4 span[style*="color"]').length;
       return {
         cells,
         rowBadges,
         hasBreach,
         wardenCount: wardenBtns.length,
         wardenActivated,
+        armColoredSymbols,
+        archTipTitle: archBadge?.dataset?.tipTitle?.trim() || '',
+        archTipBody: archBadge?.dataset?.tipBody?.trim() || '',
         arenaTop: Math.round(arena?.top || 0),
         arenaH: Math.round(arena?.height || 0),
         enemyH: Math.round(enemy?.height || 0),
@@ -1387,6 +1417,20 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
     assert.equal(z19.hasBreach, false, 'Part 4 must NOT show Anomaly Breach sector button');
     assert.equal(z19.wardenCount, 3, `Expected 3 Expedition Warden Discipline buttons in U4, got ${z19.wardenCount}`);
     assert.equal(z19.wardenActivated, 3, `Expected all 3 U4 Warden Disciplines to activate, got ${z19.wardenActivated}`);
+    assert.ok(z19.armColoredSymbols >= 1, `Expected U4 Rift Armaments to render colored symbol spans matching U3 (#980), got ${z19.armColoredSymbols}`);
+    assert.ok(z19.archTipTitle.length > 0 && z19.archTipBody.length > 0, `Expected non-empty #u2-boss-archetype-badge tooltip on Z19 Cell 1 (non-boss), got title="${z19.archTipTitle}" body="${z19.archTipBody}"`);
+
+    // Also verify Z20 Super-Boss zone non-boss cell (cell === 1) has non-empty #u2-boss-archetype-badge tooltip (#973)
+    await loadSave(buildU4Save({ zone: 20, cell: 1 }));
+    const z20Cell1 = await cdp.eval(`(() => {
+      document.querySelector('[data-tab="rift"]')?.click();
+      const archBadge = document.getElementById('u2-boss-archetype-badge');
+      return {
+        archTipTitle: archBadge?.dataset?.tipTitle?.trim() || '',
+        archTipBody: archBadge?.dataset?.tipBody?.trim() || '',
+      };
+    })()`);
+    assert.ok(z20Cell1.archTipTitle.length > 0 && z20Cell1.archTipBody.length > 0, `Expected non-empty #u2-boss-archetype-badge tooltip on Z20 Super-Boss Cell 1, got title="${z20Cell1.archTipTitle}" body="${z20Cell1.archTipBody}"`);
 
     await loadSave(buildU4Save({ zone: 20, cell: 64 }));
     const z20 = await cdp.eval(`(() => {
@@ -1856,7 +1900,9 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
       const bpAfterSameRotate = readBp();
 
       // 3. Sweep all visible Part 4 tabs for undefined / NaN / Infinity in visible .tab-panel.active innerText
+      //    AND verify every visible [data-tip-title] element has a non-empty dataset.tipBody (#973)!
       const badPanelTexts = [];
+      const emptyTipBodies = [];
       const tabBtns = Array.from(document.querySelectorAll('.tabs [data-tab]:not(.hidden)'));
       for (const tb of tabBtns) {
         tb.click();
@@ -1866,6 +1912,14 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
         const txt = panel?.innerText || '';
         const m = txt.match(/\\b(undefined|NaN|Infinity)\\b/);
         if (m) badPanelTexts.push({ tab: tb.dataset.tab, match: m[0] });
+        for (const tipEl of Array.from(panel?.querySelectorAll('[data-tip-title]') || [])) {
+          if (tipEl.classList.contains('hidden') || tipEl.closest('.hidden')) continue;
+          const title = (tipEl.dataset.tipTitle || '').trim();
+          const body = (tipEl.dataset.tipBody || '').trim();
+          if (title && !body) {
+            emptyTipBodies.push({ tab: tb.dataset.tab, id: tipEl.id || tipEl.className.slice(0, 30), title });
+          }
+        }
       }
 
       // 4. Check Forge #tiers-list buttons are styled (no default white browser button) + Every 25 subtitle
@@ -1891,6 +1945,7 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
         ghostRotatedOnR: ghostSvgBeforeR !== ghostSvgAfterR && ghostSvgAfterR.length > 0,
         ghostHiddenAfterDrop,
         badPanelTexts,
+        emptyTipBodies,
         forgeSub,
         unstyledTierBtns,
       };
@@ -1903,6 +1958,7 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
     assert.ok(mfDragAndAudit.bpAfterReplace.includes('98:straight:'), `Expected clicking placed elbow_ccw with straight selected to replace it, got "${mfDragAndAudit.bpAfterReplace}"`);
     assert.notEqual(mfDragAndAudit.bpAfterSameRotate, mfDragAndAudit.bpAfterReplace, `Expected clicking placed straight with straight selected to rotate it 90°: "${mfDragAndAudit.bpAfterReplace}" vs "${mfDragAndAudit.bpAfterSameRotate}"`);
     assert.deepEqual(mfDragAndAudit.badPanelTexts, [], `Found undefined/NaN/Infinity in visible Part 4 tab text: ${JSON.stringify(mfDragAndAudit.badPanelTexts)}`);
+    assert.deepEqual(mfDragAndAudit.emptyTipBodies, [], `Found visible [data-tip-title] elements with empty dataset.tipBody in Part 4: ${JSON.stringify(mfDragAndAudit.emptyTipBodies)}`);
     assert.ok(/Every 25 bought/i.test(mfDragAndAudit.forgeSub), `Expected U4 Forge subtitle to mention "Every 25 bought", got "${mfDragAndAudit.forgeSub}"`);
     assert.deepEqual(mfDragAndAudit.unstyledTierBtns, [], `Found unstyled white/transparent #tiers-list buttons in U4: ${JSON.stringify(mfDragAndAudit.unstyledTierBtns)}`);
 
@@ -1929,6 +1985,27 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
     assert.ok(!/\b(undefined|NaN|Infinity)\b/.test(sciGather.gatherTip), `Found undefined/NaN in #btn-gather tooltip: "${sciGather.gatherTip}"`);
     assert.ok(!/\bNaN\b/.test(sciGather.hdrAetherAfterSpace) && sciGather.hdrAetherAfterSpace !== '0', `Pressing Space in Part 4 corrupted or zeroed Aether: "${sciGather.hdrAetherAfterSpace}"`);
     assert.ok(/e\+\d+/i.test(sciGather.gatherText) || !/\d+(K|M|B|T|Qa|Qi|Sx)\b/.test(sciGather.gatherText), `Expected #gather-amount to respect scientific notation (no standard K/M/Qa suffix), got "${sciGather.gatherText}"`);
+
+    // G. Fresh Part 4 Z1 (0 Realignments): Citadel Trials card must show >= 1 upcoming locked Trial row with disabled button (#974)
+    const freshU4 = createInitialState();
+    switchContinuum(freshU4, 4);
+    freshU4.seenTutorials = ALL_TUTORIALS;
+    await loadSave(encodeSave(freshU4));
+    const freshTrials = await cdp.eval(`(() => {
+      document.querySelector('[data-tab="prestige"]')?.click();
+      document.querySelectorAll('.modal-backdrop:not(.hidden)').forEach((m) => m.classList.add('hidden'));
+      const rows = Array.from(document.querySelectorAll('#u4-challenges-list .challenge-row:not(.hidden), #u4-challenges-list > div:not(.hidden)'));
+      const lockedRows = rows.filter((r) => r.classList.contains('locked'));
+      const firstBtn = lockedRows[0]?.querySelector('button');
+      return {
+        visibleCount: rows.length,
+        lockedCount: lockedRows.length,
+        firstBtnDisabled: Boolean(firstBtn && firstBtn.disabled),
+        firstRowText: lockedRows[0]?.textContent?.trim()?.slice(0, 80) || '',
+      };
+    })()`);
+    assert.ok(freshTrials.visibleCount >= 1 && freshTrials.lockedCount >= 1, `Expected fresh U4 Z1 Citadel Trials card to show >= 1 upcoming locked Trial row, got ${JSON.stringify(freshTrials)}`);
+    assert.equal(freshTrials.firstBtnDisabled, true, `Expected upcoming locked Trial button at fresh U4 Z1 to be disabled: ${JSON.stringify(freshTrials)}`);
   });
 
   it('9. 34-Phase Codex Wiki (Auto-Detect U4 Phase 33, 62+ Blueprints, 0 Meltdowns) & Global Runtime Error Gate', async () => {

@@ -330,16 +330,16 @@ export const U4_GRID_NODES = {
 // ============================================================================
 
 export const U4_ARMAMENTS = [
-  { id: 'kinetic_edge',   name: 'Kinetic Edge',    baseAether: 80,     aetherScale: 1.55, baseDust: 18,   dustScale: 1.42, maxLevel: 100, perLv: 0.22, stat: 'atk',     desc: '+22% Construct ATK per level.' },
-  { id: 'titan_plate',    name: 'Titan Plating',   baseAether: 80,     aetherScale: 1.55, baseDust: 18,   dustScale: 1.42, maxLevel: 100, perLv: 0.24, stat: 'hp',      desc: '+24% Construct HP per level.' },
-  { id: 'aegis_weave',    name: 'Aegis Weave',     baseAether: 200,    aetherScale: 1.60, baseDust: 35,   dustScale: 1.45, maxLevel: 40,  perLv: 0.012,stat: 'mit',     desc: '+1.2% flat Damage Mitigation per level (capped at 48% from Weave).' },
-  { id: 'ward_mirror',    name: 'Reflect Ward',    baseAether: 260,    aetherScale: 1.62, baseDust: 45,   dustScale: 1.48, maxLevel: 30,  perLv: 0.02, stat: 'ward',    desc: '-2% Reflect & Gravity Drain damage taken per level (up to -60%).' },
-  { id: 'chrono_servo',   name: 'Chrono Servo',    baseAether: 350,    aetherScale: 1.70, baseDust: 60,   dustScale: 1.55, maxLevel: 20,  perLv: 0.02, stat: 'spd',     desc: '+0.02/s Attack Speed per level (hard-capped at 1.60/s total).' },
-  { id: 'precision_lens', name: 'Precision Lens',  baseAether: 300,    aetherScale: 1.60, baseDust: 50,   dustScale: 1.45, maxLevel: 30,  perLv: 0.02, stat: 'crit',    desc: '+2% Critical Chance (up to 60%) and +0.05x Crit Damage per level.' },
-  { id: 'dust_siphon',    name: 'Dust Siphon',     baseAether: 220,    aetherScale: 1.58, baseDust: 40,   dustScale: 1.44, maxLevel: 60,  perLv: 0.18, stat: 'dust',    desc: '+18% Void Dust drops per level.' },
-  { id: 'shard_prism',    name: 'Shard Prism',     baseAether: 600,    aetherScale: 1.65, baseDust: 90,   dustScale: 1.50, maxLevel: 50,  perLv: 0.12, stat: 'shards',  desc: '+12% Axiom Shards banked per level.' },
-  { id: 'row_amplifier',  name: 'Row Amplifier',   baseAether: 500,    aetherScale: 1.62, baseDust: 75,   dustScale: 1.48, maxLevel: 40,  perLv: 0.06, stat: 'row',     desc: '+6% Row-Clear Reward strength per level.' },
-  { id: 'boss_lance',     name: 'Citadel Lance',   baseAether: 800,    aetherScale: 1.64, baseDust: 110,  dustScale: 1.50, maxLevel: 60,  perLv: 0.20, stat: 'boss',    desc: '+20% Boss & Super-Boss damage per level.' },
+  { id: 'kinetic_edge',   symbol: '⚔', color: '#f97316', name: 'Kinetic Edge',    baseAether: 80,     aetherScale: 1.55, baseDust: 18,   dustScale: 1.42, maxLevel: 100, perLv: 0.22, stat: 'atk',     desc: '+22% Construct ATK per level.' },
+  { id: 'titan_plate',    symbol: '🛡', color: '#22c55e', name: 'Titan Plating',   baseAether: 80,     aetherScale: 1.55, baseDust: 18,   dustScale: 1.42, maxLevel: 100, perLv: 0.24, stat: 'hp',      desc: '+24% Construct HP per level.' },
+  { id: 'aegis_weave',    symbol: '⛨', color: '#38bdf8', name: 'Aegis Weave',     baseAether: 200,    aetherScale: 1.60, baseDust: 35,   dustScale: 1.45, maxLevel: 40,  perLv: 0.012,stat: 'mit',     desc: '+1.2% flat Damage Mitigation per level (capped at 48% from Weave).' },
+  { id: 'ward_mirror',    symbol: '◈', color: '#818cf8', name: 'Reflect Ward',    baseAether: 260,    aetherScale: 1.62, baseDust: 45,   dustScale: 1.48, maxLevel: 30,  perLv: 0.02, stat: 'ward',    desc: '-2% Reflect & Gravity Drain damage taken per level (up to -60%).' },
+  { id: 'chrono_servo',   symbol: '⚡', color: '#fbbf24', name: 'Chrono Servo',    baseAether: 350,    aetherScale: 1.70, baseDust: 60,   dustScale: 1.55, maxLevel: 20,  perLv: 0.02, stat: 'spd',     desc: '+0.02/s Attack Speed per level (hard-capped at 1.60/s total).' },
+  { id: 'precision_lens', symbol: '◎', color: '#f43f5e', name: 'Precision Lens',  baseAether: 300,    aetherScale: 1.60, baseDust: 50,   dustScale: 1.45, maxLevel: 30,  perLv: 0.02, stat: 'crit',    desc: '+2% Critical Chance (up to 60%) and +0.05x Crit Damage per level.' },
+  { id: 'dust_siphon',    symbol: '✦', color: '#c084fc', name: 'Dust Siphon',     baseAether: 220,    aetherScale: 1.58, baseDust: 40,   dustScale: 1.44, maxLevel: 60,  perLv: 0.18, stat: 'dust',    desc: '+18% Void Dust drops per level.' },
+  { id: 'shard_prism',    symbol: '❖', color: '#34d399', name: 'Shard Prism',     baseAether: 600,    aetherScale: 1.65, baseDust: 90,   dustScale: 1.50, maxLevel: 50,  perLv: 0.12, stat: 'shards',  desc: '+12% Axiom Shards banked per level.' },
+  { id: 'row_amplifier',  symbol: '☰', color: '#2dd4bf', name: 'Row Amplifier',   baseAether: 500,    aetherScale: 1.62, baseDust: 75,   dustScale: 1.48, maxLevel: 40,  perLv: 0.06, stat: 'row',     desc: '+6% Row-Clear Reward strength per level.' },
+  { id: 'boss_lance',     symbol: '♛', color: '#eab308', name: 'Citadel Lance',   baseAether: 800,    aetherScale: 1.64, baseDust: 110,  dustScale: 1.50, maxLevel: 60,  perLv: 0.20, stat: 'boss',    desc: '+20% Boss & Super-Boss damage per level.' },
 ];
 
 export const U4_AUTO_ARMAMENT_MODES = {

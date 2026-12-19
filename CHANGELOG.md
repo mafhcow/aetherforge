@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.0.2] - 2026-12-18
+
+### Fixed
+- **Parts 1–4 DOM/CSS Parity & Part 4 UI Polish**:
+  - Matched Part 4 Forge `.tier-row` layout identically to Parts 1–3, added 10 colored `symbol` icons to `U4_ARMAMENTS` (`src/engine/u4Config.mjs`, `src/ui/u4Renderers.mjs`), restored full Auto-Armament priority labels, and aligned `#u4-auto-perk-pct-status` badge formatting (`<= X%` / `Paused`).
+  - Fixed `#u2-boss-archetype-badge` non-boss hover tooltip in Part 4, surfaced the next upcoming locked Citadel Trial row with muted dashed `.upgrade-row.locked` styling (`styles.css`), and locked down 4-Continuum `.tier-row` & colored Armament symbol parity in `test/ui.test.mjs`.
+
 ## [4.0.1] - 2026-12-18
 
 ### Fixed
@@ -365,7 +372,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v4.0.1...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v4.0.2...HEAD
+[4.0.2]: https://github.com/mafhcow/aetherforge/compare/v4.0.1...v4.0.2
 [4.0.1]: https://github.com/mafhcow/aetherforge/compare/v4.0.0...v4.0.1
 [4.0.0]: https://github.com/mafhcow/aetherforge/compare/v3.3.1...v4.0.0
 [3.3.1]: https://github.com/mafhcow/aetherforge/compare/v3.3.0...v3.3.1

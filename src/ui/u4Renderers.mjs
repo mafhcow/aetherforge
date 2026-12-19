@@ -476,13 +476,14 @@ export function renderU4Forge(state, buyMode = '1') {
       const row = document.createElement('div');
       row.className = 'tier-row';
       row.innerHTML = `
-        <div class="tier-main">
-          <div class="tier-head">
-            <span class="tier-name">${tier.short} · ${tier.name}</span>
-            <span class="tier-counts"></span>
+        <div>
+          <div class="tier-top">
+            <span class="tier-tag">${tier.short}</span>
+            <span class="tier-name">${tier.name}</span>
+            <span class="muted tier-counts"></span>
           </div>
           <div class="tier-meta">
-            <span class="tier-desc muted"></span>
+            <span class="tier-desc"></span>
             <span class="tier-prod"></span>
           </div>
           <div class="tier-milestone-bar"><div class="tier-milestone-fill"></div></div>
@@ -780,19 +781,25 @@ export function renderU4Rift(state) {
   const archBadge = $('u2-boss-archetype-badge');
   if (archRow && archBadge) {
     archRow.classList.remove('hidden');
-    const traitsStr = eStats.activeArchs?.length > 1
-      ? eStats.activeArchs.map((a) => a.name).join(' + ')
-      : zoneArch.name;
+    const archList = eStats.activeArchs?.length
+      ? eStats.activeArchs
+      : zoneSb?.archetypes?.length
+        ? zoneSb.archetypes.map((id) => U4_BOSS_ARCHETYPES.find((a) => a.id === id)).filter(Boolean)
+        : [zoneArch];
+    const safeArchList = archList.length ? archList : [zoneArch];
+    const traitsStr = safeArchList.map((a) => a.name).join(' + ');
     archBadge.className = `badge u2-arch-badge ${eStats.isBoss ? 'active' : 'preview'} arch-${zoneArch.id}`;
     archBadge.textContent = eStats.isBoss
       ? `⚔ ${traitsStr}`
-      : `Z${u4.rift.zone} Boss: ⚔ ${traitsStr} (${zoneArch.tag})`;
-    const tipParts = (eStats.activeArchs || [zoneArch]).map((a) => `${a.name} (${a.tag}): ${a.desc}`);
+      : `Z${u4.rift.zone} Boss: ⚔ ${traitsStr}${safeArchList.length === 1 ? ` (${zoneArch.tag})` : ''}`;
+    const tipParts = safeArchList.map((a) => `${a.name} (${a.tag}): ${a.desc}`);
     setTip(
       archBadge,
-      eStats.superBoss ? `Super-Boss Mechanics: ${eStats.superBoss.name}` : `Lethal Boss Archetype: ${zoneArch.name}`,
+      zoneSb ? `Super-Boss Mechanics: ${zoneSb.name}` : `Lethal Boss Archetype: ${zoneArch.name}`,
       tipParts.join(' | '),
-      `HP ${zoneArch.hpMult}× · ATK ${zoneArch.atkMult}× · Trait: ${zoneArch.tag}`
+      zoneSb
+        ? `HP ${zoneSb.hpMult}× · ATK ${zoneSb.atkMult}× · Traits: ${safeArchList.map((a) => a.tag).join(' + ')}`
+        : `HP ${zoneArch.hpMult}× · ATK ${zoneArch.atkMult}× · Trait: ${zoneArch.tag}`
     );
   }
 
@@ -949,7 +956,7 @@ export function renderU4Rift(state) {
         const btn = document.createElement('button');
         btn.className = 'chip';
         btn.dataset.u4ArmMode = m.id;
-        btn.textContent = m.label.split(' ')[0];
+        btn.textContent = m.label;
         setTip(btn, `Auto-Armament Priority: ${m.label}`, `Automatically upgrades Axiom Armaments in ${m.label} order.`);
         host.appendChild(btn);
         u4Dom.autoArmNodes[m.id] = btn;
@@ -972,7 +979,7 @@ export function renderU4Rift(state) {
       row.className = 'upgrade-row';
       row.innerHTML = `
         <div>
-          <h4>${arm.name} <span class="muted arm-lvl">Lv.0/${arm.maxLevel}</span></h4>
+          <h4><span style="color:${arm.color}">${arm.symbol}</span> ${arm.name} <span class="muted arm-lvl">Lv.0/${arm.maxLevel}</span></h4>
           <p class="muted">${arm.desc}</p>
         </div>
         <div class="upgrade-actions">
@@ -2592,7 +2599,12 @@ export function renderU4Realignment(state, showMaxed = true) {
       u4Dom.lastAutoPerkPctSynced = pct;
       if (document.activeElement !== inp) inp.value = String(pct);
     }
-    $('u4-auto-perk-pct-status').textContent = `<= ${pct}%`;
+    const on = Boolean(u4.automation?.autoPerks);
+    const stEl = $('u4-auto-perk-pct-status');
+    if (stEl) {
+      stEl.textContent = on ? `<= ${pct}%` : 'Paused';
+      stEl.className = `badge ${on ? 'amber' : 'rose'}`;
+    }
   }
 
   // 36 Progressive Linear Axiom Perks
@@ -2678,17 +2690,35 @@ export function renderU4Realignment(state, showMaxed = true) {
     }
     u4Dom.challengesBuilt = true;
   }
+  let lockedTrialsShown = 0;
   for (const ch of U4_CHALLENGES) {
     const refs = u4Dom.challengeNodes[ch.id];
     const unl = (u4.rift.maxZoneAll || 1) >= ch.unlockZone;
     const comp = Boolean(u4.challenges?.completed?.[ch.id]);
     const isAct = u4.challenges?.active === ch.id;
-    refs.row.classList.toggle('hidden', !unl && !comp && !isAct);
+    const locked = !unl && !comp && !isAct;
+    if (locked) {
+      if (lockedTrialsShown >= 1) {
+        refs.row.classList.add('hidden');
+        continue;
+      }
+      lockedTrialsShown++;
+    }
+    refs.row.classList.remove('hidden');
+    refs.row.classList.toggle('locked', locked);
     refs.row.classList.toggle('completed', comp);
     refs.row.classList.toggle('active', isAct);
-    refs.done.textContent = isAct ? 'ACTIVE' : comp ? 'COMPLETED' : `Z${ch.goalZone}`;
-    refs.btn.disabled = isAct;
-    refs.btn.textContent = isAct ? 'In Progress' : comp ? 'Replay' : 'Start Trial';
+    refs.done.textContent = isAct ? 'ACTIVE' : comp ? 'COMPLETED' : locked ? `Unlocks Z${ch.unlockZone}` : `Goal Z${ch.goalZone}`;
+    refs.btn.disabled = isAct || locked;
+    refs.btn.textContent = isAct ? 'In Progress' : locked ? `Locked (Z${ch.unlockZone})` : comp ? 'Replay' : 'Start Trial';
+    setTip(
+      refs.row,
+      `${ch.name}${locked ? ` (Locked — Z${ch.unlockZone})` : ''}`,
+      ch.desc,
+      locked
+        ? `Unlocks at Citadel Zone ${ch.unlockZone} · Reward: ${ch.rewardDesc}`
+        : `Goal: Clear Zone ${ch.goalZone} · Reward: ${ch.rewardDesc}`
+    );
   }
 }
 
