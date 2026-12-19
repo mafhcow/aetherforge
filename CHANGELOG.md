@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.0.7] - 2026-12-19
+
+### Changed
+- **Part 4 Coprime Row-Clear Reward Stride (`src/engine/u4Engine.mjs`)**: Updated deterministic Row-Clear Reward rotation to `(zone * 7 + row * 4) % 9`, guaranteeing 6 distinct rewards per `6×6` standard zone and 8 distinct rewards per `8×8` Super-Boss Citadel with evenly rotating Axiom Caches (verified across all 6 `sim/u4_sim.mjs` check-in cadences: `74.15d < 82.18d < 85.20d < 109.44d < 224.58d < 366.83d`, Peak Aether `8.82e38..4.65e45`, synced in `docs/BALANCE_AND_SIMULATION.md`).
+
+### Fixed
+- **Part 4 Relic Nebula Tooltip Clarity (`src/ui/u4Renderers.mjs`)**: Clarified on the Part 4 Relic Nebula sector button hover tooltip that Relic Nebula does not grant Row-Clear Rewards.
+
 ## [4.0.6] - 2026-12-19
 
 ### Fixed
@@ -393,7 +401,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v4.0.6...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v4.0.7...HEAD
+[4.0.7]: https://github.com/mafhcow/aetherforge/compare/v4.0.6...v4.0.7
 [4.0.6]: https://github.com/mafhcow/aetherforge/compare/v4.0.5...v4.0.6
 [4.0.5]: https://github.com/mafhcow/aetherforge/compare/v4.0.4...v4.0.5
 [4.0.4]: https://github.com/mafhcow/aetherforge/compare/v4.0.3...v4.0.4

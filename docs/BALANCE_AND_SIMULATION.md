@@ -146,7 +146,7 @@ Accessible freely from Day 1 via the 4-Continuum Switcher (`I · First`, `II · 
 | **Phase XXXIV** | **The Axiom Crown** (Z221–240) | `6.60 d` | `8.15 d` | `16.00 d` | `125m` | `14.00h` |
 | **TOTAL** | **Zone 240 Completion** | **`61.02 d`** | **`84.90 d`** | **`154.75 d`** | `> 100m` | — |
 
-- **All 6 Profiles Strictly Monotonic (`0` Anomalies, `5/5` Challenges, Vault Stage 4, All 4 Sim Gates PASS)**: `71.73d (5m) < 79.30d (10m) < 81.45d (15m) < 106.81d (30m) < 217.00d (Std 2h) < 347.83d (Idle 4h)` (`Peak Aether 1.70e38 – 8.67e45 << 1e100`).
+- **All 6 Profiles Strictly Monotonic (`0` Anomalies, `5/5` Challenges, Vault Stage 4, All 4 Sim Gates PASS)**: `74.15d (5m) < 82.18d (10m) < 85.20d (15m) < 109.44d (30m) < 224.58d (Std 2h) < 366.83d (Idle 4h)` (`Peak Aether 8.82e38 – 4.65e45 << 1e100`) with coprime Row-Clear Reward stride `(zone * 7 + row * 4) % 9` (6 distinct rewards per `6×6` zone / 8 distinct per `8×8` Super-Boss zone, rotating Axiom Caches).
 - **Zone-Scaled Boss & Super-Boss HP Ramps**: Regular Bosses scale `bossHpZoneGrowth = 1.0185` past Z25 (`5.5× → ~283×` base; total vs Cell-1 Mob: Z21 `11.3×`, Z101 `51.9×`, Z201 `285.7×`, Z239 `651.5×`) and Super-Bosses scale `superBossHpZoneGrowth = 1.0312` past Z40 (`12× → ~8,392×` base; total vs Cell-1 Mob: Z20 `34.0×`, Z100 `244.0×`, Z200 `5,901×`, Z240 `21,609×`), keeping late-game Bosses genuine multi-hit lethal fights without nerfing `boss_lance`, `boss_tactics`, or `barrier_breaker`.
 - **Deep Spatial Puzzle Solver Benchmarks (`sim/u4_solvers.mjs`)**:
   - **Tessellation Vault (`BigInt` Branch-and-Bound LNS)**: Stage 1 `19/21 (90.5%)`, Stage 2 `32/32 (100.0%)`, Stage 3 `45/45 (100.0%)`, Stage 4 `57–59/60 (95.0–98.3%)`.

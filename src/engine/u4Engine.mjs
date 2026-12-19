@@ -334,35 +334,34 @@ export function getU4OverkillCells(u4) {
 export function getU4RowReward(zone, row) {
   const size = getU4ZoneGridSize(zone);
   const isSB = size === U4_BALANCE.gridSizeSuperBoss;
-  if (row === size - 1 && zone >= U4_BALANCE.shardStartZone) {
-    return {
-      type: 'axiom_cache',
-      label: 'Axiom Cache',
-      pct: isSB ? 0.25 : 0.18,
-      desc: `Instant +${isSB ? 25 : 18}% of Zone ${zone} Axiom Shards (scaled by Row-Clear mult).`,
-    };
-  }
-  const code = (zone * 7 + row * 3) % 9;
+  // Coprime row stride (gcd(4, 9) = 1): every 6x6 zone hits 6 distinct rewards (8 distinct on 8x8)
+  // across all rows including the Boss row, so Axiom Caches & upgrades rotate naturally per zone.
+  const code = (zone * 7 + row * 4) % 9;
   switch (code) {
     case 0:
       return { type: 'aether_cache', label: 'Aether Cache', seconds: 15, desc: 'Instant +15s of Axiom Forge Aether output.' };
     case 1:
       return { type: 'dust_cache', label: 'Dust Cache', pct: 0.35, desc: 'Instant +35% of current Zone Dust drop.' };
     case 2:
-      return { type: 'upg_forge', label: '+4% Forge', delta: 0.04, desc: 'In-run linear +4% Aether Forge output.' };
+      return { type: 'upg_forge', label: '+4% Forge', delta: 0.04, desc: 'In-run +4% Aether Forge output.' };
     case 3:
-      return { type: 'upg_atk', label: '+4% ATK', delta: 0.04, desc: 'In-run linear +4% Construct ATK.' };
+      return { type: 'upg_atk', label: '+4% ATK', delta: 0.04, desc: 'In-run +4% Construct ATK.' };
     case 4:
-      return { type: 'upg_hp', label: '+4% HP', delta: 0.04, desc: 'In-run linear +4% Construct HP.' };
+      return { type: 'upg_hp', label: '+4% HP', delta: 0.04, desc: 'In-run +4% Construct HP.' };
     case 5:
-      return { type: 'upg_grid', label: '+2% Circuit', delta: 0.02, desc: 'In-run linear +2% Axiom Circuit Grid power.' };
+      return { type: 'upg_grid', label: '+2% Circuit', delta: 0.02, desc: 'In-run +2% Axiom Circuit Grid power.' };
     case 6:
-      return { type: 'upg_sink', label: '+3% Sink Effect', delta: 0.03, desc: 'In-run linear +3% Flux Manifold Sink Effect (amplifies Sink output, not flow).' };
+      return { type: 'upg_sink', label: '+3% Sink Effect', delta: 0.03, desc: 'In-run +3% Flux Manifold Sink Effect (amplifies Sink output, not flow).' };
     case 7:
-      return { type: 'upg_dust', label: '+4% Dust', delta: 0.04, desc: 'In-run linear +4% Void Dust drops.' };
+      return { type: 'upg_dust', label: '+4% Dust', delta: 0.04, desc: 'In-run +4% Void Dust drops.' };
     default:
       return zone >= U4_BALANCE.shardStartZone
-        ? { type: 'axiom_cache', label: 'Axiom Cache', pct: 0.15, desc: 'Instant +15% of current Zone Axiom Shards.' }
+        ? {
+            type: 'axiom_cache',
+            label: 'Axiom Cache',
+            pct: isSB ? 0.25 : 0.20,
+            desc: `Instant +${isSB ? 25 : 20}% of Zone ${zone} Axiom Shards (scaled by Row-Clear mult).`,
+          }
         : { type: 'aether_cache', label: 'Aether Cache', seconds: 15, desc: 'Instant +15s of Axiom Forge Aether output.' };
   }
 }

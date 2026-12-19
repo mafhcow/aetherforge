@@ -879,9 +879,9 @@ export function renderU4Rift(state) {
       btn,
       `Citadel Route: ${sec.name}${isQ ? ' (Queued)' : ''}`,
       isQ
-        ? `Queued for next Zone clear or squad respawn. ${sec.desc}`
+        ? `Queued for next Zone clear or squad respawn. ${sec.desc}${sec.id === 'nebula' ? ' Does not grant Row-Clear Rewards.' : ''}`
         : sec.id === 'nebula'
-          ? `${sec.desc} Switches immediately (refreshes current enemy).`
+          ? `${sec.desc} Switches immediately (refreshes current enemy). Does not grant Row-Clear Rewards.`
           : sec.desc,
       `Enemies: ${sec.hpMult}× HP / ${sec.atkMult}× ATK · Loot: ${sec.lootMult}× · No Anomaly Breach in Axiom Citadel`
     );
