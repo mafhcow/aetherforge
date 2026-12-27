@@ -198,6 +198,7 @@ import {
   TELEMETRY_LAYERS,
   getLayerIndex,
   getLayerMeta,
+  getXpLayerMeta,
   createInitialTelemetry,
   mergeTelemetryWithDefaults,
   resetRunTelemetry,
@@ -294,7 +295,7 @@ export function getPrestigeMetricForLayer(state, layerKey = 'auto') {
 }
 
 export function getCycleMetricForLayer(state, layerKey = 'auto') {
-  const u = state?.universe === 3 ? 3 : state?.universe === 2 ? 2 : 1;
+  const u = state?.universe === 4 ? 4 : state?.universe === 3 ? 3 : state?.universe === 2 ? 2 : 1;
   const unlocked = getUnlockedTelemetryLayers(state);
   const resolvedKey =
     layerKey && layerKey !== 'auto' && unlocked.some((l) => l.key === layerKey)
@@ -306,7 +307,9 @@ export function getCycleMetricForLayer(state, layerKey = 'auto') {
   const pastCycles = Array.isArray(state?.telemetry?.pastCycles?.[resolvedKey])
     ? state.telemetry.pastCycles[resolvedKey]
     : [];
-  const cycleSec = Math.max(0, Number(cyc?.cycleSec) || (u === 2 ? state?.u2?.runTime || 0 : state?.runTime || 0));
+  const fallbackRunSec =
+    u === 4 ? state?.u4?.runTime || 0 : u === 3 ? state?.u3?.runTime || 0 : u === 2 ? state?.u2?.runTime || 0 : state?.runTime || 0;
+  const cycleSec = Math.max(0, Number(cyc?.cycleSec) || fallbackRunSec);
   const subCount = Math.max(0, Number(cyc?.subCount) || 0);
   const maxZone = Math.max(0, Number(cyc?.maxZone) || 0);
   const perHr = base.pending > 0 ? base.pending / Math.max(10 / 3600, cycleSec / 3600) : 0;
@@ -321,6 +324,47 @@ export function getCycleMetricForLayer(state, layerKey = 'auto') {
     tierIndex: meta.tierIndex,
     isLayer1: meta.tierIndex === 0,
     pending: base.pending,
+    cycleSec,
+    subCount,
+    maxZone,
+    perHr,
+    peakPerHr,
+    currentCycle: cyc,
+    pastCycles,
+  };
+}
+
+export function getXpCycleMetric(state) {
+  const u = state?.universe === 4 ? 4 : state?.universe === 3 ? 3 : state?.universe === 2 ? 2 : 1;
+  const meta = getXpLayerMeta(u);
+  if (!meta) return null;
+  const cyc = state?.telemetry?.currentCycles?.[meta.key] || null;
+  const pastCycles = Array.isArray(state?.telemetry?.pastCycles?.[meta.key])
+    ? state.telemetry.pastCycles[meta.key]
+    : [];
+  const fallbackRunSec =
+    u === 4 ? state?.u4?.runTime || 0 : u === 3 ? state?.u3?.runTime || 0 : state?.u2?.runTime || 0;
+  const cycleSec = Math.max(0, Number(cyc?.cycleSec) || fallbackRunSec);
+  const subCount = Math.max(0, Number(cyc?.subCount) || 0);
+  const maxZone = Math.max(0, Number(cyc?.maxZone) || 0);
+  const runXp =
+    u === 4
+      ? Math.max(0, Number(state?.u4?.warden?.runXp) || 0)
+      : u === 3
+      ? Math.max(0, Number(state?.u3?.warden?.runXp) || 0)
+      : Math.max(0, Number(state?.u2?.sentinel?.runXp) || 0);
+  const perHr = runXp > 0 ? runXp / Math.max(10 / 3600, cycleSec / 3600) : 0;
+  const peakPerHr = Math.max(Number(cyc?.peakPerHr) || 0, perHr);
+  return {
+    layer: meta.key,
+    label: meta.label,
+    shortLabel: meta.shortLabel,
+    subLabel: meta.subLabel,
+    subSingular: meta.subSingular,
+    stepMetricLabel: meta.stepMetricLabel,
+    tierIndex: 0,
+    isLayer1: true,
+    pending: runXp,
     cycleSec,
     subCount,
     maxZone,

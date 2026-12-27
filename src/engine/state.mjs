@@ -186,6 +186,7 @@ export function createInitialState(now = Date.now()) {
       buyMode: '1',
       autosaveSec: 10,
       graphMetric: 'prestige_hr',
+      graphRateMode: 'hr',
       graphScale: 'auto',
       graphCompare: 'prev_best',
       graphLayer: 'auto',

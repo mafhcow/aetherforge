@@ -161,6 +161,7 @@ export function createInitialU3State() {
       level: 0,
       xp: 0,
       totalXp: 0,
+      runXp: 0,
       discipline: 'executioner',
     },
 
@@ -366,6 +367,7 @@ function awardU3WardenXp(state, xpGain) {
   if (!u3 || !Number.isFinite(xpGain) || xpGain <= 0) return;
   u3.warden.xp += xpGain;
   u3.warden.totalXp += xpGain;
+  u3.warden.runXp = (u3.warden.runXp || 0) + xpGain;
   let guard = 0;
   while (guard < 50) {
     const needed = getU3WardenXpRequired(u3.warden.level);
@@ -1174,6 +1176,7 @@ function creditU3ZoneClear(state, clearedZone, mults) {
     pendingByLayer: [u3.ascension.bankedEchoes || 0],
     aether: u3.aether || 0,
     dustOrRelics: u3.dust || 0,
+    runXp: u3.warden.runXp || 0,
   });
 }
 
@@ -1413,6 +1416,7 @@ export function resetU3RunState(state) {
   u3.rift.attackAccumulator = 0;
   u3.rift.bossHitStreak = 0;
   u3.rift.bossClearedZonesRun = {};
+  if (u3.warden) u3.warden.runXp = 0;
   const es = getU3EnemyStats(state);
   u3.rift.enemyMaxHp = es.maxHp;
   u3.rift.enemyHp = es.maxHp;
@@ -1431,6 +1435,7 @@ export function doSovereignAscension(state) {
     pendingByLayer: [gained],
     aether: u3.aether || 0,
     dustOrRelics: u3.dust || 0,
+    runXp: u3.warden.runXp || 0,
   });
   u3.ascension.echoes += gained;
   u3.ascension.totalEchoes += gained;

@@ -137,6 +137,7 @@ export function createInitialU2State(u1Legacy = null) {
       level: 0,
       xp: 0,
       totalXp: 0,
+      runXp: 0,
       stance: 'balanced',
     },
 
@@ -411,6 +412,7 @@ function awardU2SentinelXp(state, xpGain) {
   if (!u2 || !Number.isFinite(xpGain) || xpGain <= 0) return;
   u2.sentinel.xp += xpGain;
   u2.sentinel.totalXp += xpGain;
+  u2.sentinel.runXp = (u2.sentinel.runXp || 0) + xpGain;
   let guard = 0;
   while (guard < 50) {
     const needed = getU2SentinelXpRequired(u2.sentinel.level);
@@ -1352,6 +1354,7 @@ export function stepU2Rift(state, dt, mults) {
             pendingByLayer: [pShards, pPrisms, pPearls],
             aether: u2.aether || 0,
             dustOrRelics: u2.voidDust || 0,
+            runXp: u2.sentinel.runXp || 0,
           });
         }
         if (highestCleared > u2.rift.maxZoneAll) u2.rift.maxZoneAll = highestCleared;
@@ -1487,6 +1490,7 @@ export function resetU2RunState(state) {
   const u2 = state?.u2;
   if (!u2) return;
   u2.runTime = 0;
+  if (u2.sentinel) u2.sentinel.runXp = 0;
   let startAether = 10;
   if (hasU2PearlMilestone(state, 'reckoning_start')) startAether = 1e12;
   else if (hasU2PrismMilestone(state, 'prism_start_boost')) startAether = 1e6;
@@ -1537,6 +1541,7 @@ export function doVoidCollapse(state) {
     pendingByLayer: [reward, getAstralFractureReward(state), getReckoningReward(state)],
     aether: u2.aether || 0,
     dustOrRelics: u2.voidDust || 0,
+    runXp: u2.sentinel.runXp || 0,
   });
   u2.void.count += 1;
   u2.void.shards += reward;
@@ -1577,6 +1582,7 @@ export function doAstralFracture(state) {
     pendingByLayer: [getVoidCollapseReward(state), reward, getReckoningReward(state)],
     aether: u2.aether || 0,
     dustOrRelics: u2.voidDust || 0,
+    runXp: u2.sentinel.runXp || 0,
   });
   u2.fracture.count += 1;
   u2.fracture.prisms += reward;
@@ -1629,6 +1635,7 @@ export function doReckoning(state) {
     pendingByLayer: [getVoidCollapseReward(state), getAstralFractureReward(state), reward],
     aether: u2.aether || 0,
     dustOrRelics: u2.voidDust || 0,
+    runXp: u2.sentinel.runXp || 0,
   });
   u2.reckoning.count += 1;
   u2.reckoning.pearls += reward;

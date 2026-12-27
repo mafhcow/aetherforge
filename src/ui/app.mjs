@@ -2384,6 +2384,16 @@ function bindEvents() {
     renderStatsAnalytics(state);
   });
 
+  $('stats-rate-group')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-graph-rate]');
+    if (!btn) return;
+    state.settings.graphRateMode = btn.dataset.graphRate;
+    if (state.settings.graphMetric === 'prestige_hr') {
+      state.settings.graphMetric = 'prestige';
+    }
+    renderStatsAnalytics(state);
+  });
+
   $('stats-scale-group')?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-graph-scale]');
     if (!btn) return;

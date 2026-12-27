@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.1.1] - 2026-12-27
+
+### Added
+- **Warden / Sentinel XP Per-Reset Analytics Graph (`src/engine/telemetry.mjs`, `u2Engine.mjs`, `u3Engine.mjs`, `u4Engine.mjs`, `src/ui/renderers.mjs`)**: Added per-reset XP telemetry (`xp_u2`, `xp_u3`, `xp_u4`) and a `Warden XP` (`Sentinel XP` in U2) metric tab on the Stats page with full `Cycle Time` / `Zones` X-axis support and KPI pills. In U2, cycles archive and reset on any prestige (Void Collapse, Astral Fracture, or Singularity Reckoning).
+- **Unified Y-Axis `Per Hr` / `Cumulative` Toggle (`index.html`, `styles.css`, `src/ui/app.mjs`, `src/ui/renderers.mjs`)**: Collapsed separate `Prestige / Hr` and `Cumulative Prestige` buttons into a single `Prestige` metric plus a shared `Y-Axis: Per Hr | Cumulative` toggle inside the chart frame for both Prestige and Warden/Sentinel XP.
+- **Part 4 Combat Breakdown: Enemy Stat & Base Loot Breakdown (`src/engine/u4Engine.mjs`, `src/ui/u4Renderers.mjs`)**: Populated the Enemy HP/ATK scaling breakdown table (Base Zone/Cell, Cell/Boss/Super-Boss multipliers, Axiom Barrier, Citadel Boss Modifiers, and Challenge effects) and added `Base Zone Dust` and `Base Zone Shards` rows to the Loot & Drops section.
+
+### Fixed
+- **Part 4 Combat Breakdown & Telemetry Fixes (`src/engine/engine.mjs`, `src/ui/u4Renderers.mjs`)**: Fixed `bossDmgMult` / `barrierDmgMult` property references in the U4 Construct Breakdown modal and fixed `getCycleMetricForLayer` in `engine.mjs` so U4 resolves `axiom_shards` metadata and `u4.runTime` instead of falling back to U1.
+
 ## [4.1.0] - 2026-12-27
 
 ### Added
@@ -417,7 +427,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v4.1.0...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v4.1.1...HEAD
+[4.1.1]: https://github.com/mafhcow/aetherforge/compare/v4.1.0...v4.1.1
 [4.1.0]: https://github.com/mafhcow/aetherforge/compare/v4.0.7...v4.1.0
 [4.0.7]: https://github.com/mafhcow/aetherforge/compare/v4.0.6...v4.0.7
 [4.0.6]: https://github.com/mafhcow/aetherforge/compare/v4.0.5...v4.0.6

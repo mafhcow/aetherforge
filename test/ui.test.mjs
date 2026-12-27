@@ -854,7 +854,7 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
       assert.equal(chalRes.bannerVisible, true, `${ctx.label}: active Challenge/Trial banner did not appear after confirm`);
       assert.equal(chalRes.bannerHiddenAfterAbandon, true, `${ctx.label}: #btn-abandon-challenge did not clear active Challenge/Trial`);
 
-      // F. Stats Analytics Graph Metric & X-Axis Toggle Clicks (exercises renderStatsAnalytics directly)
+      // F. Stats Analytics Graph Metric, Rate (Per Hr / Cumulative) & X-Axis Toggle Clicks (exercises renderStatsAnalytics directly)
       const statsRes = await cdp.eval(`(() => {
         document.querySelector('[data-tab="stats"]')?.click();
         const metricBtns = Array.from(document.querySelectorAll('#stats-metric-group button:not(.hidden)'));
@@ -864,6 +864,14 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
           mb.click();
           if (mb.classList.contains('active')) metricClicks++;
         }
+        // Switch back to Prestige (or Warden/Sentinel XP) so #stats-rate-group is visible and test Per Hr / Cumulative
+        document.querySelector('#stats-metric-group [data-graph-metric="prestige"]')?.click();
+        const rateBtns = Array.from(document.querySelectorAll('#stats-rate-group button:not(.hidden)'));
+        let rateClicks = 0;
+        for (const rb of rateBtns) {
+          rb.click();
+          if (rb.classList.contains('active')) rateClicks++;
+        }
         let xaxisClicks = 0;
         for (const xb of xaxisBtns) {
           xb.click();
@@ -871,11 +879,12 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
         }
         const svg = document.getElementById('stats-graph-svg');
         const svgValid = Boolean(svg && svg.getAttribute('viewBox') && svg.innerHTML.trim().length > 0);
-        return { metricTotal: metricBtns.length, metricClicks, xaxisTotal: xaxisBtns.length, xaxisClicks, svgValid };
+        return { metricTotal: metricBtns.length, metricClicks, rateTotal: rateBtns.length, rateClicks, xaxisTotal: xaxisBtns.length, xaxisClicks, svgValid };
       })()`);
       assert.ok(statsRes.metricTotal >= 2 && statsRes.metricClicks >= 2, `${ctx.label}: Stats metric toggles failed (${statsRes.metricClicks}/${statsRes.metricTotal})`);
+      assert.ok(statsRes.rateTotal === 2 && statsRes.rateClicks === 2, `${ctx.label}: Stats rate toggles failed (${statsRes.rateClicks}/${statsRes.rateTotal})`);
       assert.ok(statsRes.xaxisTotal >= 2 && statsRes.xaxisClicks >= 2, `${ctx.label}: Stats X-axis toggles failed (${statsRes.xaxisClicks}/${statsRes.xaxisTotal})`);
-      assert.equal(statsRes.svgValid, true, `${ctx.label}: #stats-graph-svg invalid after metric/X-axis toggles`);
+      assert.equal(statsRes.svgValid, true, `${ctx.label}: #stats-graph-svg invalid after metric/rate/X-axis toggles`);
     }
   });
 

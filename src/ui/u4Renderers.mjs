@@ -2863,8 +2863,8 @@ export function renderU4CombatBreakdown(state) {
         const hv = hpByLabel[lbl];
         return `<div class="breakdown-row bd-pair"><span class="bd-label">${lbl}</span><span class="bd-val">${av !== undefined ? `×${fmt(state, av, 2)}` : '—'}</span><span class="bd-val">${hv !== undefined ? `×${fmt(state, hv, 2)}` : '—'}</span></div>`;
       }),
-      bdRow('Boss / Super-Boss Damage Mult', `×${fmt(state, mults.bossMult || 1, 2)}`),
-      bdRow('Barrier / Shield Damage Mult', `×${fmt(state, mults.barrierMult || 1, 2)}`),
+      bdRow('Boss / Super-Boss Damage Mult', `×${fmt(state, mults.bossDmgMult || 1, 2)}`),
+      bdRow('Barrier / Shield Damage Mult', `×${fmt(state, mults.barrierDmgMult || 1, 2)}`),
       bdTotal('Effective Squad ATK', fmt(state, cStats.attack), 'accent'),
       bdTotal('Effective Squad Max HP', fmt(state, cStats.maxHp), 'accent'),
     ];
@@ -2888,25 +2888,59 @@ export function renderU4CombatBreakdown(state) {
     ].join('');
   }
 
-  // 3. Enemy & Lethal Boss Mechanics (#cb-enemy-rows)
+  // 3. Enemy Stat Scaling & Lethal Boss Mechanics (#cb-enemy-rows)
   const eHost = $('cb-enemy-rows');
   if (eHost) {
     const bt = drops.bossTraits || {};
+    const sc = eStats.scaling || {};
+    const ePair = (label, hpVal, atkVal, cls = '') =>
+      `<div class="breakdown-row bd-pair ${cls}"><span class="bd-label">${label}</span><span class="bd-val">${hpVal}</span><span class="bd-val">${atkVal}</span></div>`;
+
     const eRows = [
+      `<div class="bd-cols-hdr"><span>ENEMY STAT SOURCE</span><span>HP</span><span>ATK</span></div>`,
+      ePair(`Base Zone ${u4.rift.zone} Scaling`, fmt(state, sc.baseHp ?? eStats.maxHp), fmt(state, sc.baseAtk ?? eStats.attack)),
+      ePair(`Cell #${u4.rift.cell}/${sc.cellCount || drops.gridSize * drops.gridSize} Progress`, `×${(sc.cellMult || 1).toFixed(3)}`, '×1.00'),
+    ];
+    if (eStats.isBoss) {
+      const bossLbl = eStats.superBoss ? `Super-Boss (${eStats.superBoss.name})` : `Zone Boss (${eStats.archetype?.name || 'Boss'})`;
+      eRows.push(
+        ePair(
+          `${bossLbl} Base × Arch`,
+          `×${fmt(state, (sc.bossBaseHpMult || 1) * (sc.bossArchHpMult || 1), 2)}`,
+          `×${fmt(state, sc.bossAtkFactor || 1, 2)}`,
+          'warn'
+        )
+      );
+      if ((sc.bossZoneHpScale || 1) > 1.0001) {
+        const rampLbl = eStats.superBoss ? `Super-Boss Zone Ramp (Z${u4.rift.zone})` : `Boss Zone Ramp (Z${u4.rift.zone})`;
+        eRows.push(ePair(rampLbl, `×${fmt(state, sc.bossZoneHpScale, 2)}`, '×1.00', 'warn'));
+      }
+    }
+    if ((sc.sectorHpMult || 1) !== 1 || (sc.sectorAtkMult || 1) !== 1) {
+      eRows.push(
+        ePair(
+          `Sector (${sc.sectorName || 'Core'})`,
+          `×${(sc.sectorHpMult || 1).toFixed(2)}`,
+          `×${(sc.sectorAtkMult || 1).toFixed(2)}`
+        )
+      );
+    }
+    if ((sc.chAtkMult || 1) > 1) {
+      eRows.push(ePair('Challenge (Apex Citadel)', '×1.00', `×${sc.chAtkMult.toFixed(2)}`, 'warn'));
+    }
+    eRows.push(
+      bdTotal('Final Enemy Max HP', `${fmt(state, eStats.maxHp)} HP`, 'warn'),
+      bdTotal('Final Enemy ATK', `${fmt(state, eStats.attack)} ATK`, 'warn'),
       `<div class="bd-group-hdr">ACTIVE BOSS &amp; SUPER-BOSS MECHANICS</div>`,
       bdRow('Current Zone Grid', `Citadel Z${u4.rift.zone} (${drops.gridSize}×${drops.gridSize})`),
-      bdRow(`Z${u4.rift.zone} Boss Archetype(s)`, (bt.archetypes?.length ? bt.archetypes.join(' + ') : bt.name) || 'Standard', 'warn'),
-    ];
+      bdRow(`Z${u4.rift.zone} Boss Archetype(s)`, (bt.archetypes?.length ? bt.archetypes.join(' + ') : bt.name) || 'Standard', 'warn')
+    );
     if ((bt.reflectPct || 0) > 0) eRows.push(bdRow('Mirror Reflect', `${Math.round(bt.reflectPct * 100)}% reflected to Squad`, 'warn'));
     if ((bt.rampPerHit || 0) > 0) eRows.push(bdRow('Ramping Fury', `+${Math.round(bt.rampPerHit * 100)}% ATK per hit`, 'warn'));
     if ((bt.gravityDrainPct || 0) > 0) eRows.push(bdRow('Gravity Drain', `${Math.round(bt.gravityDrainPct * 100)}% Squad Max HP / hit`, 'warn'));
     if ((bt.armorMeltPerHit || 0) > 0) eRows.push(bdRow('Armor Melt', `-${Math.round(bt.armorMeltPerHit * 100)}% Mitigation / hit`, 'warn'));
     if ((bt.barrierPct || 0) > 0) eRows.push(bdRow('Periodic Barrier', `${Math.round(bt.barrierPct * 100)}% Max HP every ${bt.barrierPeriod} hits`, 'warn'));
     if ((bt.burstMult || 1) > 1) eRows.push(bdRow('Executioner Burst', `${bt.burstMult}× ATK every ${bt.burstPeriod} hits`, 'warn'));
-    eRows.push(
-      bdTotal('Final Enemy Max HP', `${fmt(state, eStats.maxHp)} HP`, 'warn'),
-      bdTotal('Final Enemy ATK', `${fmt(state, eStats.attack)} ATK`, 'warn')
-    );
     eHost.innerHTML = eRows.join('');
   }
 
@@ -2921,12 +2955,14 @@ export function renderU4CombatBreakdown(state) {
     const bossXpClaimed = Boolean(u4.rift.bossClearedZonesRun?.[u4.rift.zone]);
     const lRows = [
       `<div class="bd-group-hdr">VOID DUST DROPS (Z${u4.rift.zone})</div>`,
+      bdRow(`Base Zone ${u4.rift.zone} Dust`, `${fmt(state, drops.baseDust ?? 0, 1)} Dust`),
       ...dustArr.map((f) => bdRow(f.label, `×${fmt(state, f.value, 2)}`)),
       bdRow(`Sector / Stance (${sector.name} · ${stance.name})`, `×${((sector.lootMult || 1) * (stance.lootMult || 1)).toFixed(2)}`),
       bdTotal('Expected Void Dust / Kill', `${fmt(state, drops.dustTotal, 0)} Dust`, 'accent'),
       `<div class="bd-group-hdr">ZONE BOSS AXIOM SHARDS</div>`,
       ...(shardsUnlocked
         ? [
+            bdRow(`Base Zone ${u4.rift.zone} Shards`, `${fmt(state, drops.baseShards ?? 0, 1)} Shards`),
             ...shardArr.map((f) => bdRow(f.label, `×${fmt(state, f.value, 2)}`)),
             bdTotal(`Z${u4.rift.zone} Boss Banked Shards`, `+${fmt(state, drops.shardTotal, 0)} Shards`, 'accent'),
           ]

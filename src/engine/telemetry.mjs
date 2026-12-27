@@ -107,8 +107,42 @@ export const TELEMETRY_LAYERS = {
   ],
 };
 
+export const TELEMETRY_XP_LAYERS = {
+  2: {
+    key: 'xp_u2',
+    label: 'Astral Sentinel XP',
+    shortLabel: 'Sentinel XP',
+    subLabel: 'Zones',
+    subSingular: 'Zone',
+    stepMetricLabel: 'Time / Zone',
+    tierIndex: 0,
+  },
+  3: {
+    key: 'xp_u3',
+    label: 'Sovereign Warden XP',
+    shortLabel: 'Warden XP',
+    subLabel: 'Zones',
+    subSingular: 'Zone',
+    stepMetricLabel: 'Time / Zone',
+    tierIndex: 0,
+  },
+  4: {
+    key: 'xp_u4',
+    label: 'Axiom Warden XP',
+    shortLabel: 'Warden XP',
+    subLabel: 'Zones',
+    subSingular: 'Zone',
+    stepMetricLabel: 'Time / Zone',
+    tierIndex: 0,
+  },
+};
+
 function normU(u) {
   return u === 4 ? 4 : u === 3 ? 3 : u === 2 ? 2 : 1;
+}
+
+export function getXpLayerMeta(u) {
+  return TELEMETRY_XP_LAYERS[normU(u)] || null;
 }
 
 export function getLayerIndex(u, layerKey) {
@@ -160,6 +194,10 @@ export function createInitialTelemetry() {
       currentCycles[l.key] = createEmptyCycle();
       pastCycles[l.key] = [];
     }
+  }
+  for (const xpMeta of Object.values(TELEMETRY_XP_LAYERS)) {
+    currentCycles[xpMeta.key] = createEmptyCycle();
+    pastCycles[xpMeta.key] = [];
   }
   return {
     currentCycles,
@@ -238,6 +276,14 @@ function ensureTelemetryShape(state) {
       }
     }
   }
+  for (const xpMeta of Object.values(TELEMETRY_XP_LAYERS)) {
+    if (!state.telemetry.currentCycles[xpMeta.key]) {
+      state.telemetry.currentCycles[xpMeta.key] = createEmptyCycle();
+    }
+    if (!Array.isArray(state.telemetry.pastCycles[xpMeta.key])) {
+      state.telemetry.pastCycles[xpMeta.key] = [];
+    }
+  }
   return state.telemetry;
 }
 
@@ -293,11 +339,15 @@ export function resetRunTelemetry(state) {
   for (const l of TELEMETRY_LAYERS[u]) {
     tel.currentCycles[l.key] = createEmptyCycle();
   }
+  const xpMeta = getXpLayerMeta(u);
+  if (xpMeta) {
+    tel.currentCycles[xpMeta.key] = createEmptyCycle();
+  }
 }
 
 /**
- * Advances `cycleSec += dt` on every prestige layer in the active Continuum.
- * Called inside `tick()`, `tickU2()`, and offline progress stepping.
+ * Advances `cycleSec += dt` on every prestige layer (and per-reset XP cycle) in the active Continuum.
+ * Called inside `tick()`, `tickU2()`, `tickU3()`, `tickU4()`, and offline progress stepping.
  */
 export function tickTelemetryCycles(state, dt) {
   if (!state || !Number.isFinite(dt) || dt <= 0) return;
@@ -306,11 +356,15 @@ export function tickTelemetryCycles(state, dt) {
   for (const l of TELEMETRY_LAYERS[u]) {
     tel.currentCycles[l.key].cycleSec += dt;
   }
+  const xpMeta = getXpLayerMeta(u);
+  if (xpMeta) {
+    tel.currentCycles[xpMeta.key].cycleSec += dt;
+  }
 }
 
 /**
- * Records a newly cleared Zone across all prestige layers of the active Continuum:
- *  - Layer 1: sets subCount = clearedZone, deduplicated by zone (Relic Nebula loops ignored!)
+ * Records a newly cleared Zone across all prestige layers (and per-reset XP cycle) of the active Continuum:
+ *  - Layer 1 & XP cycle: sets subCount = clearedZone, deduplicated by zone (Relic Nebula loops ignored!)
  *  - Layer 2+: appends progress point within the current sub-run, updates maxZone & peakPerHr
  */
 export function recordZoneClear(state, clearedZone, snapshotOrRunSec) {
@@ -333,6 +387,7 @@ export function recordZoneClear(state, clearedZone, snapshotOrRunSec) {
     : layers.map((l) => (l.key === snap.layer ? roundCompact(snap.pendingPrestige) : 0));
 
   let recordedAny = false;
+  const snapRunSec = Math.max(0, Number(snap.runSec) || 0);
 
   for (let i = 0; i < layers.length; i++) {
     const meta = layers[i];
@@ -341,7 +396,6 @@ export function recordZoneClear(state, clearedZone, snapshotOrRunSec) {
     if (z <= cyc.lastSubZone) continue;
 
     // Fallback sync if caller invoked recordZoneClear in a unit test without ticking cycleSec
-    const snapRunSec = Math.max(0, Number(snap.runSec) || 0);
     if (cyc.cycleSec === 0 && snapRunSec > 0) {
       cyc.cycleSec = snapRunSec;
     }
@@ -366,6 +420,41 @@ export function recordZoneClear(state, clearedZone, snapshotOrRunSec) {
     recordedAny = true;
   }
 
+  // Per-reset Sentinel / Warden XP telemetry (U2, U3, U4)
+  const xpMeta = getXpLayerMeta(u);
+  if (xpMeta) {
+    const xpCyc = tel.currentCycles[xpMeta.key];
+    if (z > xpCyc.lastSubZone) {
+      if (xpCyc.cycleSec === 0 && snapRunSec > 0) {
+        xpCyc.cycleSec = snapRunSec;
+      }
+      xpCyc.lastSubZone = z;
+      if (z > xpCyc.maxZone) xpCyc.maxZone = z;
+      xpCyc.subCount = z;
+
+      const rawRunXp =
+        snap.runXp !== undefined
+          ? snap.runXp
+          : u === 2
+          ? state.u2?.sentinel?.runXp
+          : u === 3
+          ? state.u3?.warden?.runXp
+          : state.u4?.warden?.runXp;
+      const xpVal = roundCompact(rawRunXp);
+      const sec = Math.max(0, Math.round(xpCyc.cycleSec * 10) / 10);
+      if (sec >= 10 && xpVal > 0) {
+        const perHr = roundCompact(xpVal / (sec / 3600));
+        if (perHr > xpCyc.peakPerHr) xpCyc.peakPerHr = perHr;
+      }
+
+      xpCyc.points.push([sec, xpCyc.subCount, z, xpVal, aether, dust, 0]);
+      if (xpCyc.points.length > TELEMETRY_MAX_CYCLE_POINTS) {
+        xpCyc.points = thinCyclePoints(xpCyc.points);
+      }
+      recordedAny = true;
+    }
+  }
+
   return recordedAny;
 }
 
@@ -374,8 +463,12 @@ export function recordZoneClear(state, clearedZone, snapshotOrRunSec) {
  * resets `layer` and all lower layers (`tierIndex <= targetIdx`),
  * resets `lastSubZone = 0` on all higher layers, and on `L + 1` increments
  * `subCount += 1` + appends an `isSubReset = 1` marker point!
+ * For U2/U3/U4, also archives & resets the per-reset Sentinel/Warden XP cycle on ANY prestige reset.
  */
-export function recordPrestigeRun(state, { universe, layer, runSec, maxZone, reward, pendingByLayer, aether, dustOrRelics }) {
+export function recordPrestigeRun(
+  state,
+  { universe, layer, runSec, maxZone, reward, pendingByLayer, aether, dustOrRelics, runXp }
+) {
   if (!state) return;
   const tel = ensureTelemetryShape(state);
   const u = normU(universe || state.universe);
@@ -406,6 +499,42 @@ export function recordPrestigeRun(state, { universe, layer, runSec, maxZone, rew
   });
   if (list.length > TELEMETRY_MAX_PAST_CYCLES) {
     list.splice(0, list.length - TELEMETRY_MAX_PAST_CYCLES);
+  }
+
+  // Archive & reset per-reset Sentinel / Warden XP cycle on ANY prestige in U2/U3/U4
+  const xpMeta = getXpLayerMeta(u);
+  if (xpMeta) {
+    const xpCyc = tel.currentCycles[xpMeta.key];
+    const xpSec = Math.max(1, Math.round(xpCyc.cycleSec || Number(runSec) || 1));
+    const xpMaxZ = Math.max(xpCyc.maxZone, Math.floor(Number(maxZone) || 0));
+    const rawRunXp =
+      runXp !== undefined
+        ? runXp
+        : u === 2
+        ? state.u2?.sentinel?.runXp
+        : u === 3
+        ? state.u3?.warden?.runXp
+        : state.u4?.warden?.runXp;
+    const xpRew = Math.max(0, Number(rawRunXp) || 0);
+    const xpPerHr = xpRew > 0 ? roundCompact(xpRew / (xpSec / 3600)) : 0;
+    const xpList = tel.pastCycles[xpMeta.key];
+    const prevXpId = xpList.length > 0 ? xpList[xpList.length - 1].id || xpList.length : 0;
+    xpList.push({
+      id: prevXpId + 1,
+      u,
+      layer: xpMeta.key,
+      cycleSec: xpSec,
+      subCount: xpCyc.subCount,
+      maxZone: xpMaxZ,
+      reward: roundCompact(xpRew),
+      perHr: xpPerHr,
+      at: Date.now(),
+      points: xpCyc.points.slice(),
+    });
+    if (xpList.length > TELEMETRY_MAX_PAST_CYCLES) {
+      xpList.splice(0, xpList.length - TELEMETRY_MAX_PAST_CYCLES);
+    }
+    tel.currentCycles[xpMeta.key] = createEmptyCycle();
   }
 
   // Reset this layer and all lower layers

@@ -133,6 +133,7 @@ export function createInitialU4State() {
       level: 0,
       xp: 0,
       totalXp: 0,
+      runXp: 0,
       discipline: 'vanguard_marshal',
     },
 
@@ -381,6 +382,7 @@ function awardU4WardenXp(state, xpGain) {
   if (!u4 || !Number.isFinite(xpGain) || xpGain <= 0) return;
   u4.warden.xp += xpGain;
   u4.warden.totalXp += xpGain;
+  u4.warden.runXp = (u4.warden.runXp || 0) + xpGain;
   let guard = 0;
   while (guard < 50) {
     const needed = getU4WardenXpRequired(u4.warden.level);
@@ -1014,19 +1016,18 @@ export function getU4EnemyStats(state, zone = null, cell = null) {
 
   const bossZoneScale = Math.pow(U4_BALANCE.bossHpZoneGrowth || 1.0, Math.max(0, z - 25));
   const superBossZoneScale = Math.pow(U4_BALANCE.superBossHpZoneGrowth || 1.0, Math.max(0, z - 40));
-  const bossHpFactor = superBoss
-    ? U4_BALANCE.superBossHpMult * superBoss.hpMult * superBossZoneScale
-    : isBoss
-    ? U4_BALANCE.bossHpMult * (archetype?.hpMult || 1.0) * bossZoneScale
-    : 1.0;
-  const bossAtkFactor = superBoss
-    ? U4_BALANCE.superBossAtkMult * superBoss.atkMult
-    : isBoss
-    ? U4_BALANCE.bossAtkMult * (archetype?.atkMult || 1.0)
-    : 1.0;
-  const chAtkMult = activeCh === 'c_apex_citadel' ? 1.8 : 1.0;
+  const bossBaseHpMult = superBoss ? U4_BALANCE.superBossHpMult : isBoss ? U4_BALANCE.bossHpMult : 1.0;
+  const bossArchHpMult = superBoss ? superBoss.hpMult : isBoss ? (archetype?.hpMult || 1.0) : 1.0;
+  const bossZoneHpScale = superBoss ? superBossZoneScale : isBoss ? bossZoneScale : 1.0;
+  const bossHpFactor = bossBaseHpMult * bossArchHpMult * bossZoneHpScale;
 
-  const maxHp = baseHp * (1 + (c - 1) * 0.025) * bossHpFactor * sector.hpMult;
+  const bossBaseAtkMult = superBoss ? U4_BALANCE.superBossAtkMult : isBoss ? U4_BALANCE.bossAtkMult : 1.0;
+  const bossArchAtkMult = superBoss ? superBoss.atkMult : isBoss ? (archetype?.atkMult || 1.0) : 1.0;
+  const bossAtkFactor = bossBaseAtkMult * bossArchAtkMult;
+  const chAtkMult = activeCh === 'c_apex_citadel' ? 1.8 : 1.0;
+  const cellMult = 1 + (c - 1) * 0.025;
+
+  const maxHp = baseHp * cellMult * bossHpFactor * sector.hpMult;
   const attack = baseAtk * bossAtkFactor * chAtkMult * sector.atkMult;
 
   return {
@@ -1044,6 +1045,25 @@ export function getU4EnemyStats(state, zone = null, cell = null) {
     barrierPct,
     burstPeriod,
     burstMult,
+    scaling: {
+      zone: z,
+      cell: c,
+      cellCount,
+      baseHp,
+      baseAtk,
+      cellMult,
+      bossBaseHpMult,
+      bossArchHpMult,
+      bossZoneHpScale,
+      bossHpFactor,
+      bossBaseAtkMult,
+      bossArchAtkMult,
+      bossAtkFactor,
+      sectorName: sector.name,
+      sectorHpMult: sector.hpMult,
+      sectorAtkMult: sector.atkMult,
+      chAtkMult,
+    },
   };
 }
 
@@ -1069,13 +1089,19 @@ export function getU4DropBreakdown(state, mults = null) {
   const stance = RIFT_STANCES.find((st) => st.id === u4.rift.stance) || RIFT_STANCES[0];
   const baseDust = U4_BALANCE.dustBase * Math.pow(U4_BALANCE.dustZoneGrowth, Math.max(0, z - 1));
   const dustTotal = Math.max(1, Math.floor(baseDust * m.dustMult * (sector.lootMult || 1) * (stance.lootMult || 1)));
+  const baseShards =
+    z >= U4_BALANCE.shardStartZone
+      ? U4_BALANCE.shardBase * Math.pow(U4_BALANCE.shardZoneGrowth, z - U4_BALANCE.shardStartZone)
+      : 0;
   const shardTotal = getU4ZoneShardReward(state, z, m);
   const bossStats = getU4EnemyStats(state, z, getU4ZoneCellCount(z));
 
   return {
     zone: z,
     gridSize: getU4ZoneGridSize(z),
+    baseDust,
     dustTotal,
+    baseShards,
     shardTotal,
     wardenXpTotal: getU4WardenBossXp(state, z, m),
     bossTraits: {
@@ -1203,6 +1229,7 @@ function creditU4ZoneClear(state, clearedZone, mults) {
     pendingByLayer: [u4.realignment.bankedShards || 0],
     aether: u4.aether || 0,
     dustOrRelics: u4.dust || 0,
+    runXp: u4.warden.runXp || 0,
   });
 }
 
@@ -1422,6 +1449,7 @@ export function resetU4RunState(state) {
   u4.rift.bossClearedZonesRun = {};
   u4.rift.clearedRowsRun = {};
   u4.rift.overkilledCells = [];
+  if (u4.warden) u4.warden.runXp = 0;
   const es = getU4EnemyStats(state);
   u4.rift.enemyMaxHp = es.maxHp;
   u4.rift.enemyHp = es.maxHp;
@@ -1440,6 +1468,7 @@ export function doAxiomRealignment(state) {
     pendingByLayer: [gained],
     aether: u4.aether || 0,
     dustOrRelics: u4.dust || 0,
+    runXp: u4.warden.runXp || 0,
   });
   u4.realignment.shards += gained;
   u4.realignment.totalShards += gained;

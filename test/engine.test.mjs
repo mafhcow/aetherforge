@@ -99,6 +99,7 @@ import {
   getUnlockedTelemetryLayers,
   getPrestigeMetricForLayer,
   getCycleMetricForLayer,
+  getXpCycleMetric,
   TELEMETRY_LAYERS,
   TELEMETRY_MAX_CYCLE_POINTS,
   TELEMETRY_MAX_PAST_CYCLES,
@@ -4178,4 +4179,86 @@ test('U4 Wiki Blueprint Quality Gate: 0 off-rim anchors, 0 row-0 inverters, 0 de
     }
   }
 });
+
+test('Warden & Sentinel XP Per-Reset Telemetry (U2 any prestige, U3 Ascension, U4 Realignment) + Per Hr / Cumulative', () => {
+  // 1. U1 has no Sentinel/Warden XP cycle
+  const u1 = createInitialState();
+  assert.equal(getXpCycleMetric(u1), null);
+  assert.equal(u1.settings.graphRateMode, 'hr');
+
+  // 2. U2 Sentinel XP archives & resets on ANY prestige (Void Collapse, Astral Fracture, Singularity Reckoning)
+  const u2 = createInitialState();
+  switchContinuum(u2, 2);
+  u2.u2.sentinel.runXp = 3600;
+  tickTelemetryCycles(u2, 3600);
+  recordZoneClear(u2, 10, { universe: 2, layer: 'void_shards', runSec: 3600, pendingByLayer: [50, 0, 0], runXp: 3600 });
+  const u2Metric = getXpCycleMetric(u2);
+  assert.equal(u2Metric.layer, 'xp_u2');
+  assert.equal(u2Metric.shortLabel, 'Sentinel XP');
+  assert.equal(u2Metric.pending, 3600);
+  assert.equal(Math.round(u2Metric.perHr), 3600);
+
+  // Extract both Per Hr and Cumulative across both Time and Zones X-axes
+  const hrTime = extractCycleSeries(u2Metric.currentCycle, 'prestige_hr', 'time', true);
+  const cumSub = extractCycleSeries(u2Metric.currentCycle, 'prestige', 'sub', true);
+  assert.equal(hrTime.length, 1);
+  assert.equal(hrTime[0].x, 60); // 3600s = 60 min
+  assert.equal(Math.round(hrTime[0].y), 3600);
+  assert.equal(cumSub[0].x, 10); // Zone 10
+  assert.equal(cumSub[0].y, 3600);
+
+  // Void Collapse archives XP cycle #1
+  recordPrestigeRun(u2, { universe: 2, layer: 'void_shards', runSec: 3600, maxZone: 10, reward: 50, pendingByLayer: [50, 0, 0], runXp: 3600 });
+  assert.equal(u2.telemetry.pastCycles.xp_u2.length, 1);
+  assert.equal(u2.telemetry.pastCycles.xp_u2[0].reward, 3600);
+  assert.equal(u2.telemetry.currentCycles.xp_u2.points.length, 0);
+
+  // Astral Fracture archives XP cycle #2
+  u2.u2.sentinel.runXp = 7200;
+  tickTelemetryCycles(u2, 1800);
+  recordZoneClear(u2, 50, { universe: 2, layer: 'prisms', runSec: 1800, pendingByLayer: [100, 10, 0], runXp: 7200 });
+  recordPrestigeRun(u2, { universe: 2, layer: 'prisms', runSec: 1800, maxZone: 50, reward: 10, pendingByLayer: [100, 10, 0], runXp: 7200 });
+  assert.equal(u2.telemetry.pastCycles.xp_u2.length, 2);
+  assert.equal(u2.telemetry.pastCycles.xp_u2[1].reward, 7200);
+  assert.equal(Math.round(u2.telemetry.pastCycles.xp_u2[1].perHr), 14400);
+
+  // Singularity Reckoning archives XP cycle #3
+  u2.u2.sentinel.runXp = 18000;
+  tickTelemetryCycles(u2, 3600);
+  recordZoneClear(u2, 120, { universe: 2, layer: 'pearls', runSec: 3600, pendingByLayer: [500, 50, 5], runXp: 18000 });
+  recordPrestigeRun(u2, { universe: 2, layer: 'pearls', runSec: 3600, maxZone: 120, reward: 5, pendingByLayer: [500, 50, 5], runXp: 18000 });
+  assert.equal(u2.telemetry.pastCycles.xp_u2.length, 3);
+  assert.equal(u2.telemetry.pastCycles.xp_u2[2].reward, 18000);
+  assert.equal(u2.telemetry.currentCycles.xp_u2.points.length, 0);
+
+  // 3. U3 Sovereign Warden XP archives & resets on Sovereign Ascension
+  const u3 = createInitialState();
+  switchContinuum(u3, 3);
+  u3.u3.warden.runXp = 5400;
+  tickTelemetryCycles(u3, 1800);
+  recordZoneClear(u3, 25, { universe: 3, layer: 'echoes', runSec: 1800, pendingByLayer: [20], runXp: 5400 });
+  assert.equal(getXpCycleMetric(u3).layer, 'xp_u3');
+  assert.equal(Math.round(getXpCycleMetric(u3).perHr), 10800);
+  recordPrestigeRun(u3, { universe: 3, layer: 'echoes', runSec: 1800, maxZone: 25, reward: 20, pendingByLayer: [20], runXp: 5400 });
+  assert.equal(u3.telemetry.pastCycles.xp_u3.length, 1);
+  assert.equal(u3.telemetry.pastCycles.xp_u3[0].reward, 5400);
+
+  // 4. U4 Axiom Warden XP + U4 getCycleMetricForLayer resolves axiom_shards properly
+  const u4 = createInitialState();
+  switchContinuum(u4, 4);
+  u4.u4.warden.runXp = 9000;
+  u4.u4.realignment.bankedShards = 120;
+  tickTelemetryCycles(u4, 3600);
+  recordZoneClear(u4, 30, { universe: 4, layer: 'axiom_shards', runSec: 3600, pendingByLayer: [120], runXp: 9000 });
+  const u4PrestigeMetric = getCycleMetricForLayer(u4, 'auto');
+  assert.equal(u4PrestigeMetric.layer, 'axiom_shards');
+  assert.equal(u4PrestigeMetric.label, 'Axiom Shards');
+  const u4XpMetric = getXpCycleMetric(u4);
+  assert.equal(u4XpMetric.layer, 'xp_u4');
+  assert.equal(u4XpMetric.pending, 9000);
+  recordPrestigeRun(u4, { universe: 4, layer: 'axiom_shards', runSec: 3600, maxZone: 30, reward: 120, pendingByLayer: [120], runXp: 9000 });
+  assert.equal(u4.telemetry.pastCycles.xp_u4.length, 1);
+  assert.equal(u4.telemetry.pastCycles.xp_u4[0].reward, 9000);
+});
+
 

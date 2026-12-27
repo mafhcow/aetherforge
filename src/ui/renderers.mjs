@@ -65,6 +65,7 @@ import {
   chooseAxisScale,
   getUnlockedTelemetryLayers,
   getCycleMetricForLayer,
+  getXpCycleMetric,
   extractCycleSeries,
   getRelicDropBreakdown,
 } from '../engine/engine.mjs';
@@ -2798,25 +2799,36 @@ export function renderStatsAnalytics(state) {
   const svg = $('stats-graph-svg');
   if (!svg) return;
 
-  const metric = state.settings?.graphMetric || 'prestige_hr';
+  const rawMetric = state.settings?.graphMetric || 'prestige_hr';
+  const hasXp = state.universe === 2 || state.universe === 3 || state.universe === 4;
+  let baseMetric = rawMetric === 'prestige_hr' ? 'prestige' : rawMetric;
+  if (baseMetric === 'warden_xp' && !hasXp) baseMetric = 'prestige';
+  const isWardenXp = baseMetric === 'warden_xp';
+  const isRateMetric = baseMetric === 'prestige' || isWardenXp;
+  const rateMode = state.settings?.graphRateMode === 'cum' ? 'cum' : 'hr';
+  const seriesMetric = isRateMetric ? (rateMode === 'cum' ? 'prestige' : 'prestige_hr') : baseMetric;
+
   const scaleMode = state.settings?.graphScale || 'auto';
   const compareMode = state.settings?.graphCompare || 'prev_best';
   const xAxis = state.settings?.graphXAxis === 'sub' ? 'sub' : 'time';
   const isU2 = state.universe === 2;
+  const isU3 = state.universe === 3;
+  const isU4 = state.universe === 4;
 
-  // 0. Unlocked Prestige Layer Selector (persistent DOM, shown when 2+ layers unlocked)
+  // 0. Unlocked Prestige Layer Selector (persistent DOM, shown when 2+ layers unlocked and not viewing Warden/Sentinel XP)
   const unlockedLayers = getUnlockedTelemetryLayers(state);
   const reqLayer = state.settings?.graphLayer || 'auto';
   const activeLayerObj =
     reqLayer !== 'auto'
       ? unlockedLayers.find((l) => l.key === reqLayer) || unlockedLayers[unlockedLayers.length - 1]
       : unlockedLayers[unlockedLayers.length - 1];
-  const activeLayer = activeLayerObj?.key || (state.universe === 3 ? 'echoes' : isU2 ? 'void_shards' : 'shards');
+  const activeLayer =
+    activeLayerObj?.key || (isU4 ? 'axiom_shards' : isU3 ? 'echoes' : isU2 ? 'void_shards' : 'shards');
 
   const layerRow = $('stats-layer-row');
   const layerGroup = $('stats-layer-group');
   if (layerRow && layerGroup) {
-    layerRow.classList.toggle('hidden', unlockedLayers.length <= 1);
+    layerRow.classList.toggle('hidden', isWardenXp || unlockedLayers.length <= 1);
     const lSig = unlockedLayers.map((l) => l.key).join(',');
     if (lSig !== lastAnalyticsLayerKeySig) {
       lastAnalyticsLayerKeySig = lSig;
@@ -2835,8 +2847,8 @@ export function renderStatsAnalytics(state) {
     }
   }
 
-  // 1. Unified Per-Layer Cycle Metrics & Live KPI Pills
-  const cm = getCycleMetricForLayer(state, activeLayer);
+  // 1. Unified Per-Layer (or Per-Reset XP) Cycle Metrics & Live KPI Pills
+  const cm = (isWardenXp ? getXpCycleMetric(state) : null) || getCycleMetricForLayer(state, activeLayer);
   const isLayer1 = (cm.tierIndex || 0) === 0;
   const curCycle = cm.currentCycle || { cycleSec: 0, subCount: 0, maxZone: 0, peakPerHr: 0, points: [] };
   const pastCycles = Array.isArray(cm.pastCycles) ? cm.pastCycles : [];
@@ -2848,7 +2860,7 @@ export function renderStatsAnalytics(state) {
     $('kpi-cur-rate').closest('.kpi-pill'),
     `Current ${cm.label} Cycle`,
     `Cycle elapsed: ${formatDuration(cm.cycleSec || 0)} · ${cm.subCount || 0} ${cm.subLabel} · Max Z${cm.maxZone || 0}.`,
-    `Pending: +${fmt(state, cm.pending || 0, 0)} (${fmt(state, cm.perHr || 0, 1)}/hr)`
+    `${isWardenXp ? 'Earned this reset' : 'Pending'}: +${fmt(state, cm.pending || 0, 0)} (${fmt(state, cm.perHr || 0, 1)}/hr)`
   );
   $('kpi-peak-rate-label').textContent = `Peak This Cycle`;
   $('kpi-peak-rate').textContent = `${fmt(state, peakRate, 1)}/hr`;
@@ -2878,16 +2890,35 @@ export function renderStatsAnalytics(state) {
     );
   } else {
     bestEl.textContent = '—';
-    setTip(bestEl.closest('.kpi-pill'), `Best ${cm.label} Cycle (Last 20)`, `Complete a ${cm.label} prestige to archive its cycle curve.`);
+    setTip(
+      bestEl.closest('.kpi-pill'),
+      `Best ${cm.label} Cycle (Last 20)`,
+      isWardenXp
+        ? `Complete any prestige reset to archive its ${cm.shortLabel} curve.`
+        : `Complete a ${cm.label} prestige to archive its cycle curve.`
+    );
   }
 
   // 2. Toggle active pills & contextual labels (persistent DOM)
   for (const btn of document.querySelectorAll('#stats-metric-group [data-graph-metric]')) {
-    btn.classList.toggle('active', btn.dataset.graphMetric === metric);
-    if (btn.dataset.graphMetric === 'dust') {
-      btn.textContent = isU2 ? 'Void Dust' : 'Relic Shards';
-    } else if (btn.dataset.graphMetric === 'zone_time') {
+    const mKey = btn.dataset.graphMetric;
+    if (mKey === 'warden_xp') {
+      btn.classList.toggle('hidden', !hasXp);
+      btn.textContent = isU2 ? 'Sentinel XP' : 'Warden XP';
+    } else if (mKey === 'dust') {
+      btn.textContent = isU2 ? 'Void Dust' : isU3 ? 'Sovereign Dust' : isU4 ? 'Axiom Dust' : 'Relic Shards';
+    } else if (mKey === 'zone_time') {
       btn.textContent = cm.stepMetricLabel || 'Time / Zone';
+    }
+    btn.classList.toggle('active', mKey === baseMetric);
+  }
+  const yAxisBar = $('stats-yaxis-bar');
+  if (yAxisBar) yAxisBar.classList.toggle('hidden', !isRateMetric);
+  const rateGroup = $('stats-rate-group');
+  if (rateGroup) {
+    rateGroup.classList.toggle('hidden', !isRateMetric);
+    for (const btn of rateGroup.querySelectorAll('[data-graph-rate]')) {
+      btn.classList.toggle('active', btn.dataset.graphRate === rateMode);
     }
   }
   for (const btn of document.querySelectorAll('#stats-scale-group [data-graph-scale]')) {
@@ -2915,11 +2946,12 @@ export function renderStatsAnalytics(state) {
   const lastPastC = pastCycles.length > 0 ? pastCycles[pastCycles.length - 1] : null;
   const sig = [
     state.universe,
-    metric,
+    baseMetric,
+    rateMode,
     scaleMode,
     compareMode,
     xAxis,
-    activeLayer,
+    isWardenXp ? cm.layer : activeLayer,
     state.settings?.notation || 'standard',
     curPtsArr.length,
     curCycle.subCount || 0,
@@ -2946,7 +2978,7 @@ export function renderStatsAnalytics(state) {
         width: 1.8,
         opacity: 0.85,
         isCurrent: false,
-        pts: extractCycleSeries(bestCycle, metric, xAxis, isLayer1),
+        pts: extractCycleSeries(bestCycle, seriesMetric, xAxis, isLayer1),
       });
     }
     if (prev && Array.isArray(prev.points) && prev.points.length > 0) {
@@ -2958,7 +2990,7 @@ export function renderStatsAnalytics(state) {
         width: 1.9,
         opacity: 0.85,
         isCurrent: false,
-        pts: extractCycleSeries(prev, metric, xAxis, isLayer1),
+        pts: extractCycleSeries(prev, seriesMetric, xAxis, isLayer1),
       });
     }
   } else if (compareMode === 'last5') {
@@ -2975,11 +3007,11 @@ export function renderStatsAnalytics(state) {
         width: 1.7,
         opacity: 0.5 + (i / Math.max(1, recent.length)) * 0.35,
         isCurrent: false,
-        pts: extractCycleSeries(c, metric, xAxis, isLayer1),
+        pts: extractCycleSeries(c, seriesMetric, xAxis, isLayer1),
       });
     }
   }
-  const curSeries = extractCycleSeries(curCycle, metric, xAxis, isLayer1);
+  const curSeries = extractCycleSeries(curCycle, seriesMetric, xAxis, isLayer1);
   curves.push({
     label: 'Current Cycle',
     color: curColor,
@@ -3029,7 +3061,7 @@ export function renderStatsAnalytics(state) {
     }
   }
 
-  const unit = metric === 'zone_time' || metric === 'step_time' ? 'sec' : metric === 'cum_time' || metric === 'total_time' ? 'min' : 'num';
+  const unit = seriesMetric === 'zone_time' || seriesMetric === 'step_time' ? 'sec' : seriesMetric === 'cum_time' || seriesMetric === 'total_time' ? 'min' : 'num';
   const effScale = chooseAxisScale(allY, scaleMode);
   const scaleBadge = $('stats-scale-badge');
   if (scaleBadge) {
@@ -3091,12 +3123,12 @@ export function renderStatsAnalytics(state) {
   }
 
   const metricName =
-    metric === 'prestige_hr' ? `${cm.shortLabel || cm.label}/hr` :
-    metric === 'prestige' ? cm.label :
-    metric === 'zone_time' || metric === 'step_time' ? (cm.stepMetricLabel || 'Time / Zone') :
-    metric === 'cum_time' || metric === 'total_time' ? 'Cycle Time' :
-    metric === 'aether' ? 'Run Aether' :
-    isU2 ? 'Void Dust' : 'Relic Shards';
+    seriesMetric === 'prestige_hr' ? `${cm.shortLabel || cm.label}/hr` :
+    seriesMetric === 'prestige' ? cm.label :
+    seriesMetric === 'zone_time' || seriesMetric === 'step_time' ? (cm.stepMetricLabel || 'Time / Zone') :
+    seriesMetric === 'cum_time' || seriesMetric === 'total_time' ? 'Cycle Time' :
+    seriesMetric === 'aether' ? 'Run Aether' :
+    isU2 ? 'Void Dust' : isU3 ? 'Sovereign Dust' : isU4 ? 'Axiom Dust' : 'Relic Shards';
 
   const parts = [];
   parts.push(
@@ -3165,7 +3197,7 @@ export function renderStatsAnalytics(state) {
           ? pt.y >= 60 ? formatDuration(pt.y) : `${pt.y.toFixed(1)}s`
           : unit === 'min'
           ? formatDuration(pt.y * 60)
-          : metric === 'prestige_hr'
+          : seriesMetric === 'prestige_hr'
           ? `${fmt(state, pt.y, 1)}/hr`
           : fmt(state, pt.y, 2);
       const elapsedStr = formatDuration(pt.cycleSec || 0);
