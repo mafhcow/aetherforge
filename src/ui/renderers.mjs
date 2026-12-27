@@ -538,6 +538,7 @@ export function renderHeader(state, { lastSaveAt, lastSaveStorage, saveClash = n
   }
 
   const odBtn = $('btn-overdrive');
+  odBtn.disabled = false;
   const odLocked =
     state.challenges.active === 'shattered_time' || state.challenges.active === 'void_eclipse';
   const odUnavailable = odLocked || (!state.overdrive.active && state.overdrive.bankSeconds < 1);
@@ -2656,6 +2657,8 @@ export function renderCombatBreakdown(state) {
   );
   $('cb-enemy-rows').innerHTML = eRows.join('');
 
+  const lTitle = $('cb-loot-title');
+  if (lTitle) lTitle.textContent = 'Relic Shard Drop Multiplier';
   const dropBd = getRelicDropBreakdown(state, mults);
   $('cb-loot-rows').innerHTML = [
     `<div class="bd-group-hdr">RELIC SHARD DROP (${dropBd.isBoss ? `Z${dropBd.zone} BOSS` : `Z${dropBd.zone} CELL`})</div>`,

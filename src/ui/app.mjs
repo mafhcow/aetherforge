@@ -317,7 +317,8 @@ function boot() {
     state = loaded.state;
     lastSaveStorage = loaded.storage;
     const offline = applyOfflineProgress(state, Date.now());
-    if (offline.elapsedSec >= 10) {
+    const elapsedSec = offline.elapsedSec ?? offline.elapsed ?? 0;
+    if (elapsedSec >= 10) {
       showOfflineModal(offline);
     }
   } else {
@@ -423,11 +424,15 @@ function openSaveClashModal() {
 
 function showOfflineModal(report) {
   const fmt = (v) => formatNumber(v, state.settings.notation || 'standard');
+  const elapsedSec = report.elapsedSec ?? report.elapsed ?? 0;
   const lines = [
-    `You were away for <strong>${formatDuration(report.elapsedSec)}</strong>.`,
-    `Aether gathered: <strong>+${fmt(report.aetherGained)}</strong>`,
+    `You were away for <strong>${formatDuration(elapsedSec)}</strong>.`,
+    `Aether gathered: <strong>+${fmt(report.aetherGained || 0)}</strong>`,
   ];
-  if (report.zonesGained > 0) lines.push(`Rift Zones advanced: <strong>+${report.zonesGained}</strong>`);
+  if (report.dustGained > 0) lines.push(`Void Dust gathered: <strong>+${fmt(report.dustGained)}</strong>`);
+  if (report.essenceGained > 0) lines.push(`Vault Essence distilled: <strong>+${fmt(report.essenceGained)}</strong>`);
+  if (report.shardsBanked > 0) lines.push(`Axiom Shards banked: <strong>+${formatNumber(report.shardsBanked, state.settings.notation || 'standard', 0)}</strong>`);
+  if (report.zonesGained > 0) lines.push(`Zones advanced: <strong>+${report.zonesGained}</strong>`);
   if (report.overdriveGained > 0) lines.push(`Overdrive Bank charged: <strong>+${Math.floor(report.overdriveGained)}s</strong>`);
   $('offline-summary').innerHTML = lines.join('<br/>');
   $('offline-modal').classList.remove('hidden');
@@ -441,20 +446,31 @@ function switchTab(tab) {
   for (const p of document.querySelectorAll('.tab-panel')) {
     p.classList.toggle('active', p.id === `panel-${tab}`);
   }
-  const tutId =
-    tab === 'prestige'
-      ? prestigeSubTab
-      : tab === 'conduit'
-      ? 'u3_conduit'
-      : tab === 'astrolabe'
-      ? 'u3_astrolabe'
-      : tab === 'grid' && isU3()
-      ? 'u3_grid'
-      : tab === 'rift' && riftSubTab === 'incubators'
-      ? 'incubators'
-      : tab === 'rift' && riftSubTab === 'sentinel'
-      ? 'u2_sentinel'
-      : tab;
+  const tutId = isU4()
+    ? tab === 'prestige'
+      ? 'u4_realignment'
+      : tab === 'manifold'
+      ? 'u4_manifold'
+      : tab === 'vault'
+      ? 'u4_vault'
+      : tab === 'grid'
+      ? 'u4_grid'
+      : tab === 'rift'
+      ? 'first_u4'
+      : tab
+    : tab === 'prestige'
+    ? prestigeSubTab
+    : tab === 'conduit'
+    ? 'u3_conduit'
+    : tab === 'astrolabe'
+    ? 'u3_astrolabe'
+    : tab === 'grid' && isU3()
+    ? 'u3_grid'
+    : tab === 'rift' && riftSubTab === 'incubators'
+    ? 'incubators'
+    : tab === 'rift' && riftSubTab === 'sentinel'
+    ? 'u2_sentinel'
+    : tab;
   if (TUTORIALS[tutId] && !state.seenTutorials?.[tutId]) {
     queueTutorial(tutId);
   }
@@ -535,7 +551,13 @@ function dismissTutorial() {
 function checkTutorialTriggers() {
   const seen = state.seenTutorials || {};
   const checks =
-    state.universe === 3 && state.u3
+    state.universe === 4 && state.u4
+      ? [
+          ['first_u4', (state.u4.rift?.maxZoneAll || 1) >= 2],
+          ['u4_vault', (state.u4.rift?.maxZoneAll || 1) >= 10],
+          ['u4_realignment', canAxiomRealign(state) || (state.u4.realignment?.count || 0) > 0],
+        ]
+      : state.universe === 3 && state.u3
       ? [
           ['u3_exile', true],
           ['u3_grid', (state.u3.rift?.maxZoneAll || 1) >= 2],
@@ -825,6 +847,11 @@ function bindEvents() {
       flashElement($('btn-grid-copy-bp'));
       showToast(`Copied ${dim}×${dim} Circuit Blueprint!`, 'success');
     } catch {
+      const prefix = isU2() ? 'AFG2' : 'AFG1';
+      if ($('bp-modal-title')) $('bp-modal-title').textContent = '📋 Copy Circuit Blueprint';
+      if ($('bp-modal-desc')) $('bp-modal-desc').innerHTML = `Copy this <code>${prefix}:...</code> circuit blueprint string to share or back up your layout.`;
+      $('blueprint-textarea').placeholder = `${prefix}:...`;
+      if ($('btn-apply-blueprint')) $('btn-apply-blueprint').textContent = 'Apply Blueprint';
       const fb = $('blueprint-feedback');
       fb.classList.remove('error');
       fb.textContent = 'Blueprint ready — press Ctrl+C to copy.';
@@ -836,6 +863,11 @@ function bindEvents() {
 
   $('btn-grid-paste-bp').addEventListener('click', () => {
     blueprintModalMode = 'grid';
+    const prefix = isU2() ? 'AFG2' : 'AFG1';
+    if ($('bp-modal-title')) $('bp-modal-title').textContent = '📥 Paste Circuit Blueprint';
+    if ($('bp-modal-desc')) $('bp-modal-desc').innerHTML = `Paste a shareable <code>${prefix}:...</code> circuit blueprint string. Locked nodes or copies above your current cap are safely skipped.`;
+    $('blueprint-textarea').placeholder = `${prefix}:...`;
+    if ($('btn-apply-blueprint')) $('btn-apply-blueprint').textContent = 'Apply Blueprint';
     const fb = $('blueprint-feedback');
     fb.classList.remove('error');
     fb.textContent = '';
@@ -1315,6 +1347,8 @@ function bindEvents() {
       flashElement(btn);
       showToast(`Copied ${label}!`, 'success');
     } catch {
+      if ($('bp-modal-title')) $('bp-modal-title').textContent = `📋 Copy ${label}`;
+      if ($('bp-modal-desc')) $('bp-modal-desc').textContent = `Copy this ${label} string to share or back up your layout.`;
       const fb = $('blueprint-feedback');
       fb.classList.remove('error');
       fb.textContent = `${label} ready — press Ctrl+C to copy.`;
@@ -1331,6 +1365,12 @@ function bindEvents() {
   });
   $('btn-u3-grid-paste-bp')?.addEventListener('click', () => {
     blueprintModalMode = 'grid';
+    const prefix = isU4() ? 'AFG4' : 'AFG3';
+    const label = isU4() ? 'Axiom Circuit' : 'Sovereign Circuit';
+    if ($('bp-modal-title')) $('bp-modal-title').textContent = `📥 Paste ${label} Blueprint`;
+    if ($('bp-modal-desc')) $('bp-modal-desc').innerHTML = `Paste a shareable <code>${prefix}:...</code> ${label.toLowerCase()} blueprint string. Locked nodes or copies above your current cap are safely skipped.`;
+    $('blueprint-textarea').placeholder = `${prefix}:...`;
+    if ($('btn-apply-blueprint')) $('btn-apply-blueprint').textContent = 'Apply Circuit';
     $('blueprint-feedback').textContent = '';
     $('blueprint-textarea').value = '';
     $('blueprint-modal').classList.remove('hidden');
@@ -1403,7 +1443,9 @@ function bindEvents() {
     if (!isU4()) return;
     if (upgradeU4Chassis(state)) {
       flashElement($('btn-u4-upgrade-chassis'));
-      showToast(`Evolved Construct Chassis to Mk.${state.u4.chassisTier}!`, 'success');
+      const chNames = ['Mk.I', 'Mk.II', 'Mk.III', 'Mk.IV', 'Mk.V', 'Mk.VI'];
+      const tierLbl = chNames[(state.u4.chassisTier || 1) - 1] || `Mk.${state.u4.chassisTier}`;
+      showToast(`Evolved Construct Chassis to ${tierLbl}!`, 'success');
       performSave();
       renderAll();
     }
@@ -1462,6 +1504,10 @@ function bindEvents() {
     $('chal-confirm-desc').textContent = ch.desc;
     $('chal-confirm-goal').textContent = `Goal: Clear Citadel Zone ${ch.goalZone}`;
     $('chal-confirm-reward').textContent = `Permanent Reward: ${ch.rewardDesc}`;
+    const resetNote = $('chal-confirm-reset-note');
+    if (resetNote) {
+      resetNote.innerHTML = '<strong>Starting a Trial resets your current run</strong> (Axiom Aether, Forge Tiers, Void Dust, Armaments, Chassis Tier, In-Run Row Upgrades, Citadel Zone, and Constructs).';
+    }
     const notice = $('chal-confirm-shards');
     const banked = state.u4?.realignment?.bankedShards || 0;
     if (banked > 0) {
@@ -1515,9 +1561,13 @@ function bindEvents() {
     if (!isU4()) return;
     const loadBtn = e.target.closest('[data-mf-bp-load]');
     if (loadBtn) {
-      if (loadU4ManifoldBlueprint(state, Number(loadBtn.dataset.mfBpLoad))) {
-        showToast(`Loaded Manifold Blueprint ${Number(loadBtn.dataset.mfBpLoad) + 1}.`);
+      const slot = Number(loadBtn.dataset.mfBpLoad);
+      const res = loadU4ManifoldBlueprint(state, slot);
+      if (res?.ok) {
+        showToast(`Loaded Manifold Blueprint ${slot + 1}.`);
         renderAll();
+      } else {
+        showToast(res?.error || `Manifold Blueprint ${slot + 1} is empty.`, 'warn');
       }
       return;
     }
@@ -1535,6 +1585,10 @@ function bindEvents() {
   });
   $('btn-u4-manifold-paste')?.addEventListener('click', () => {
     blueprintModalMode = 'manifold';
+    if ($('bp-modal-title')) $('bp-modal-title').textContent = '📥 Paste Flux Manifold Blueprint';
+    if ($('bp-modal-desc')) $('bp-modal-desc').innerHTML = 'Paste a shareable <code>AFM4:...</code> Flux Manifold blueprint string. Pipes outside your unlocked Ring or stock are safely skipped.';
+    $('blueprint-textarea').placeholder = 'AFM4:...';
+    if ($('btn-apply-blueprint')) $('btn-apply-blueprint').textContent = 'Apply Manifold';
     $('blueprint-feedback').textContent = '';
     $('blueprint-textarea').value = '';
     $('blueprint-modal').classList.remove('hidden');
@@ -1719,9 +1773,13 @@ function bindEvents() {
     if (!isU4()) return;
     const loadBtn = e.target.closest('[data-vt-bp-load]');
     if (loadBtn) {
-      if (loadU4VaultBlueprint(state, Number(loadBtn.dataset.vtBpLoad))) {
-        showToast(`Loaded Vault Blueprint ${Number(loadBtn.dataset.vtBpLoad) + 1}.`);
+      const slot = Number(loadBtn.dataset.vtBpLoad);
+      const res = loadU4VaultBlueprint(state, slot);
+      if (res?.ok) {
+        showToast(`Loaded Vault Blueprint ${slot + 1}.`);
         renderAll();
+      } else {
+        showToast(res?.error || `Vault Blueprint ${slot + 1} is empty.`, 'warn');
       }
       return;
     }
@@ -1739,6 +1797,10 @@ function bindEvents() {
   });
   $('btn-u4-vault-paste')?.addEventListener('click', () => {
     blueprintModalMode = 'vault';
+    if ($('bp-modal-title')) $('bp-modal-title').textContent = '📥 Paste Tessellation Vault Blueprint';
+    if ($('bp-modal-desc')) $('bp-modal-desc').innerHTML = 'Paste a shareable <code>AFV4:...</code> Tessellation Vault blueprint string. Locked plates or out-of-bounds placements are safely skipped.';
+    $('blueprint-textarea').placeholder = 'AFV4:...';
+    if ($('btn-apply-blueprint')) $('btn-apply-blueprint').textContent = 'Apply Vault';
     $('blueprint-feedback').textContent = '';
     $('blueprint-textarea').value = '';
     $('blueprint-modal').classList.remove('hidden');
@@ -1931,6 +1993,10 @@ function bindEvents() {
     $('chal-confirm-desc').textContent = tr.desc;
     $('chal-confirm-goal').textContent = `Goal: Clear Sovereign Zone ${tr.goalZone}`;
     $('chal-confirm-reward').textContent = `Permanent Reward: ${tr.rewardDesc}`;
+    const resetNote = $('chal-confirm-reset-note');
+    if (resetNote) {
+      resetNote.innerHTML = '<strong>Starting a Trial triggers Sovereign Ascension</strong> (resets Aether, Generators, Focus, Sovereign Zone, Construct Squad, and Armaments; keeps Echoes, Perks, Warden XP, Circuit, Conduit, and Astrolabe).';
+    }
     const notice = $('chal-confirm-shards');
     const banked = state.u3?.ascension?.bankedEchoes || 0;
     if (banked > 0) {
@@ -2124,6 +2190,10 @@ function bindEvents() {
   });
   $('btn-u3-conduit-paste')?.addEventListener('click', () => {
     blueprintModalMode = 'conduit';
+    if ($('bp-modal-title')) $('bp-modal-title').textContent = '📥 Paste Conduit Preset';
+    if ($('bp-modal-desc')) $('bp-modal-desc').innerHTML = 'Paste a shareable <code>AFC3:...</code> Harmonic Prism Conduit preset string.';
+    $('blueprint-textarea').placeholder = 'AFC3:...';
+    if ($('btn-apply-blueprint')) $('btn-apply-blueprint').textContent = 'Apply Conduit';
     $('blueprint-feedback').textContent = '';
     $('blueprint-textarea').value = '';
     $('blueprint-modal').classList.remove('hidden');
@@ -2175,6 +2245,10 @@ function bindEvents() {
   });
   $('btn-u3-astrolabe-paste')?.addEventListener('click', () => {
     blueprintModalMode = 'astrolabe';
+    if ($('bp-modal-title')) $('bp-modal-title').textContent = '📥 Paste Astrolabe Preset';
+    if ($('bp-modal-desc')) $('bp-modal-desc').innerHTML = 'Paste a shareable <code>AFA3:...</code> Stellar Astrolabe preset string.';
+    $('blueprint-textarea').placeholder = 'AFA3:...';
+    if ($('btn-apply-blueprint')) $('btn-apply-blueprint').textContent = 'Apply Astrolabe';
     $('blueprint-feedback').textContent = '';
     $('blueprint-textarea').value = '';
     $('blueprint-modal').classList.remove('hidden');
@@ -2355,6 +2429,10 @@ function bindEvents() {
     $('chal-confirm-desc').textContent = ch.desc;
     $('chal-confirm-goal').textContent = `Goal: Clear Astral Rift Zone ${ch.goalZone}`;
     $('chal-confirm-reward').textContent = `Permanent Reward: ${ch.rewardDesc}`;
+    const resetNote = $('chal-confirm-reset-note');
+    if (resetNote) {
+      resetNote.innerHTML = '<strong>Starting a Trial triggers Void Collapse</strong> (resets Astral Aether, Generators, Focus, Rift Zone, Construct Squad, and Armaments).';
+    }
     const notice = $('chal-confirm-shards');
     if (canVoidCollapse(state)) {
       const reward = getVoidCollapseReward(state);
@@ -2565,7 +2643,14 @@ function bindEvents() {
     const btn = e.target.closest('[data-tutorial]');
     if (!btn) return;
     e.stopPropagation();
-    openTutorial(btn.dataset.tutorial);
+    let tid = btn.dataset.tutorial;
+    if (isU4()) {
+      if (tid === 'rift') tid = 'first_u4';
+      else if (tid === 'grid') tid = 'u4_grid';
+    } else if (isU3()) {
+      if (tid === 'grid') tid = 'u3_grid';
+    }
+    openTutorial(tid);
   });
 
   // Rift Combat Breakdown modal triggers
@@ -2604,8 +2689,9 @@ function bindEvents() {
       const k = u4Btn.dataset.u4AutoStrip;
       state.u4.automation[k] = state.u4.automation[k] === false ? true : false;
       const on = state.u4.automation[k];
+      const lbl = u4Btn.dataset.tipTitle || k.replace(/^auto/, 'Auto-');
       flashElement(u4Btn);
-      showToast(`Automation (${k}) ${on ? 'ENABLED' : 'PAUSED'}.`, on ? 'success' : 'info');
+      showToast(`${lbl} ${on ? 'ENABLED' : 'PAUSED'}.`, on ? 'success' : 'info');
       renderAll();
       return;
     }
@@ -2798,8 +2884,23 @@ function bindEvents() {
         renderU4Vault(state, selectedVaultPlate, vaultPlateRot, hoveredVaultCell, vaultDrag);
       }
     } else if (key === 'o') {
+      const wasOn = isU4()
+        ? Boolean(state.u4?.overdrive?.active)
+        : isU3()
+        ? Boolean(state.u3?.overdrive?.active)
+        : isU2()
+        ? Boolean(state.u2?.overdrive?.active)
+        : Boolean(state.overdrive?.active);
       const on = adapter.activateOverdrive(state);
-      showToast(on ? 'Temporal Overdrive ENGAGED (3.5×).' : 'Temporal Overdrive paused.');
+      if (on) {
+        showToast(isU4() ? 'Temporal Overdrive ENGAGED (2.0× Forge & ATK).' : 'Temporal Overdrive ENGAGED (3.5×).');
+      } else if (wasOn) {
+        showToast('Temporal Overdrive paused.');
+      } else if (isU4() && state.u4?.challenges?.active === 'c_narrow_matrix') {
+        showToast('Overdrive is disabled during the Trial of the Narrow Matrix.', 'warn');
+      } else {
+        showToast('Not enough Overdrive banked yet (need >= 1s).', 'warn');
+      }
       adapter.renderHeader(state, { lastSaveAt, lastSaveStorage, saveClash });
     } else if (e.code === 'Space' && activeTab === 'forge') {
       e.preventDefault();
@@ -3150,6 +3251,10 @@ function bindEvents() {
     $('chal-confirm-desc').textContent = ch.desc;
     $('chal-confirm-goal').textContent = `Goal: Clear Rift Zone ${ch.goalZone}`;
     $('chal-confirm-reward').textContent = `Permanent Reward: ${ch.rewardDesc}`;
+    const resetNote = $('chal-confirm-reset-note');
+    if (resetNote) {
+      resetNote.innerHTML = '<strong>Starting a challenge resets your current run</strong> (Aether, Conduits, Focus levels, Rift Zone, Constructs, and Relic upgrades).';
+    }
     const notice = $('chal-confirm-shards');
     if (canCollapse(state)) {
       const reward = getCollapseReward(state);

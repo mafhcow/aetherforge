@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.1.2] - 2026-12-27
+
+### Added
+- **Part 4 Tutorials & Help Replay Buttons (`src/ui/tutorials.mjs`, `src/ui/app.mjs`, `index.html`)**: Added dedicated Axiom Citadel guides (`first_u4`, `u4_grid`, `u4_manifold`, `u4_vault`, `u4_realignment`), wired `?` tutorial replay buttons onto Axiom Realignment, The Flux Manifold, and The Tessellation Vault, and routed U4 tab triggers cleanly.
+
+### Fixed
+- **Part 4 Tooltip & Copy Audit (`src/engine/u4Config.mjs`, `u4Engine.mjs`, `u4Vault.mjs`, `src/ui/u4Renderers.mjs`, `src/ui/app.mjs`, `index.html`)**: Audited and corrected inaccurate or underspecified tooltips across all Axiom Citadel systems with zero game-engine balance changes — including Row-Clear Cache vs. fixed stat upgrade wording, the `0.25×` Circuit reward dampening factor, `4×` Axiom Cache cap notes, `0.25×` Meltdown floor, `50%` Barrier cap, Super-Boss total HP/ATK multipliers and perk unlocks, Armament `armEff` scaling, Warden Power (`0.30`), Overdrive (`2.0×`) & hotkey hints (`1–7`, `R`), capped Aegis Sink `Mit`/`Ward` readout, live `Momentum Tube` streak multiplier and unpowered pipe fallback, Manifold outer-ring Super-Boss unlock milestones, and Vault Bridge/Cross Aura reasons & covering-plate socket rules.
+- **Cross-Continuum Shared-DOM Leak Fixes (`src/ui/renderers.mjs`, `u2Renderers.mjs`, `u3Renderers.mjs`, `u4Renderers.mjs`, `src/ui/app.mjs`)**: Prevented Axiom Citadel UI state (`#btn-overdrive.disabled`, `#cb-loot-title`, `#u3-thermal-gauge` tooltip, `#u3-loadout-bar` titles, `#chal-confirm-reset-note`, and shared blueprint modal copy) from leaking when switching back to earlier continua.
+
 ## [4.1.1] - 2026-12-27
 
 ### Added

@@ -243,4 +243,74 @@ export const TUTORIALS = {
       'Conquer all 8 Sovereign Trials for massive permanent Forge, Combat, Echo, and Minigame multipliers!',
     ],
   },
+  first_u4: {
+    id: 'first_u4',
+    icon: '⚔',
+    title: 'The Axiom Citadel Expeditions',
+    subtitle: 'Square 6×6 / 8×8 Zone Grids, Row-Clear Rewards & Lethal Bosses',
+    wikiPhase: 27,
+    summary:
+      'Every standard Zone is a 6×6 grid (36 cells) and every 20th Zone is an 8×8 Super-Boss Citadel (64 cells). Clearing each row grants a deterministic Row-Clear Reward — either a resource Cache (scaled by Row-Clear Cache multipliers; Axiom Cache capped at 4×) or a fixed in-run stat upgrade.',
+    tips: [
+      'Axiom Shards bank automatically on every Zone Boss clear from Zone 10 onward.',
+      'Overkill spills strictly within the current zone up to your Overkill Ceiling (+5% of Best Zone per Super-Boss, capped at 50%); Overkill Cells (+1 each, max 5) come solely from Citadel Trials.',
+      'Swap Axiom Warden Disciplines (Vanguard Marshal, Iron Bulwark, Axiom Scholar) anytime to counter the 6 rotating Lethal Boss Archetypes.',
+    ],
+  },
+  u4_grid: {
+    id: 'u4_grid',
+    icon: '⬡',
+    title: 'Axiom Circuit Grid',
+    subtitle: 'Cryo (H < 0) · Temperate (H = 0) · Pyro (H > 0) & 15 Spatial Nodes',
+    wikiPhase: 27,
+    summary:
+      'Arrange spatial generators and amplifiers across your 4×4–7×7 Axiom Circuit. Negative Heat (Cryo, badge at ≤ −4) boosts Dust, Forge & HP; exact Temperate (H = 0) grants +50% Axiom Shards & +25% Row-Clear Caches; positive Heat (Pyro, badge at ≥ +4, capped at +18) boosts ATK & Forge.',
+    tips: [
+      'Stay below the Meltdown threshold (+19, or +22 at Warden Lv.20) — Meltdown multiplies all Circuit outputs by 0.25× (floored at 0.25×).',
+      'Place Perimeter Anchors on the outer rim and Thermal Inverters below positive-Heat nodes to tune exact H = 0 Harvest grids.',
+      'Save Push, Farm, and Harvest loadouts and share layouts via AFG4 blueprint codes.',
+    ],
+  },
+  u4_manifold: {
+    id: 'u4_manifold',
+    icon: '⚙',
+    title: 'The Flux Manifold',
+    subtitle: 'Directed Pipe Routing from Source (6,6) → South (7,6) to 10 Fixed Sinks',
+    wikiPhase: 27,
+    summary:
+      'Route directed Aether flow out of the single South exit of the Central Source (6,6) into fixed Sinks. Pipes have zero levelling — you earn deterministic pipe stock from Zone progress, Super-Bosses, and Trials.',
+    tips: [
+      'Press R to rotate pipes 90° CW. Unconnected output ports leak flow, and directed cycles are blocked.',
+      'Defeat the Zone 20, 60, 120, and 180 Super-Bosses to expand the Manifold from 5×5 up to 13×13 (all 10 Sinks).',
+      'Save up to 3 Manifold Blueprints or share layouts with AFM4 blueprint codes.',
+    ],
+  },
+  u4_vault: {
+    id: 'u4_vault',
+    icon: '⬢',
+    title: 'The Tessellation Vault',
+    subtitle: 'Polyomino Packing, Floor Sockets & Passive Vault Essence',
+    wikiPhase: 28,
+    summary:
+      'Pack rotation-only Polyomino Plates into your chamfered octagonal Vault to maximize Geometric Score and passive Vault Essence/hr (100% exact offline parity). Spend Essence on Chamber Expansions and Zone-capped Vault Blessings.',
+    tips: [
+      'Solar Sockets grant +50% to the covering plate; covering a Bridge Socket grants +20% aura to all plates orthogonally adjacent to that covering plate; Crown Sockets grant +100% to 5-cell plates.',
+      'Press R to rotate plates 90° CW and hover placed plates to inspect live synergy links and score breakdowns.',
+      'Save up to 3 Vault Blueprints or share layouts with AFV4 blueprint codes.',
+    ],
+  },
+  u4_realignment: {
+    id: 'u4_realignment',
+    icon: '⟐',
+    title: 'Axiom Realignment & Citadel Trials',
+    subtitle: 'Banked Axiom Shards, 36 Linear Perks & 5 Overkill Trials',
+    wikiPhase: 27,
+    summary:
+      'Realign to claim your banked Axiom Shards and invest in 36 progressive linear Axiom Perks. Conquer all 5 Citadel Trials to unlock up to 5 Overkill Cells, bonus Manifold pipes, and permanent Combat/Shard multipliers.',
+    tips: [
+      'Axiom Shards bank immediately when you clear each Zone Boss from Zone 10 onward.',
+      'New Perks unlock progressively as you advance Zones and defeat Named Super-Bosses.',
+      'Entering a Trial automatically claims any banked Axiom Shards before resetting your run.',
+    ],
+  },
 };

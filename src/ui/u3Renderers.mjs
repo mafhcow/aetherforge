@@ -330,6 +330,7 @@ export function renderU3Header(state, lastSaveAt, lastSaveStorage = 'cookie', sa
 
   // Overdrive button
   const odBtn = $('btn-overdrive');
+  odBtn.disabled = false;
   const odLocked = u3.trials?.active === 't_prism_trial';
   const odActive = Boolean(u3.overdrive.active && !odLocked);
   const odUnavail = odLocked || (!odActive && u3.overdrive.bankSeconds < 1);
@@ -1371,6 +1372,12 @@ export function renderU3Grid(state, selectedNodeId = null, hoveredCell = null) {
     const btn = document.querySelector(`[data-u3-loadout-load="${name}"]`);
     if (btn) btn.classList.toggle('active', u3.grid.activeLoadout === name);
   }
+  const harvSaveBtn = document.querySelector('[data-u3-loadout-save="harvest"]');
+  if (harvSaveBtn) harvSaveBtn.title = 'Save current circuit to Echo Harvest';
+  const copyBpBtn = $('btn-u3-grid-copy-bp');
+  if (copyBpBtn) copyBpBtn.title = 'Copy current circuit as an AFG3 blueprint';
+  const pasteBpBtn = $('btn-u3-grid-paste-bp');
+  if (pasteBpBtn) pasteBpBtn.title = 'Paste an AFG3 circuit blueprint';
 
   // Auto-Loadout Swap bar (unlocked by auto_loadout perk)
   const autoLoadBar = $('u3-auto-loadout-bar');
@@ -2578,6 +2585,8 @@ export function renderU3CombatBreakdown(state) {
     eHost.innerHTML = eRows.join('');
   }
 
+  const lTitle = $('cb-loot-title');
+  if (lTitle) lTitle.textContent = 'Sovereign Dust, Echoes & Warden XP';
   const lHost = $('cb-loot-rows');
   if (lHost) {
     const lRows = [

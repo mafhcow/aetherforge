@@ -158,6 +158,11 @@ export function evaluateU4Vault(u4, externalMult = 1.0) {
 
   // Compute aura bonuses from Bridge Sockets & Cross (+-5) plates
   const externalPlateBonus = new Map(); // plateId -> additive bonus
+  const externalPlateReasons = new Map(); // plateId -> string[]
+  const addExtReason = (pid, msg) => {
+    if (!externalPlateReasons.has(pid)) externalPlateReasons.set(pid, []);
+    externalPlateReasons.get(pid).push(msg);
+  };
   const links = [];
 
   for (const vp of validPlacements) {
@@ -168,6 +173,7 @@ export function evaluateU4Vault(u4, externalMult = 1.0) {
     if (coversBridge) {
       for (const otherId of neighborsOf.get(vp.id)) {
         externalPlateBonus.set(otherId, (externalPlateBonus.get(otherId) || 0) + 0.20);
+        addExtReason(otherId, 'Bridge Aura +20%');
         links.push({ from: vp.id, to: otherId, type: 'bridge', label: '+20%' });
       }
     }
@@ -176,6 +182,7 @@ export function evaluateU4Vault(u4, externalMult = 1.0) {
         const ec = sharedEdges.get(`${vp.id}|${otherId}`) || 0;
         if (ec >= 2) {
           externalPlateBonus.set(otherId, (externalPlateBonus.get(otherId) || 0) + 0.30);
+          addExtReason(otherId, 'Cross Aura +30%');
           links.push({ from: vp.id, to: otherId, type: 'cross', label: '+30%' });
         }
       }
@@ -191,7 +198,7 @@ export function evaluateU4Vault(u4, externalMult = 1.0) {
     const { id, def, cells: abs } = vp;
     filledCells += abs.length;
     let bonus = externalPlateBonus.get(id) || 0;
-    const reasons = [];
+    const reasons = externalPlateReasons.has(id) ? externalPlateReasons.get(id).slice() : [];
 
     // Floor Sockets covered
     let coversAnySocket = false;

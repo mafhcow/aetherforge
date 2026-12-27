@@ -340,30 +340,30 @@ export function getU4RowReward(zone, row) {
   const code = (zone * 7 + row * 4) % 9;
   switch (code) {
     case 0:
-      return { type: 'aether_cache', label: 'Aether Cache', seconds: 15, desc: 'Instant +15s of Axiom Forge Aether output.' };
+      return { type: 'aether_cache', label: 'Aether Cache', seconds: 15, desc: 'Instant +15s of Axiom Forge Aether output (scaled by Row-Clear Cache mult; min 10).' };
     case 1:
-      return { type: 'dust_cache', label: 'Dust Cache', pct: 0.35, desc: 'Instant +35% of current Zone Dust drop.' };
+      return { type: 'dust_cache', label: 'Dust Cache', pct: 0.35, desc: 'Instant +210% of single-cell Zone Dust (6 × 35% × Dust & Row-Clear Cache mults, excl. Sector/Stance).' };
     case 2:
-      return { type: 'upg_forge', label: '+4% Forge', delta: 0.04, desc: 'In-run +4% Aether Forge output.' };
+      return { type: 'upg_forge', label: '+4% Forge', delta: 0.04, desc: 'In-run +4% Aether Forge output (fixed; not scaled by Row-Clear mult).' };
     case 3:
-      return { type: 'upg_atk', label: '+4% ATK', delta: 0.04, desc: 'In-run +4% Construct ATK.' };
+      return { type: 'upg_atk', label: '+4% ATK', delta: 0.04, desc: 'In-run +4% Construct ATK (fixed; not scaled by Row-Clear mult).' };
     case 4:
-      return { type: 'upg_hp', label: '+4% HP', delta: 0.04, desc: 'In-run +4% Construct HP.' };
+      return { type: 'upg_hp', label: '+4% HP', delta: 0.04, desc: 'In-run +4% Construct HP (fixed; not scaled by Row-Clear mult).' };
     case 5:
-      return { type: 'upg_grid', label: '+2% Circuit', delta: 0.02, desc: 'In-run +2% Axiom Circuit Grid power.' };
+      return { type: 'upg_grid', label: '+0.5% Circuit', delta: 0.02, desc: 'In-run +0.5% Axiom Circuit Grid power (fixed; not scaled by Row-Clear mult).' };
     case 6:
-      return { type: 'upg_sink', label: '+3% Sink Effect', delta: 0.03, desc: 'In-run +3% Flux Manifold Sink Effect (amplifies Sink output, not flow).' };
+      return { type: 'upg_sink', label: '+0.75% Sink Effect', delta: 0.03, desc: 'In-run +0.75% Flux Manifold Sink Effect (amplifies Sink output, not flow; fixed).' };
     case 7:
-      return { type: 'upg_dust', label: '+4% Dust', delta: 0.04, desc: 'In-run +4% Void Dust drops.' };
+      return { type: 'upg_dust', label: '+4% Dust', delta: 0.04, desc: 'In-run +4% Void Dust drops (fixed; not scaled by Row-Clear mult).' };
     default:
       return zone >= U4_BALANCE.shardStartZone
         ? {
             type: 'axiom_cache',
             label: 'Axiom Cache',
             pct: isSB ? 0.25 : 0.20,
-            desc: `Instant +${isSB ? 25 : 20}% of Zone ${zone} Axiom Shards (scaled by Row-Clear mult).`,
+            desc: `Instant +${isSB ? 25 : 20}% of Zone ${zone} Axiom Shards (scaled by Row-Clear Cache mult, capped at 4×).`,
           }
-        : { type: 'aether_cache', label: 'Aether Cache', seconds: 15, desc: 'Instant +15s of Axiom Forge Aether output.' };
+        : { type: 'aether_cache', label: 'Aether Cache', seconds: 15, desc: 'Instant +15s of Axiom Forge Aether output (scaled by Row-Clear Cache mult; min 10).' };
   }
 }
 

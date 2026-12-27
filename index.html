@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AETHERFORGE — Incremental Stellar Engine</title>
-  <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=4.1.1" />
-  <link rel="stylesheet" href="styles.css?v=4.1.1" />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=4.1.2" />
+  <link rel="stylesheet" href="styles.css?v=4.1.2" />
 </head>
 <body>
   <div id="app">
@@ -15,7 +15,7 @@
         <div>
           <div class="brand-title-row">
             <h1>AETHERFORGE</h1>
-            <button type="button" id="btn-open-changelog" class="version-badge version-pill" data-tip-title="View Changelog" data-tip-body="Click to inspect Aetherforge's release history and recent changes."><span id="game-version">v4.1.1</span></button>
+            <button type="button" id="btn-open-changelog" class="version-badge version-pill" data-tip-title="View Changelog" data-tip-body="Click to inspect Aetherforge's release history and recent changes."><span id="game-version">v4.1.2</span></button>
           </div>
           <div class="subtitle" id="phase-label">Phase I · The Ignition</div>
           <div class="continuum-switcher" id="continuum-switcher" role="group" aria-label="Switch Continuum">
@@ -132,7 +132,7 @@
       </div>
 
       <div class="topbar-actions">
-        <button id="btn-overdrive" class="btn-overdrive" title="Toggle 3.5x Time Dilation using stored Overdrive">
+        <button id="btn-overdrive" class="btn-overdrive">
           <span class="od-icon">◷</span>
           <span id="od-label">Overdrive: 0s</span>
         </button>
@@ -146,7 +146,7 @@
 
     <div id="goal-banner" class="goal-banner">
       <span id="goal-banner-text">Next Goal: Gather Aether to unlock Focus Channels</span>
-      <span class="muted small goal-hotkey-hint">Tip: Hover any item for 0.5s for detailed mechanics · Hotkeys: M (Buy All), B (Balance Focus), O (Overdrive), Esc (Close Modal)</span>
+      <span class="muted small goal-hotkey-hint">Tip: Hover any item for 0.5s for detailed mechanics · Hotkeys: 1–7 Tabs, M (Buy All), R (Rotate), O (Overdrive), Esc (Close Modal)</span>
     </div>
 
     <div id="automation-strip" class="automation-strip hidden">
@@ -1137,12 +1137,12 @@
         <div class="sub-panel" id="subpanel-prestige-u4_realignment">
           <div id="u4-victory-banner" class="omega-banner hidden">
             <strong>⟐ THE AXIOM CROWN CONQUERED (ZONE 240)!</strong>
-            <span>You have mastered the Axiom Citadel, Flux Manifold, and Tessellation Vault. Endless Citadel Mode is now active.</span>
+            <span>You have mastered the Axiom Citadel, Flux Manifold, and Tessellation Vault. Post-victory Citadel push continues up to Zone 260.</span>
           </div>
 
           <div class="prestige-hero">
             <div>
-              <h2>⟐ Axiom Realignment</h2>
+              <h2 class="title-with-help">⟐ Axiom Realignment <button class="btn-help-q" data-tutorial="u4_realignment" title="Axiom Realignment Guide">?</button></h2>
               <p class="muted">Axiom Shards are <strong>banked immediately on every Zone Boss clear (Z10+)</strong> using your live Shard multiplier. Realign to claim banked Shards and invest in deep Axiom Perks.</p>
             </div>
             <div class="prestige-cta">
@@ -1314,8 +1314,8 @@
           <div class="card">
             <div class="card-header">
               <div>
-                <h2>⚙ The Flux Manifold</h2>
-                <p class="muted" id="u4-manifold-sub">Route cardinal flow from Source (6,6) to fixed Sinks. Zero pipe levelling — pure deterministic pipe acquisition!</p>
+                <h2 class="title-with-help">⚙ The Flux Manifold <button class="btn-help-q" data-tutorial="u4_manifold" title="Flux Manifold Guide">?</button></h2>
+                <p class="muted" id="u4-manifold-sub">Route South flow from Source (6,6) into (7,6) and split out to fixed Sinks. Zero pipe levelling — pure deterministic pipe acquisition!</p>
               </div>
               <div class="header-actions-inline">
                 <span class="badge" id="u4-manifold-ring-badge">5×5 Ring</span>
@@ -1369,7 +1369,7 @@
             <div class="card-header">
               <div>
                 <h2>Deterministic Pipe Inventory</h2>
-                <p class="muted">Select a pipe, press <strong>R</strong> to rotate 90°, click an open cell to place (click placed pipe to rotate, right-click to remove).</p>
+                <p class="muted">Select a pipe, press <strong>R</strong> to rotate 90°, click a cell to place/replace (click with the same pipe to rotate, right-click to remove).</p>
               </div>
             </div>
             <div id="u4-manifold-palette" class="node-palette"></div>
@@ -1383,7 +1383,7 @@
           <div class="card">
             <div class="card-header">
               <div>
-                <h2>❖ The Tessellation Vault</h2>
+                <h2 class="title-with-help">❖ The Tessellation Vault <button class="btn-help-q" data-tutorial="u4_vault" title="Tessellation Vault Guide">?</button></h2>
                 <p class="muted">Pack polyomino plates into the chamfered octagonal chamber for edge synergies &amp; Floor Socket bonuses.</p>
               </div>
               <div class="header-actions-inline">
@@ -1546,7 +1546,7 @@
 
             <div class="settings-row">
               <span>Keyboard Shortcuts</span>
-              <span class="muted small"><code>1–5</code> Tabs · <code>Space</code> Condense · <code>M</code> Buy All · <code>B</code> Balance Focus · <code>O</code> Overdrive · <code>Esc</code> Close Modal</span>
+              <span class="muted small"><code>1–7</code> Tabs · <code>Space</code> Condense · <code>M</code> Buy All · <code>B</code> Balance Focus · <code>R</code> Rotate · <code>O</code> Overdrive · <code>Esc</code> Close Modal</span>
             </div>
 
             <div class="settings-row">
@@ -1668,7 +1668,7 @@
         <div class="breakdown-col">
           <div class="breakdown-section-title enemy" id="cb-enemy-title">Current Enemy</div>
           <div id="cb-enemy-rows" class="breakdown-list"></div>
-          <div class="breakdown-section-title amber" style="margin-top:12px;">Relic Shard Drop Multiplier</div>
+          <div class="breakdown-section-title amber" id="cb-loot-title" style="margin-top:12px;">Relic Shard Drop Multiplier</div>
           <div id="cb-loot-rows" class="breakdown-list"></div>
         </div>
       </div>
@@ -1788,7 +1788,7 @@
         <div class="muted small" id="chal-confirm-goal" style="margin-bottom:4px;"></div>
         <div class="small" id="chal-confirm-reward" style="color:var(--emerald); font-weight:600;"></div>
       </div>
-      <p class="muted" style="line-height:1.5; margin:10px 0 8px;">
+      <p id="chal-confirm-reset-note" class="muted" style="line-height:1.5; margin:10px 0 8px;">
         <strong>Starting a challenge resets your current run</strong> (Aether, Conduits, Focus levels, Rift Zone, Constructs, and Relic upgrades).
       </p>
       <div id="chal-confirm-shards" class="chal-shard-notice"></div>
@@ -1803,10 +1803,10 @@
   <div id="blueprint-modal" class="modal-backdrop hidden">
     <div class="modal">
       <div class="modal-head">
-        <h3>📥 Paste Resonance Circuit Blueprint</h3>
+        <h3 id="bp-modal-title">📥 Paste Resonance Circuit Blueprint</h3>
         <button id="btn-close-blueprint" class="chip">✕</button>
       </div>
-      <p class="muted small" style="margin-bottom:10px;">
+      <p id="bp-modal-desc" class="muted small" style="margin-bottom:10px;">
         Paste a shareable <code>AFG1:...</code> circuit blueprint string (from the Codex Wiki or a friend). Locked nodes or copies above your current cap are safely skipped.
       </p>
       <textarea id="blueprint-textarea" rows="4" placeholder="AFG1:3:catalyst,amplifier,catalyst,..."></textarea>
@@ -1824,7 +1824,7 @@
       <div class="modal-head">
         <div class="changelog-head-title">
           <h3>✦ Aetherforge Changelog</h3>
-          <span class="badge" id="changelog-current-ver">v4.1.1</span>
+          <span class="badge" id="changelog-current-ver">v4.1.2</span>
         </div>
         <button id="btn-close-changelog" class="chip">✕</button>
       </div>
@@ -1855,46 +1855,46 @@
   <script type="importmap">
   {
     "imports": {
-      "./src/engine/bignum.mjs": "./src/engine/bignum.mjs?v=4.1.1",
-      "./src/engine/config.mjs": "./src/engine/config.mjs?v=4.1.1",
-      "./src/engine/engine.mjs": "./src/engine/engine.mjs?v=4.1.1",
-      "./src/engine/format.mjs": "./src/engine/format.mjs?v=4.1.1",
-      "./src/engine/grid.mjs": "./src/engine/grid.mjs?v=4.1.1",
-      "./src/engine/incubators.mjs": "./src/engine/incubators.mjs?v=4.1.1",
-      "./src/engine/migrations.mjs": "./src/engine/migrations.mjs?v=4.1.1",
-      "./src/engine/multipliers.mjs": "./src/engine/multipliers.mjs?v=4.1.1",
-      "./src/engine/prestige.mjs": "./src/engine/prestige.mjs?v=4.1.1",
-      "./src/engine/rift.mjs": "./src/engine/rift.mjs?v=4.1.1",
-      "./src/engine/save.mjs": "./src/engine/save.mjs?v=4.1.1",
-      "./src/engine/state.mjs": "./src/engine/state.mjs?v=4.1.1",
-      "./src/engine/telemetry.mjs": "./src/engine/telemetry.mjs?v=4.1.1",
-      "./src/engine/u2Config.mjs": "./src/engine/u2Config.mjs?v=4.1.1",
-      "./src/engine/u2Engine.mjs": "./src/engine/u2Engine.mjs?v=4.1.1",
-      "./src/engine/u2Grid.mjs": "./src/engine/u2Grid.mjs?v=4.1.1",
-      "./src/engine/u3Astrolabe.mjs": "./src/engine/u3Astrolabe.mjs?v=4.1.1",
-      "./src/engine/u3Conduit.mjs": "./src/engine/u3Conduit.mjs?v=4.1.1",
-      "./src/engine/u3Config.mjs": "./src/engine/u3Config.mjs?v=4.1.1",
-      "./src/engine/u3Engine.mjs": "./src/engine/u3Engine.mjs?v=4.1.1",
-      "./src/engine/u3Grid.mjs": "./src/engine/u3Grid.mjs?v=4.1.1",
-      "./src/engine/u4Config.mjs": "./src/engine/u4Config.mjs?v=4.1.1",
-      "./src/engine/u4Engine.mjs": "./src/engine/u4Engine.mjs?v=4.1.1",
-      "./src/engine/u4Grid.mjs": "./src/engine/u4Grid.mjs?v=4.1.1",
-      "./src/engine/u4Manifold.mjs": "./src/engine/u4Manifold.mjs?v=4.1.1",
-      "./src/engine/u4Vault.mjs": "./src/engine/u4Vault.mjs?v=4.1.1",
-      "./src/ui/app.mjs": "./src/ui/app.mjs?v=4.1.1",
-      "./src/ui/continuumAdapters.mjs": "./src/ui/continuumAdapters.mjs?v=4.1.1",
-      "./src/ui/gridShared.mjs": "./src/ui/gridShared.mjs?v=4.1.1",
-      "./src/ui/renderers.mjs": "./src/ui/renderers.mjs?v=4.1.1",
-      "./src/ui/tooltip.mjs": "./src/ui/tooltip.mjs?v=4.1.1",
-      "./src/ui/tutorials.mjs": "./src/ui/tutorials.mjs?v=4.1.1",
-      "./src/ui/u2Renderers.mjs": "./src/ui/u2Renderers.mjs?v=4.1.1",
-      "./src/ui/u3Renderers.mjs": "./src/ui/u3Renderers.mjs?v=4.1.1",
-      "./src/ui/u4Renderers.mjs": "./src/ui/u4Renderers.mjs?v=4.1.1",
-      "./src/wiki/wikiApp.mjs": "./src/wiki/wikiApp.mjs?v=4.1.1",
-      "./src/wiki/wikiData.mjs": "./src/wiki/wikiData.mjs?v=4.1.1"
+      "./src/engine/bignum.mjs": "./src/engine/bignum.mjs?v=4.1.2",
+      "./src/engine/config.mjs": "./src/engine/config.mjs?v=4.1.2",
+      "./src/engine/engine.mjs": "./src/engine/engine.mjs?v=4.1.2",
+      "./src/engine/format.mjs": "./src/engine/format.mjs?v=4.1.2",
+      "./src/engine/grid.mjs": "./src/engine/grid.mjs?v=4.1.2",
+      "./src/engine/incubators.mjs": "./src/engine/incubators.mjs?v=4.1.2",
+      "./src/engine/migrations.mjs": "./src/engine/migrations.mjs?v=4.1.2",
+      "./src/engine/multipliers.mjs": "./src/engine/multipliers.mjs?v=4.1.2",
+      "./src/engine/prestige.mjs": "./src/engine/prestige.mjs?v=4.1.2",
+      "./src/engine/rift.mjs": "./src/engine/rift.mjs?v=4.1.2",
+      "./src/engine/save.mjs": "./src/engine/save.mjs?v=4.1.2",
+      "./src/engine/state.mjs": "./src/engine/state.mjs?v=4.1.2",
+      "./src/engine/telemetry.mjs": "./src/engine/telemetry.mjs?v=4.1.2",
+      "./src/engine/u2Config.mjs": "./src/engine/u2Config.mjs?v=4.1.2",
+      "./src/engine/u2Engine.mjs": "./src/engine/u2Engine.mjs?v=4.1.2",
+      "./src/engine/u2Grid.mjs": "./src/engine/u2Grid.mjs?v=4.1.2",
+      "./src/engine/u3Astrolabe.mjs": "./src/engine/u3Astrolabe.mjs?v=4.1.2",
+      "./src/engine/u3Conduit.mjs": "./src/engine/u3Conduit.mjs?v=4.1.2",
+      "./src/engine/u3Config.mjs": "./src/engine/u3Config.mjs?v=4.1.2",
+      "./src/engine/u3Engine.mjs": "./src/engine/u3Engine.mjs?v=4.1.2",
+      "./src/engine/u3Grid.mjs": "./src/engine/u3Grid.mjs?v=4.1.2",
+      "./src/engine/u4Config.mjs": "./src/engine/u4Config.mjs?v=4.1.2",
+      "./src/engine/u4Engine.mjs": "./src/engine/u4Engine.mjs?v=4.1.2",
+      "./src/engine/u4Grid.mjs": "./src/engine/u4Grid.mjs?v=4.1.2",
+      "./src/engine/u4Manifold.mjs": "./src/engine/u4Manifold.mjs?v=4.1.2",
+      "./src/engine/u4Vault.mjs": "./src/engine/u4Vault.mjs?v=4.1.2",
+      "./src/ui/app.mjs": "./src/ui/app.mjs?v=4.1.2",
+      "./src/ui/continuumAdapters.mjs": "./src/ui/continuumAdapters.mjs?v=4.1.2",
+      "./src/ui/gridShared.mjs": "./src/ui/gridShared.mjs?v=4.1.2",
+      "./src/ui/renderers.mjs": "./src/ui/renderers.mjs?v=4.1.2",
+      "./src/ui/tooltip.mjs": "./src/ui/tooltip.mjs?v=4.1.2",
+      "./src/ui/tutorials.mjs": "./src/ui/tutorials.mjs?v=4.1.2",
+      "./src/ui/u2Renderers.mjs": "./src/ui/u2Renderers.mjs?v=4.1.2",
+      "./src/ui/u3Renderers.mjs": "./src/ui/u3Renderers.mjs?v=4.1.2",
+      "./src/ui/u4Renderers.mjs": "./src/ui/u4Renderers.mjs?v=4.1.2",
+      "./src/wiki/wikiApp.mjs": "./src/wiki/wikiApp.mjs?v=4.1.2",
+      "./src/wiki/wikiData.mjs": "./src/wiki/wikiData.mjs?v=4.1.2"
     }
   }
   </script>
-  <script type="module" src="src/ui/app.mjs?v=4.1.1"></script>
+  <script type="module" src="src/ui/app.mjs?v=4.1.2"></script>
 </body>
 </html>

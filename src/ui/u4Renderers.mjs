@@ -94,6 +94,7 @@ function fmt(state, val, dec = 2) {
 
 function setTip(el, title, body, formula = '') {
   if (!el) return;
+  if (el.hasAttribute('title')) el.removeAttribute('title');
   el.dataset.tipTitle = title || '';
   el.dataset.tipBody = body || '';
   if (formula) el.dataset.tipFormula = formula;
@@ -312,6 +313,7 @@ export function renderU4Header(state, ctx = {}) {
   const odBtn = $('btn-overdrive');
   const odLocked = u4.challenges?.active === 'c_narrow_matrix';
   odBtn.disabled = odLocked || (u4.overdrive.bankSeconds < 1 && !u4.overdrive.active);
+  odBtn.classList.remove('unavailable');
   odBtn.classList.toggle('active', Boolean(u4.overdrive.active && !odLocked));
   $('od-label').textContent = odLocked
     ? 'Overdrive (Locked)'
@@ -320,7 +322,7 @@ export function renderU4Header(state, ctx = {}) {
       : `Overdrive (${Math.floor(u4.overdrive.bankSeconds)}s)`;
   setTip(
     odBtn,
-    'Temporal Overdrive',
+    'Temporal Overdrive (Hotkey: O)',
     odLocked
       ? 'Overdrive is disabled during the Trial of the Narrow Matrix.'
       : `Multiplies Axiom Forge and Construct Attack by ${U4_BALANCE.overdriveMult}× while active.`,
@@ -610,8 +612,16 @@ export function renderU4Forge(state, buyMode = '1') {
   const ru = u4.rowUpgrades || {};
   const rowUpgEl = $('u4-row-upgrades-summary');
   if (rowUpgEl) {
-    rowUpgEl.textContent = `In-Run Row Upgrades: +${Math.round((ru.forge || 0) * 100)}% Forge · +${Math.round((ru.atk || 0) * 100)}% ATK · +${Math.round((ru.hp || 0) * 100)}% HP · +${Math.round((ru.grid || 0) * 100)}% Circuit · +${Math.round((ru.sink || 0) * 100)}% Sink · +${Math.round((ru.dust || 0) * 100)}% Dust`;
+    const gPct = ((ru.grid || 0) * 25).toFixed(1).replace(/\.0$/, '');
+    const sPct = ((ru.sink || 0) * 25).toFixed(2).replace(/\.?0+$/, '');
+    rowUpgEl.textContent = `In-Run Row Upgrades: +${Math.round((ru.forge || 0) * 100)}% Forge · +${Math.round((ru.atk || 0) * 100)}% ATK · +${Math.round((ru.hp || 0) * 100)}% HP · +${gPct}% Circuit · +${sPct}% Sink · +${Math.round((ru.dust || 0) * 100)}% Dust`;
   }
+
+  const formatSbScale = (sb) => {
+    const hpTotal = U4_BALANCE.superBossHpMult * sb.hpMult * Math.pow(U4_BALANCE.superBossHpZoneGrowth, Math.max(0, sb.zone - 40));
+    const atkTotal = U4_BALANCE.superBossAtkMult * sb.atkMult;
+    return `${fmt(state, hpTotal, hpTotal >= 100 ? 0 : 1)}× HP / ${atkTotal.toFixed(2)}× ATK`;
+  };
 
   const nextSb = U4_SUPER_BOSSES.find((sb) => !u4.superBossesCleared?.[sb.id]);
   const sbBox = $('u4-next-sb-box');
@@ -624,9 +634,9 @@ export function renderU4Forge(state, buyMode = '1') {
           const a = U4_BOSS_ARCHETYPES.find((x) => x.id === id);
           return a ? `${a.name} (${a.tag})` : id;
         }).join(' + ');
-        sbBox.innerHTML = `<strong>Next Super-Boss — Zone ${nextSb.zone}: ${nextSb.name}</strong><br/><span class="muted">${sbArchStr} · ${nextSb.hpMult}× HP / ${nextSb.atkMult}× ATK</span><br/><span style="color:#6ee7b7;">Reward: ${nextSb.rewardDesc}</span>`;
+        sbBox.innerHTML = `<strong>Next Super-Boss — Zone ${nextSb.zone}: ${nextSb.name}</strong><br/><span class="muted">${sbArchStr} · ${formatSbScale(nextSb)}</span><br/><span style="color:#6ee7b7;">Reward: ${nextSb.rewardDesc}</span>`;
       } else {
-        sbBox.innerHTML = `<strong>⟐ All 12 Citadel Super-Bosses Defeated!</strong><br/><span class="muted">You have conquered The Axiom Crown (Z240) and unlocked Endless Citadel Mode.</span>`;
+        sbBox.innerHTML = `<strong>⟐ All 12 Citadel Super-Bosses Defeated!</strong><br/><span class="muted">You have conquered The Axiom Crown (Z240)! Bonus Citadel push extends up to Zone 260.</span>`;
       }
     }
   }
@@ -640,8 +650,8 @@ function getRowRewardShortTag(rw) {
     case 'upg_forge': return '+4% Frg';
     case 'upg_atk': return '+4% ATK';
     case 'upg_hp': return '+4% HP';
-    case 'upg_grid': return '+2% Grd';
-    case 'upg_sink': return '+3% Snk';
+    case 'upg_grid': return '+0.5% Grd';
+    case 'upg_sink': return '+0.75% Snk';
     case 'upg_dust': return '+4% Dst';
     default: return rw.label;
   }
@@ -685,7 +695,9 @@ export function renderU4Rift(state) {
       const a = U4_BOSS_ARCHETYPES.find((x) => x.id === id);
       return a ? `${a.name} (${a.tag})` : id;
     });
-    return `${names.join(' + ')} · ${sb.hpMult}× HP / ${sb.atkMult}× ATK`;
+    const hpTotal = U4_BALANCE.superBossHpMult * sb.hpMult * Math.pow(U4_BALANCE.superBossHpZoneGrowth, Math.max(0, sb.zone - 40));
+    const atkTotal = U4_BALANCE.superBossAtkMult * sb.atkMult;
+    return `${names.join(' + ')} · ${fmt(state, hpTotal, hpTotal >= 100 ? 0 : 1)}× HP / ${atkTotal.toFixed(2)}× ATK`;
   };
   if (sbBanner) {
     sbBanner.classList.remove('hidden');
@@ -706,12 +718,12 @@ export function renderU4Rift(state) {
         u4Dom.lastSbBannerSig = bannerSig;
         sbBanner.innerHTML = nextSb
           ? `<div class="u3-sb-text">Next Super-Boss in <strong>${nextSb.zone - u4.rift.zone} zones</strong>: <strong>Z${nextSb.zone} ${nextSb.name}</strong> — <span class="muted">${nextSb.rewardDesc}</span></div>`
-          : `<div class="u3-sb-text"><strong>⟐ Beyond the Axiom Crown</strong> — Endless Citadel scaling active!</div>`;
+          : `<div class="u3-sb-text"><strong>⟐ Beyond the Axiom Crown</strong> — Post-victory Citadel scaling active (up to Zone 260)!</div>`;
       }
       if (nextSb) {
         setTip(sbBanner, `Upcoming Super-Boss — Zone ${nextSb.zone}: ${nextSb.name}`, formatSbTraits(nextSb), `Reward: ${nextSb.rewardDesc}`);
       } else {
-        setTip(sbBanner, '⟐ Beyond the Axiom Crown', 'All 12 Citadel Super-Bosses defeated. Endless Citadel scaling is active!');
+        setTip(sbBanner, '⟐ Beyond the Axiom Crown', 'All 12 Citadel Super-Bosses defeated. Post-victory Citadel scaling extends up to Zone 260.');
       }
     }
   }
@@ -773,11 +785,16 @@ export function renderU4Rift(state) {
     cellEl.classList.toggle('claimed', cleared);
     cellEl.classList.toggle('type-axiom', rw.type === 'axiom_cache');
     cellEl.textContent = icon;
+    const isCache = rw.type === 'aether_cache' || rw.type === 'dust_cache' || rw.type === 'axiom_cache';
+    const effRowMult = rw.type === 'axiom_cache' ? Math.min(4.0, mults.rowRewardMult || 1) : (mults.rowRewardMult || 1);
+    const rowMultMeta = isCache
+      ? `Row Cache Mult: ${fmt(state, effRowMult, 2)}×${rw.type === 'axiom_cache' && (mults.rowRewardMult || 1) > 4 ? ' (capped at 4×)' : ''}`
+      : 'Fixed in-run upgrade (not scaled by Row Cache mult)';
     setTip(
       cellEl,
       `${isBossRow ? 'Boss & ' : ''}Row ${r + 1} Reward: ${rw.label}${cleared ? ' (Claimed)' : ''}`,
       rw.desc,
-      `Deterministic per (Zone ${u4.rift.zone}, Row ${r + 1}) · Row Multiplier: ${fmt(state, mults.rowRewardMult, 2)}×`
+      `Deterministic per (Zone ${u4.rift.zone}, Row ${r + 1}) · ${rowMultMeta}`
     );
   }
 
@@ -814,13 +831,17 @@ export function renderU4Rift(state) {
       ? `⚔ ${traitsStr}`
       : `Z${u4.rift.zone} Boss: ⚔ ${traitsStr}${safeArchList.length === 1 ? ` (${zoneArch.tag})` : ''}`;
     const tipParts = safeArchList.map((a) => `${a.name} (${a.tag}): ${a.desc}`);
+    const bossHpTot = zoneSb
+      ? U4_BALANCE.superBossHpMult * zoneSb.hpMult * Math.pow(U4_BALANCE.superBossHpZoneGrowth, Math.max(0, zoneSb.zone - 40))
+      : U4_BALANCE.bossHpMult * zoneArch.hpMult * Math.pow(U4_BALANCE.bossHpZoneGrowth, Math.max(0, u4.rift.zone - 25));
+    const bossAtkTot = zoneSb
+      ? U4_BALANCE.superBossAtkMult * zoneSb.atkMult
+      : U4_BALANCE.bossAtkMult * zoneArch.atkMult;
     setTip(
       archBadge,
       zoneSb ? `Super-Boss Mechanics: ${zoneSb.name}` : `Lethal Boss Archetype: ${zoneArch.name}`,
       tipParts.join(' | '),
-      zoneSb
-        ? `HP ${zoneSb.hpMult}× · ATK ${zoneSb.atkMult}× · Traits: ${safeArchList.map((a) => a.tag).join(' + ')}`
-        : `HP ${zoneArch.hpMult}× · ATK ${zoneArch.atkMult}× · Trait: ${zoneArch.tag}`
+      `Total Boss Mult: ${fmt(state, bossHpTot, bossHpTot >= 100 ? 0 : 1)}× HP · ${bossAtkTot.toFixed(2)}× ATK · ${zoneSb ? `Traits: ${safeArchList.map((a) => a.tag).join(' + ')}` : `Trait: ${zoneArch.tag}`}`
     );
   }
 
@@ -952,7 +973,7 @@ export function renderU4Rift(state) {
     `Squad: ${curN} → ${curN + 1} · ATK: ${fmt(state, cStats.attack)} → ${fmt(state, perFAtk * nxt1F)} (+${pct1}%) · HP: ${fmt(state, cStats.maxHp)} → ${fmt(state, perFHp * nxt1F)} (+${pct1}%) · Cost: ${fmt(state, cCost)} Aether`
   );
 
-  const maxInfo = calcMaxAffordable(u4.aether, curN, Infinity, (n) => U4_BALANCE.constructBaseCost * Math.pow(U4_BALANCE.constructCostScale, n), 50);
+  const maxInfo = calcMaxAffordable(u4.aether, curN, Infinity, (n) => U4_BALANCE.constructBaseCostAether * Math.pow(U4_BALANCE.constructCostScale, n), 50);
   const nxtMF = sqFactor(curN + maxInfo.count);
   setTip(
     $('btn-build-construct-max'),
@@ -1046,7 +1067,11 @@ export function renderU4Rift(state) {
     } else if (arm.stat === 'spd') {
       formula = `Attack Speed Bonus: +${(lv * arm.perLv).toFixed(2)}/s → +${(nxt * arm.perLv).toFixed(2)}/s (hard cap ${U4_BALANCE.attackSpeedCap.toFixed(2)}/s)`;
     } else if (arm.stat === 'crit') {
-      formula = `Crit: ${Math.min(60, lv * 2)}% (${(2.0 + lv * 0.05).toFixed(2)}×) → ${Math.min(60, nxt * 2)}% (${(2.0 + nxt * 0.05).toFixed(2)}×)`;
+      formula = `Crit: ${Math.min(60, lv * 2)}% (${(1.8 + lv * 0.05).toFixed(2)}×) → ${Math.min(60, nxt * 2)}% (${(1.8 + nxt * 0.05).toFixed(2)}×)`;
+    } else if (arm.stat === 'atk' || arm.stat === 'hp') {
+      const armEff = (mults.manifold?.armamentMult || 1) * (1 + (u4.perks?.armament_craft || 0) * 0.20);
+      const effPerLv = arm.perLv * armEff;
+      formula = `Multiplier: ${(1 + lv * effPerLv).toFixed(2)}× → ${(1 + nxt * effPerLv).toFixed(2)}× (+${(effPerLv * 100).toFixed(1)}%/lv${armEff > 1.001 ? ` · ${armEff.toFixed(2)}× Arm Eff` : ''})`;
     } else {
       formula = `Multiplier: ${(1 + lv * arm.perLv).toFixed(2)}× → ${(1 + nxt * arm.perLv).toFixed(2)}× (+${Math.round(arm.perLv * 100)}%/lv)`;
     }
@@ -1139,8 +1164,8 @@ export function renderU4Warden(state) {
   setTip(
     $('u4-warden-power-badge'),
     `Axiom Warden Power (Lv.${w.level})`,
-    `Permanent multiplier to Forge, Construct ATK & HP: 1 + 0.14 × level.`,
-    `Now: ${(1 + w.level * 0.14).toFixed(2)}× → Lv.${w.level + 1}: ${(1 + (w.level + 1) * 0.14).toFixed(2)}×`
+    `Permanent multiplier to Forge, Construct ATK & HP: 1 + 0.30 × level.`,
+    `Now: ${(1 + w.level * 0.30).toFixed(2)}× → Lv.${w.level + 1}: ${(1 + (w.level + 1) * 0.30).toFixed(2)}×`
   );
   $('u4-warden-boss-xp').textContent = u4.rift.bossClearedZonesRun?.[u4.rift.zone]
     ? `Zone ${u4.rift.zone} Boss XP: Claimed this run`
@@ -1283,24 +1308,26 @@ export function renderU4Grid(state, selectedNodeId = null, hoveredCell = null) {
   if (legendEl && legendEl.dataset.mode !== 'u4') {
     legendEl.dataset.mode = 'u4';
     legendEl.innerHTML = `
+      <span class="legend-item"><span class="legend-swatch" style="background:#14b8a6"></span>⚓ Anchor</span>
       <span class="legend-item"><span class="legend-swatch" style="background:#c084fc"></span>♞ Knight</span>
       <span class="legend-item"><span class="legend-swatch" style="background:#f472b6"></span>✕ Diag</span>
       <span class="legend-item"><span class="legend-swatch" style="background:#f43f5e"></span>⇄ Invert</span>
-      <span class="legend-item"><span class="legend-swatch" style="background:#34d399"></span>▦ Parity</span>
+      <span class="legend-item"><span class="legend-swatch" style="background:#fbbf24"></span>▦ Parity</span>
+      <span class="legend-item"><span class="legend-swatch" style="background:#34d399"></span>☰ Row</span>
     `;
   }
 
   $('grid-title').textContent = `${dim}×${dim} Axiom Circuit`;
   const palSub = $('grid-palette-sub');
-  if (palSub) palSub.textContent = 'Defeat Citadel Zone Bosses to discover new Nodes. Expand to 4×4, 5×5, 6×6 & 7×7 via Axiom Perks!';
+  if (palSub) palSub.textContent = 'Defeat Citadel Zone Bosses to discover new Nodes. Expand from 4×4 to 5×5, 6×6 & 7×7 via Axiom Perks!';
   const clrGridBtn = $('btn-grid-clear');
   if (clrGridBtn) clrGridBtn.disabled = !u4.grid.cells.slice(0, dim * dim).some(Boolean);
   $('grid-anomaly-label').textContent =
-    '3-Regime Thermal Circuit: Cryo (-3..-18) = Farm · Temperate (-2..+2) = Best Shard Harvest · Pyro (+3..+18) = Push Combat!';
+    '3-Regime Thermal Circuit: Cryo (≤ −4) = Farm · Temperate (H = 0) = Best Shard Harvest · Pyro (≥ +4) = Push Combat!';
 
   // Symmetric Thermal Gauge (0 Heat dead-center at 50.0%)
   const regime = g.regime || g.thermalRegime || 'temperate';
-  const clampedHeat = Math.max(U4_BALANCE.thermalMin, Math.min(g.meltdownLimit - 1, g.netHeat));
+  const clampedHeat = Math.max(U4_BALANCE.thermalMin, Math.min(U4_BALANCE.thermalMax, g.netHeat));
   const tBadge = $('grid-thermal-badge');
   tBadge.className = `badge ${g.isMeltdown ? 'rose' : regime === 'cryo' ? '' : regime === 'pyro' ? 'amber' : 'purple'}`;
   tBadge.textContent = `Net Heat: ${g.netHeat >= 0 ? '+' : ''}${g.netHeat} (Meltdown >= +${g.meltdownLimit})`;
@@ -1324,25 +1351,42 @@ export function renderU4Grid(state, selectedNodeId = null, hoveredCell = null) {
   }
   $('u3-tg-status').textContent = g.isMeltdown
     ? `⚠ MELTDOWN (+${g.netHeat} Heat)`
-    : regime === 'cryo'
-      ? `❄ Cryo Farm (${g.netHeat} Heat)`
-      : regime === 'pyro'
-        ? `🔥 Pyro Push (+${g.netHeat} Heat)`
-        : `⚖ Temperate Harvest (${g.netHeat >= 0 ? '+' : ''}${g.netHeat} Heat)`;
+    : g.netHeat === 0
+      ? `⚖ Temperate Harvest (0 Heat)`
+      : regime === 'cryo'
+        ? `❄ Cryo Farm (${g.netHeat} Heat)`
+        : regime === 'pyro'
+          ? `🔥 Pyro Push (+${g.netHeat} Heat)`
+          : g.netHeat > 0
+            ? `🔥 Mild Pyro (+${g.netHeat} Heat)`
+            : `❄ Mild Cryo (${g.netHeat} Heat)`;
 
   $('u3-tg-effects').textContent = g.isMeltdown
-    ? `Penalty: ${U4_BALANCE.meltdownPenalty}× Forge, ATK, HP, Dust & Shards! Add Cryo Siphons or Thermal Inverters.`
+    ? `Penalty: ${U4_BALANCE.meltdownPenalty}× Forge, ATK, HP, Dust, Shards & Row Caches! Add Cryo Siphons or Thermal Inverters.`
     : clampedHeat > 0
-      ? `Pyro Push (+${clampedHeat}): +${Math.round(clampedHeat * 5)}% ATK · +${(clampedHeat * 2.5).toFixed(1)}% Forge`
+      ? `Pyro Push (+${clampedHeat}${g.netHeat > U4_BALANCE.thermalMax ? `, capped at +${U4_BALANCE.thermalMax}` : ''}): +${Math.round(clampedHeat * 5)}% ATK · +${(clampedHeat * 2.5).toFixed(1)}% Forge`
       : clampedHeat < 0
         ? `Cryo Farm (${clampedHeat}): +${Math.round(-clampedHeat * 5)}% Dust · +${Math.round(-clampedHeat * 3)}% Forge · +${Math.round(-clampedHeat * 2)}% HP`
-        : `Temperate Harvest (0 Heat): +50% Axiom Shards · +25% Row-Clear Rewards`;
+        : `Temperate Harvest (0 Heat): +50% Axiom Shards · +25% Row-Clear Caches`;
+
+  setTip(
+    $('u3-thermal-gauge'),
+    '3-Regime Axiom Thermal Polarity',
+    'Cryo (H < 0, up to −18) boosts Dust, Forge & HP. Exact Temperate (H = 0) grants +50% Axiom Shards & +25% Row-Clear Caches. Pyro (H > 0, capped at +18) boosts ATK & Forge.',
+    `Net Heat: ${g.netHeat >= 0 ? '+' : ''}${g.netHeat} · Meltdown at >= +${g.meltdownLimit} (${U4_BALANCE.meltdownPenalty}× all Circuit outputs)`
+  );
 
   // Loadout buttons (shared #u3-loadout-bar with Push/Farm/Harvest)
   for (const name of ['push', 'farm', 'harvest']) {
     const btn = document.querySelector(`[data-u3-loadout-load="${name}"]`);
     if (btn) btn.classList.toggle('active', u4.grid.activeLoadout === name);
   }
+  const harvSaveBtn = document.querySelector('[data-u3-loadout-save="harvest"]');
+  if (harvSaveBtn) harvSaveBtn.title = 'Save current circuit to Shard Harvest';
+  const copyBpBtn = $('btn-u3-grid-copy-bp');
+  if (copyBpBtn) copyBpBtn.title = 'Copy current circuit as an AFG4 blueprint';
+  const impBpBtn = $('btn-u3-grid-paste-bp');
+  if (impBpBtn) impBpBtn.title = 'Paste an AFG4 circuit blueprint';
   const autoLoadBar = $('u3-auto-loadout-bar');
   const hasAutoLoad = (u4.perks?.auto_loadout_u4 || 0) > 0;
   if (autoLoadBar) {
@@ -1407,13 +1451,19 @@ export function renderU4Grid(state, selectedNodeId = null, hoveredCell = null) {
 
   renderU4GridTraces(state, g, dim, hoveredCell);
 
-  // Unified Persistent .stat-box Summary
+  // Unified Persistent .stat-box Summary (reflects live amplified Circuit multipliers)
+  const gForgeEff = mults.breakdown?.forge?.[0]?.value ?? g.forgeMult;
+  const gAtkEff = mults.breakdown?.atk?.[0]?.value ?? g.atkMult;
+  const gHpEff = mults.breakdown?.hp?.[0]?.value ?? g.hpMult;
+  const gDustEff = mults.breakdown?.dust?.[0]?.value ?? g.dustMult;
+  const gShardEff = mults.breakdown?.shards?.[0]?.value ?? g.shardMult;
+  const gRowEff = mults.breakdown?.rowReward?.[0]?.value ?? g.rowRewardMult;
   renderGridSummaryBoxes($('grid-summary'), [
-    { key: 'u4-forge', label: 'Axiom Forge', value: `${fmt(state, g.forgeMult, 2)}×`, color: 'var(--cyan)' },
-    { key: 'u4-combat', label: 'Construct ATK / HP', value: `${fmt(state, g.atkMult, 2)}× / ${fmt(state, g.hpMult, 2)}×`, color: 'var(--amber)' },
-    { key: 'u4-dust', label: 'Void Dust', value: `${fmt(state, g.dustMult, 2)}×`, color: 'var(--rose)' },
-    { key: 'u4-shards', label: 'Axiom Shards', value: `${fmt(state, g.shardMult, 2)}×`, color: '#34d399' },
-    { key: 'u4-row', label: 'Row-Clear Mult', value: `${fmt(state, g.rowRewardMult, 2)}×`, color: '#c084fc' },
+    { key: 'u4-forge', label: 'Axiom Forge', value: `${fmt(state, gForgeEff, 2)}×`, color: 'var(--cyan)' },
+    { key: 'u4-combat', label: 'Construct ATK / HP', value: `${fmt(state, gAtkEff, 2)}× / ${fmt(state, gHpEff, 2)}×`, color: 'var(--amber)' },
+    { key: 'u4-dust', label: 'Void Dust', value: `${fmt(state, gDustEff, 2)}×`, color: 'var(--rose)' },
+    { key: 'u4-shards', label: 'Axiom Shards', value: `${fmt(state, gShardEff, 2)}×`, color: '#34d399' },
+    { key: 'u4-row', label: 'Row-Clear Caches', value: `${fmt(state, gRowEff, 2)}×`, color: '#c084fc' },
     { key: 'u4-heat', label: 'Thermal Regime', value: `${g.netHeat >= 0 ? '+' : ''}${g.netHeat} (${regime.toUpperCase()})` },
   ]);
 
@@ -1488,9 +1538,9 @@ const MF_PIPE_META = {
   wall_hugger:     { tag: '×1.18 Side-Mrg',  zone: 8,   unlockLabel: 'Z8' },
   corner_turbine:  { tag: '×1.10 CW / Str',  zone: 12,  unlockLabel: 'Z12' },
   booster_t:       { tag: '×1.15 1→2 T',     zone: 15,  unlockLabel: 'Z15' },
-  momentum_tube:   { tag: 'Up to ×1.12',     zone: 25,  unlockLabel: 'Z25' },
+  momentum_tube:   { tag: 'Up to ×1.12',     zone: 18,  unlockLabel: 'Z18' },
   dual_bridge:     { tag: '×1.08 Overpass',  zone: 30,  unlockLabel: 'Z30' },
-  open_air_relay:  { tag: '×1.20 1→3 Diag',  zone: 35,  unlockLabel: 'Z35' },
+  open_air_relay:  { tag: '×1.20 1→3 Diag',  zone: 25,  unlockLabel: 'Z25' },
   overdrive_cross: { tag: '×1.22 2→2 Cross', zone: 40,  unlockLabel: 'Z40' },
   merge_condenser: { tag: '×1.25 2→1 T',     zone: 60,  unlockLabel: 'Z60 SB' },
   resonance_node:  { tag: '+6% Adj Aura',    zone: 100, unlockLabel: 'Z100 SB' },
@@ -1693,7 +1743,7 @@ export function renderU4Manifold(state, selectedPipeId = 'straight', pipeRot = 0
   $('u4-manifold-ring-badge').textContent = `${ev.dim}×${ev.dim} Ring (r=${rad})`;
   $('u4-manifold-total-badge').textContent = `+${Math.round(ev.totalSinkBonusSum * 100)}% Sink Total`;
   $('u4-manifold-sub').textContent = nextRing
-    ? `Route South flow from Source (6,6) into (7,6) and split out to fixed Sinks. Zero pipe levelling — next Ring (${nextRing.dim}×${nextRing.dim}) unlocks at Zone ${nextRing.unlockZone}.`
+    ? `Route South flow from Source (6,6) into (7,6) and split out to fixed Sinks. Zero pipe levelling — next Ring (${nextRing.dim}×${nextRing.dim}) unlocks by defeating the Zone ${nextRing.unlockZone} Super-Boss.`
     : `Full 13×13 Manifold unlocked! Split & merge from the single South Source trunk across all 10 Sinks.`;
   $('u4-manifold-rot-label').textContent = `Rot: ${normRot * 90}° (R)`;
 
@@ -1780,25 +1830,31 @@ export function renderU4Manifold(state, selectedPipeId = 'straight', pipeRot = 0
       } else if (isWall) {
         refs.ico.textContent = '';
         refs.tag.textContent = '';
-        setTip(refs.btn, 'Citadel Wall', 'Impassable stone chokepoint. Adjacent Wall-Hugger Conduits gain 1.90× flow!');
+        setTip(refs.btn, 'Citadel Wall', 'Impassable stone chokepoint. Adjacent Wall-Hugger T conduits gain 1.18× flow!');
       } else if (sink) {
         refs.ico.textContent = playable ? (sink.icon || '❖') : '';
         refs.tag.textContent = playable ? `${Math.round(fillRatio * 100)}%` : '🔒';
         const col = !playable ? '#64748b' : fillRatio >= 0.999 ? '#6ee7b7' : fillRatio > 0.005 ? '#fde68a' : '#cbd5e1';
         refs.ico.style.color = col;
         refs.tag.style.color = col;
+        const sinkBonusLabel = sink.id === 'aegis_sink'
+          ? `+${Math.round((ev.aegisMitBonus || 0) * 100)}% Mit / -${((ev.aegisWardBonus || 0) * 100).toFixed(1).replace(/\.0$/, '')}% Ward`
+          : `+${Math.round((sInfo?.bonus || 0) * 100)}%`;
         setTip(
           refs.btn,
           `${sink.icon ? `${sink.icon} ` : ''}${sink.name} (${playable ? 'Unlocked' : `Ring r=${sink.ringRadius}`})`,
           sink.desc,
           playable
-            ? `Flow: ${(sInfo?.flowIn || 0).toFixed(2)} / ${sink.flowCap.toFixed(1)} → +${Math.round((sInfo?.bonus || 0) * 100)}%`
+            ? `Flow: ${(sInfo?.flowIn || 0).toFixed(2)} / ${sink.flowCap.toFixed(1)} → ${sinkBonusLabel}`
             : `Unlocks with ${sink.ringRadius * 2 + 1}×${sink.ringRadius * 2 + 1} Ring`
         );
       } else if (pipe) {
         refs.ico.textContent = '';
         refs.tag.textContent = '';
         refs.tag.style.color = '';
+        const fIn = ev.cellFlowIn?.[idx] || 0;
+        const pMult = flow > 0.001 ? (ev.cellPipeMult?.[idx] || pipe.baseMult || pipe.mult || 1) : (pipe.baseMult || pipe.mult || 1);
+        const aMult = ev.auraMult?.[idx] || 1;
         let condText = '';
         if (pipe.cat === 'conditional') {
           let activeCond = false;
@@ -1818,15 +1874,15 @@ export function renderU4Manifold(state, selectedPipeId = 'straight', pipeRot = 0
           } else if (pipe.id === 'merge_condenser') {
             const inEdges = (ev.flowEdges || []).filter((fe) => fe.to === idx).length;
             activeCond = inEdges >= 2;
-          } else if (pipe.id === 'corner_turbine' || pipe.id === 'momentum_tube') {
+          } else if (pipe.id === 'corner_turbine') {
             const straightIds = new Set(['straight', 'amp_straight', 'momentum_tube']);
             activeCond = (ev.flowEdges || []).some((fe) => fe.to === idx && straightIds.has(u4.manifold.cells[fe.from]?.id));
+          } else if (pipe.id === 'momentum_tube') {
+            activeCond = flow > 0.001 && pMult > (pipe.baseMult || 1) + 1e-6;
           }
-          condText = ` · Condition: ${activeCond ? `ACTIVE (×${pipe.mult.toFixed(2)})` : `Inactive (×${(pipe.baseMult || 1).toFixed(2)})`}`;
+          const activeMultVal = pipe.id === 'momentum_tube' ? pMult : pipe.mult;
+          condText = ` · Condition: ${activeCond ? `ACTIVE (×${activeMultVal.toFixed(2)})` : `Inactive (×${(pipe.baseMult || 1).toFixed(2)})`}`;
         }
-        const fIn = ev.cellFlowIn?.[idx] || 0;
-        const pMult = ev.cellPipeMult?.[idx] || pipe.mult || 1;
-        const aMult = ev.auraMult?.[idx] || 1;
         const leakedPorts = ev.cellLeakedPorts?.[idx] || 0;
         const leakedFlow = ev.cellLeaked?.[idx] || 0;
         const leakPct = flow > 0.001 && leakedFlow > 0 ? Math.round((leakedFlow / flow) * 100) : 0;
@@ -1849,7 +1905,9 @@ export function renderU4Manifold(state, selectedPipeId = 'straight', pipeRot = 0
         setTip(
           refs.btn,
           playable ? `Manifold Cell (${r},${c})` : 'Locked Outer Ring',
-          playable ? 'Click to place the selected pipe here. Press R to rotate placement.' : 'Expand Manifold Ring by advancing Zones.'
+          playable
+            ? 'Click to place the selected pipe here. Press R to rotate placement.'
+            : 'Expand Manifold Ring by defeating Named Super-Bosses (Z20, Z60, Z120, Z180).'
         );
       }
     }
@@ -1984,7 +2042,11 @@ export function renderU4Manifold(state, selectedPipeId = 'straight', pipeRot = 0
     refs.card.classList.toggle('locked', !unl);
     const pct = Math.min(100, (info?.fillRatio || 0) * 100);
     refs.fill.style.width = `${pct.toFixed(1)}%`;
-    refs.bonus.textContent = unl ? `+${Math.round((info?.bonus || 0) * 100)}%` : `r=${s.ringRadius}`;
+    refs.bonus.textContent = !unl
+      ? `r=${s.ringRadius}`
+      : s.id === 'aegis_sink'
+        ? `+${Math.round((ev.aegisMitBonus || 0) * 100)}% Mit / -${((ev.aegisWardBonus || 0) * 100).toFixed(1).replace(/\.0$/, '')}% Ward`
+        : `+${Math.round((info?.bonus || 0) * 100)}%`;
     refs.meta.textContent = unl
       ? `Flow: ${(info?.flowIn || 0).toFixed(2)} / ${s.flowCap.toFixed(1)} (${pct.toFixed(0)}%)`
       : `Unlocks at ${s.ringRadius * 2 + 1}×${s.ringRadius * 2 + 1} Ring`;
@@ -2351,10 +2413,18 @@ export function renderU4Vault(state, selectedPlateId = null, plateRot = 0, hover
         refs.btn.style.borderRadius = '';
         refs.lbl.textContent = sock ? SOCKET_SYM[sock] : '';
         refs.lbl.className = sock ? 'u4-vt-lbl vt-lbl-socket' : 'u4-vt-lbl';
+        const socketDesc =
+          sock === 'solar'
+            ? 'Solar Floor Socket: grants +50% score to the plate covering this cell.'
+            : sock === 'bridge'
+              ? 'Bridge Floor Socket: when covered by a plate, grants +20% aura score to every plate orthogonally adjacent to that covering plate.'
+              : sock === 'crown'
+                ? 'Crown Floor Socket: grants +100% score to the covering plate ONLY if it has ≥ 5 cells.'
+                : 'Select a Polyomino Plate on the right and click here to place (R to rotate).';
         setTip(
           refs.btn,
           sock ? `${sock.toUpperCase()} Floor Socket (${r},${c})` : `Vault Cell (${r},${c})`,
-          sock ? `Covering this ${sock} socket triggers plate socket bonuses!` : 'Select a Polyomino Plate on the right and click here to place (R to rotate).'
+          socketDesc
         );
       }
     }
@@ -2441,11 +2511,11 @@ export function renderU4Vault(state, selectedPlateId = null, plateRot = 0, hover
     core: '+60% on Socket',
     crook_l: '+40%/nook adj',
     crook_j: '+40%/nook adj',
-    wedge: '+30%/spine adj',
+    wedge: '+30%/neighbor',
     zigzag: '+25%/neighbor',
     cradle: '+90% pocket',
     cross: '+30% aura (≥2 edges)',
-    staircase: '+20%/socket·corner',
+    staircase: '+20%/sock·wall (≤6)',
   };
   const unlockedPlates = new Set(getUnlockedU4VaultPlates(u4).map((p) => p.id));
   const placedIds = new Set(ev.validPlacements.map((p) => p.id));
@@ -2589,6 +2659,10 @@ function formatU4PerkTipFormula(state, pk, lv, cost, maxed) {
     detail = `Reflect/Drain Ward: −${(lv * pk.perLv * 100).toFixed(1)}% → −${(nxt * pk.perLv * 100).toFixed(1)}%`;
   } else if (pk.id === 'kinetic_tempo') {
     detail = `Attack Speed Bonus: +${(lv * pk.perLv).toFixed(2)}/s → +${(nxt * pk.perLv).toFixed(2)}/s (hard cap ${U4_BALANCE.attackSpeedCap.toFixed(2)}/s)`;
+  } else if (pk.id === 'crown_resonance') {
+    detail = `Shards: ${(1 + lv * 0.15).toFixed(2)}× → ${(1 + nxt * 0.15).toFixed(2)}× · ATK/HP: ${(1 + lv * 0.45).toFixed(2)}× → ${(1 + nxt * 0.45).toFixed(2)}×`;
+  } else if (pk.id === 'axiom_apotheosis') {
+    detail = `ATK/HP/Forge: ${(1 + lv * 0.75).toFixed(2)}× → ${(1 + nxt * 0.75).toFixed(2)}× · Shards: ${(1 + lv * 0.12).toFixed(2)}× → ${(1 + nxt * 0.12).toFixed(2)}×`;
   } else {
     const curM = 1 + lv * pk.perLv;
     const nxtM = 1 + nxt * pk.perLv;
@@ -2945,6 +3019,8 @@ export function renderU4CombatBreakdown(state) {
   }
 
   // 4. Void Dust & Axiom Shard Drops (#cb-loot-rows)
+  const lTitle = $('cb-loot-title');
+  if (lTitle) lTitle.textContent = 'Void Dust, Axiom Shards & Warden XP';
   const lHost = $('cb-loot-rows');
   if (lHost) {
     const dustArr = Array.isArray(bd.dust) ? bd.dust : [];
@@ -2967,13 +3043,13 @@ export function renderU4CombatBreakdown(state) {
             bdTotal(`Z${u4.rift.zone} Boss Banked Shards`, `+${fmt(state, drops.shardTotal, 0)} Shards`, 'accent'),
           ]
         : [bdRow('Eligibility', `Unlocks at Citadel Zone ${U4_BALANCE.shardStartZone}+ Boss`)]),
-      `<div class="bd-group-hdr">WARDEN XP &amp; ROW-CLEAR REWARDS</div>`,
+      `<div class="bd-group-hdr">WARDEN XP &amp; ROW-CLEAR CACHES</div>`,
       bdRow(
         bossXpClaimed ? 'Zone Boss XP (Claimed This Run)' : 'First-Clear Zone Boss XP',
         bossXpClaimed ? '0 XP (already cleared)' : `+${fmt(state, drops.wardenXpTotal, 0)} XP`,
         bossXpClaimed ? '' : 'accent'
       ),
-      bdRow('Row-Clear Reward Multiplier', `×${fmt(state, mults.rowRewardMult, 2)}`),
+      bdRow('Row-Clear Cache Multiplier', `×${fmt(state, mults.rowRewardMult, 2)}`),
     ];
     lHost.innerHTML = lRows.join('');
   }

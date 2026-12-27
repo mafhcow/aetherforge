@@ -318,6 +318,7 @@ export function renderU2Header(state, { lastSaveAt, lastSaveStorage, saveClash =
 
   // Overdrive
   const odBtn = $('btn-overdrive');
+  odBtn.disabled = false;
   const odLocked = u2.challenges.active === 'static_chassis';
   const odUnavailable = odLocked || (!u2.overdrive.active && u2.overdrive.bankSeconds < 1);
   odBtn.classList.toggle('active', odActive);
@@ -2307,6 +2308,8 @@ export function renderU2CombatBreakdown(state) {
   const eRowsEl = $('cb-enemy-rows');
   if (eRowsEl) eRowsEl.innerHTML = eRows.join('');
 
+  const lTitle = $('cb-loot-title');
+  if (lTitle) lTitle.textContent = 'Void Dust, Sentinel XP & Boss Mechanics';
   const lRowsEl = $('cb-loot-rows');
   if (lRowsEl) {
     const bd = getU2DropBreakdown(state, mults);
