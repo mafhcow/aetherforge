@@ -86,10 +86,21 @@ export function canPlaceU4VaultPlate(u4, plateId, anchorR, anchorC, rot = 0, ign
  * Evaluates all placed Polyomino Plates, Floor Sockets, and shape-specific edge synergies.
  * Strictly linear: Vault Essence/hr = totalScore * 2.0 * externalMult.
  */
+let _lastVaultKey = '';
+let _lastVaultResult = null;
+
 export function evaluateU4Vault(u4, externalMult = 1.0) {
   const stageDef = getU4VaultStageDef(u4);
   const dim = stageDef.dim;
   const maxZone = Math.max(1, u4?.rift?.maxZoneAll || 1);
+  const placements = u4?.vault?.placements || [];
+
+  let key = `${stageDef.stage}|${maxZone}|${externalMult}`;
+  for (let i = 0; i < placements.length; i++) {
+    const pl = placements[i];
+    if (pl) key += `|${pl.id}@${pl.r},${pl.c}:${pl.rot}`;
+  }
+  if (key === _lastVaultKey && _lastVaultResult) return _lastVaultResult;
 
   const socketMap = new Map();
   for (const s of stageDef.sockets) {
@@ -316,7 +327,7 @@ export function evaluateU4Vault(u4, externalMult = 1.0) {
   const essencePerHr = totalScore * 0.015 * Math.max(0, Number(externalMult) || 1.0);
   const density = stageDef.cells > 0 ? filledCells / stageDef.cells : 0;
 
-  return {
+  const result = {
     stage: stageDef.stage,
     dim,
     totalCells: stageDef.cells,
@@ -329,6 +340,9 @@ export function evaluateU4Vault(u4, externalMult = 1.0) {
     links,
     validPlacements,
   };
+  _lastVaultKey = key;
+  _lastVaultResult = result;
+  return result;
 }
 
 export function stepU4Vault(state, dtSec, externalMult = 1.0) {

@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.1.0] - 2026-12-27
+
+### Added
+- **Optimization Rigor & Mandatory Manual Wiki Audit Standard (`docs/ARCHITECTURE.md`, `docs/BALANCE_AND_SIMULATION.md`)**: Documented non-negotiable solver engineering rules (structural placement constraints, dead-node penalties, multi-cell SA + 2-stage deterministic polish, cross-profile memoized sim budgets) and mandatory manual agent auditing for all final Codex Wiki blueprints.
+- **Automated U4 Wiki Blueprint Quality Gate (`test/engine.test.mjs`)**: Added permanent CI assertions verifying all U4 Wiki grids have 0 off-rim Perimeter Anchors, 0 row-0 Thermal Inverters, 0 dead link-dependent nodes, 0 copy-cap violations, 0 Meltdowns, and exact `AFG4` string/array sync.
+
+### Changed
+- **Upgraded Axiom Circuit Grid Solver (`sim/u4_solvers.mjs`, `sim/u4_sim.mjs`)**: Enforced rim-only `perimeter_anchor` and `r > 0` `thermal_inverter` placement constraints, added dead-node penalties and secondary stat tie-breakers, added 2-cell simultaneous SA mutations and deterministic 2-cell swap polish, and increased `sim/u4_sim.mjs` grid solver budget from `2×220` to `10×1,000` with a shared `GLOBAL_GRID_CACHE` (reducing 6-profile expected Z240 times by ~27–31%: `53.98d < 56.81d < 59.61d < 77.13d < 156.67d < 262.17d`).
+- **Audited Part 4 Codex Wiki Grids (`src/wiki/wikiData.mjs`)**: Replaced `u4_z120_harvest` (`4.79× → 6.19×` Shards, fixing off-rim dead anchor), `u4_z210_push` (`10.22× → 14.92×` ATK), and `u4_z210_harvest` (`6.54× → 8.61×` Shards) with manually audited 0-dead-node blueprints.
+
+### Fixed
+- **Long-Session Memory & Allocation Optimization (`src/engine/u4Manifold.mjs`, `u4Vault.mjs`, `u4Grid.mjs`, `src/ui/app.mjs`, `tooltip.mjs`, `u2Renderers.mjs`, `u3Renderers.mjs`, `u4Renderers.mjs`)**:
+  - Added single-entry memoization to `evaluateU4Manifold`, `evaluateU4Vault`, and `evaluateU4Grid` to eliminate 100Hz `Float64Array`/`Map`/`Set` allocation churn (6× faster U4 20k-tick benchmark: `763.6ms → 126.8ms`).
+  - Eliminated 20Hz `.innerHTML` detached DOM/SVG node churn across U3/U4 `stats-grid`, U3 Astrolabe SVG (converted to persistent SVG nodes), U3/U4 Super-Boss banners, and U2 `u2-chassis-active`.
+  - Fixed a 20Hz `saveClash` decode/parse loop in `performSave()` via `lastSaveAttemptAt`, skipped `renderAll()` while `document.hidden` is true, and capped concurrent toast nodes to 6.
+
 ## [4.0.7] - 2026-12-19
 
 ### Changed
@@ -401,7 +417,8 @@ Initial public release of **Aetherforge — 10-Phase (~3-Month) Incremental Stel
 - **Automated Verification**: Deterministic Node unit test suite (`test/engine.test.mjs`) and 100-day human-schedule balance simulator (`sim/simulate.mjs`).
 - **GitHub Pages Deployment**: Static ES-module deployment workflow (`.github/workflows/pages.yml`) and `.nojekyll`.
 
-[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v4.0.7...HEAD
+[Unreleased]: https://github.com/mafhcow/aetherforge/compare/v4.1.0...HEAD
+[4.1.0]: https://github.com/mafhcow/aetherforge/compare/v4.0.7...v4.1.0
 [4.0.7]: https://github.com/mafhcow/aetherforge/compare/v4.0.6...v4.0.7
 [4.0.6]: https://github.com/mafhcow/aetherforge/compare/v4.0.5...v4.0.6
 [4.0.5]: https://github.com/mafhcow/aetherforge/compare/v4.0.4...v4.0.5

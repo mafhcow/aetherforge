@@ -179,6 +179,7 @@ let hoveredGridCell = null;
 let dragPayload = null;
 let dragSourceEl = null;
 let lastSaveAt = Date.now();
+let lastSaveAttemptAt = Date.now();
 let lastSaveStorage = 'cookie';
 let saveClash = null;
 let prevLogCount = 1;
@@ -337,20 +338,27 @@ function boot() {
     state.lastTickAt = Date.now();
     const firstLogBefore = state.log[0]?.text;
     tick(state, dt);
-    if (state.log[0]?.text && state.log[0].text !== firstLogBefore) {
-      showToast(state.log[0].text, 'success');
+    if (!document.hidden) {
+      if (state.log[0]?.text && state.log[0].text !== firstLogBefore) {
+        showToast(state.log[0].text, 'success');
+      }
+      checkTutorialTriggers();
+      renderAll();
     }
-    checkTutorialTriggers();
-    renderAll();
 
-    if (Date.now() - lastSaveAt >= (state.settings.autosaveSec || 10) * 1000) {
+    if (Date.now() - lastSaveAttemptAt >= (state.settings.autosaveSec || 10) * 1000) {
       performSave();
     }
   }, 50);
 
   window.addEventListener('beforeunload', () => performSave());
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) performSave();
+    if (document.hidden) {
+      performSave();
+    } else {
+      checkTutorialTriggers();
+      renderAll();
+    }
   });
 }
 
@@ -361,7 +369,9 @@ function getCurrentPhaseNumber(s) {
 }
 
 function performSave(options = {}) {
-  state.lastTickAt = Date.now();
+  const nowMs = Date.now();
+  lastSaveAttemptAt = nowMs;
+  state.lastTickAt = nowMs;
   const res = saveToCookies(state, options);
   if (res.clash) {
     const wasClashing = Boolean(saveClash);
@@ -378,7 +388,7 @@ function performSave(options = {}) {
     }
   } else {
     saveClash = null;
-    lastSaveAt = Date.now();
+    lastSaveAt = nowMs;
     lastSaveStorage = res.storage;
   }
   renderSaveBadge(lastSaveAt, lastSaveStorage, saveClash, state.settings.notation || 'standard');

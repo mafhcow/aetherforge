@@ -200,6 +200,12 @@ const u3Dom = {
   astrolabeBodiesRefBuilt: false,
   astrolabeBodyRefNodes: {},
   astrolabeSvgBuilt: false,
+  astrolabeSvgRingCount: 0,
+  astrolabeSvgNodes: null,
+  statsBuilt: false,
+  statValNodes: [],
+  lastSbBoxSig: '',
+  lastSbBannerSig: '',
   lastLogSig: '',
   lastCbSig: '',
   lastAutoPerkPctSynced: null,
@@ -234,6 +240,12 @@ export function resetU3DomCache() {
   u3Dom.astrolabeCrownsBuilt = false;
   u3Dom.astrolabeBodiesRefBuilt = false;
   u3Dom.astrolabeSvgBuilt = false;
+  u3Dom.astrolabeSvgRingCount = 0;
+  u3Dom.astrolabeSvgNodes = null;
+  u3Dom.statsBuilt = false;
+  u3Dom.statValNodes = [];
+  u3Dom.lastSbBoxSig = '';
+  u3Dom.lastSbBannerSig = '';
   u3Dom.lastLogSig = '';
   u3Dom.lastCbSig = '';
   u3Dom.lastAutoPerkPctSynced = null;
@@ -572,10 +584,14 @@ export function renderU3Forge(state, buyMode = '1') {
   const nextSb = U3_SUPER_BOSSES.find((sb) => !u3.superBossesCleared?.[sb.id]);
   const sbBox = $('u3-next-sb-box');
   if (sbBox) {
-    if (nextSb) {
-      sbBox.innerHTML = `<strong>Next Super-Boss — Zone ${nextSb.zone}: ${nextSb.name}</strong><br/><span class="muted">${nextSb.desc}</span><br/><span style="color:#fde68a;">Reward: ${nextSb.rewardDesc}</span>`;
-    } else {
-      sbBox.innerHTML = `<strong>♛ All 12 Super-Bosses Defeated!</strong><br/><span class="muted">You have conquered The Sovereign Apex (Z300) and unlocked Endless Sovereign Mode.</span>`;
+    const sbBoxSig = nextSb ? nextSb.id : 'all_cleared';
+    if (sbBoxSig !== u3Dom.lastSbBoxSig) {
+      u3Dom.lastSbBoxSig = sbBoxSig;
+      if (nextSb) {
+        sbBox.innerHTML = `<strong>Next Super-Boss — Zone ${nextSb.zone}: ${nextSb.name}</strong><br/><span class="muted">${nextSb.desc}</span><br/><span style="color:#fde68a;">Reward: ${nextSb.rewardDesc}</span>`;
+      } else {
+        sbBox.innerHTML = `<strong>♛ All 12 Super-Bosses Defeated!</strong><br/><span class="muted">You have conquered The Sovereign Apex (Z300) and unlocked Endless Sovereign Mode.</span>`;
+      }
     }
   }
 }
@@ -631,15 +647,23 @@ export function renderU3Rift(state) {
     if (zoneSb) {
       sbBanner.classList.remove('hidden');
       sbBanner.classList.toggle('active-sb', eStats.isBoss);
-      sbBanner.innerHTML = `<div class="u3-sb-text"><strong>♛ SUPER-BOSS ZONE ${zoneSb.zone}: ${zoneSb.name}</strong> · ${zoneSb.desc} <span style="color:#fde68a;">(${zoneSb.rewardDesc})</span></div>`;
+      const bannerSig = `sb:${zoneSb.zone}`;
+      if (bannerSig !== u3Dom.lastSbBannerSig) {
+        u3Dom.lastSbBannerSig = bannerSig;
+        sbBanner.innerHTML = `<div class="u3-sb-text"><strong>♛ SUPER-BOSS ZONE ${zoneSb.zone}: ${zoneSb.name}</strong> · ${zoneSb.desc} <span style="color:#fde68a;">(${zoneSb.rewardDesc})</span></div>`;
+      }
       setTip(sbBanner, `♛ Super-Boss Zone ${zoneSb.zone}: ${zoneSb.name}`, zoneSb.desc, `Reward: ${zoneSb.rewardDesc}`);
     } else {
       const nextSb = U3_SUPER_BOSSES.find((s) => s.zone > u3.rift.zone);
       sbBanner.classList.remove('hidden');
       sbBanner.classList.remove('active-sb');
-      sbBanner.innerHTML = nextSb
-        ? `<div class="u3-sb-text">Next Super-Boss in <strong>${nextSb.zone - u3.rift.zone} zones</strong>: <strong>Z${nextSb.zone} ${nextSb.name}</strong> — <span class="muted">${nextSb.rewardDesc}</span></div>`
-        : `<div class="u3-sb-text"><strong>♛ Beyond the Sovereign Apex</strong> — Endless Sovereign scaling active!</div>`;
+      const bannerSig = nextSb ? `next:${nextSb.zone}:${u3.rift.zone}` : 'endless';
+      if (bannerSig !== u3Dom.lastSbBannerSig) {
+        u3Dom.lastSbBannerSig = bannerSig;
+        sbBanner.innerHTML = nextSb
+          ? `<div class="u3-sb-text">Next Super-Boss in <strong>${nextSb.zone - u3.rift.zone} zones</strong>: <strong>Z${nextSb.zone} ${nextSb.name}</strong> — <span class="muted">${nextSb.rewardDesc}</span></div>`
+          : `<div class="u3-sb-text"><strong>♛ Beyond the Sovereign Apex</strong> — Endless Sovereign scaling active!</div>`;
+      }
       if (nextSb) {
         setTip(sbBanner, `Upcoming Super-Boss — Zone ${nextSb.zone}: ${nextSb.name}`, nextSb.desc, `Reward: ${nextSb.rewardDesc}`);
       } else {
@@ -2121,53 +2145,133 @@ export function renderU3Astrolabe(state) {
     `Cycle Output: +${fmt(state, ev.harmonicsPerHr, 1)} Harmonics/hr · ${ev.syzygyCount} Syz · ${ev.trineCount} Tri · ${ev.oppositionCount} Opp`
   );
 
-  // Live animated SVG concentric orbital clockwork
+  // Live animated SVG concentric orbital clockwork (persistent SVG DOM — zero 20Hz innerHTML thrashing!)
   const svg = $('u3-astrolabe-svg');
   if (svg) {
+    const SVG_NS = 'http://www.w3.org/2000/svg';
     const cx = 180;
     const cy = 180;
-    const phaseStep = (Date.now() / 1600) * ev.speedMult;
-    const parts = [];
-    // 12 clock ticks
-    for (let s = 0; s < U3_ASTROLABE_SLOTS; s++) {
-      const ang = (s / U3_ASTROLABE_SLOTS) * Math.PI * 2 - Math.PI / 2;
-      const x1 = cx + Math.cos(ang) * 158;
-      const y1 = cy + Math.sin(ang) * 158;
-      const x2 = cx + Math.cos(ang) * 168;
-      const y2 = cy + Math.sin(ang) * 168;
-      parts.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="rgba(148,163,184,0.35)" stroke-width="1.5"/>`);
+    const maxPairs = (ringCount * (ringCount - 1)) / 2;
+    if (!u3Dom.astrolabeSvgBuilt || u3Dom.astrolabeSvgRingCount !== ringCount) {
+      svg.textContent = '';
+      // 12 static clock ticks
+      for (let s = 0; s < U3_ASTROLABE_SLOTS; s++) {
+        const ang = (s / U3_ASTROLABE_SLOTS) * Math.PI * 2 - Math.PI / 2;
+        const tick = document.createElementNS(SVG_NS, 'line');
+        tick.setAttribute('x1', (cx + Math.cos(ang) * 158).toFixed(1));
+        tick.setAttribute('y1', (cy + Math.sin(ang) * 158).toFixed(1));
+        tick.setAttribute('x2', (cx + Math.cos(ang) * 168).toFixed(1));
+        tick.setAttribute('y2', (cy + Math.sin(ang) * 168).toFixed(1));
+        tick.setAttribute('stroke', 'rgba(148,163,184,0.35)');
+        tick.setAttribute('stroke-width', '1.5');
+        svg.appendChild(tick);
+      }
+      const orbits = [];
+      const bodyCircles = [];
+      const bodyTexts = [];
+      for (let r = 0; r < ringCount; r++) {
+        const radius = 36 + r * 22;
+        const orbit = document.createElementNS(SVG_NS, 'circle');
+        orbit.setAttribute('cx', String(cx));
+        orbit.setAttribute('cy', String(cy));
+        orbit.setAttribute('r', String(radius));
+        orbit.setAttribute('fill', 'none');
+        orbit.setAttribute('stroke-width', '1.5');
+        svg.appendChild(orbit);
+        orbits.push(orbit);
+
+        const bc = document.createElementNS(SVG_NS, 'circle');
+        bc.setAttribute('r', '10');
+        bc.setAttribute('fill', '#0e1424');
+        bc.setAttribute('stroke-width', '2');
+        bc.style.display = 'none';
+        svg.appendChild(bc);
+        bodyCircles.push(bc);
+
+        const bt = document.createElementNS(SVG_NS, 'text');
+        bt.setAttribute('text-anchor', 'middle');
+        bt.setAttribute('font-size', '11');
+        bt.style.display = 'none';
+        svg.appendChild(bt);
+        bodyTexts.push(bt);
+      }
+      const beams = [];
+      for (let p = 0; p < maxPairs; p++) {
+        const ln = document.createElementNS(SVG_NS, 'line');
+        ln.setAttribute('stroke-opacity', '0.55');
+        ln.setAttribute('stroke-width', '1.6');
+        ln.style.display = 'none';
+        svg.appendChild(ln);
+        beams.push(ln);
+      }
+      const core = document.createElementNS(SVG_NS, 'circle');
+      core.setAttribute('cx', String(cx));
+      core.setAttribute('cy', String(cy));
+      core.setAttribute('r', '8');
+      core.setAttribute('fill', '#fbbf24');
+      core.setAttribute('fill-opacity', '0.85');
+      svg.appendChild(core);
+
+      u3Dom.astrolabeSvgNodes = { orbits, bodyCircles, bodyTexts, beams };
+      u3Dom.astrolabeSvgRingCount = ringCount;
+      u3Dom.astrolabeSvgBuilt = true;
     }
+
+    const { orbits, bodyCircles, bodyTexts, beams } = u3Dom.astrolabeSvgNodes;
+    const phaseStep = (Date.now() / 1600) * ev.speedMult;
     const bodyPos = [];
     for (let r = 0; r < ringCount; r++) {
       const radius = 36 + r * 22;
       const ring = u3.astrolabe.rings[r] || { body: null, gear: 'g1', startSlot: 0 };
       const gear = U3_ASTROLABE_GEARS.find((g) => g.id === ring.gear) || U3_ASTROLABE_GEARS[0];
       const body = ring.body ? U3_ASTROLABE_BODIES[ring.body] : null;
-      parts.push(`<circle cx="${cx}" cy="${cy}" r="${radius}" fill="none" stroke="${body ? body.color : 'rgba(148,163,184,0.22)'}" stroke-opacity="${body ? '0.45' : '0.25'}" stroke-width="1.5"/>`);
+      orbits[r].setAttribute('stroke', body ? body.color : 'rgba(148,163,184,0.22)');
+      orbits[r].setAttribute('stroke-opacity', body ? '0.45' : '0.25');
       if (body) {
         const slotPos = (ring.startSlot + phaseStep * gear.step) % U3_ASTROLABE_SLOTS;
         const ang = (slotPos / U3_ASTROLABE_SLOTS) * Math.PI * 2 - Math.PI / 2;
         const bx = cx + Math.cos(ang) * radius;
         const by = cy + Math.sin(ang) * radius;
-        bodyPos.push({ bx, by, color: body.color, slot: Math.round(slotPos) % 12, step: gear.step });
-        parts.push(`<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="10" fill="#0e1424" stroke="${body.color}" stroke-width="2"/>`);
-        parts.push(`<text x="${bx.toFixed(1)}" y="${(by + 4).toFixed(1)}" text-anchor="middle" font-size="11" fill="${body.color}">${body.symbol}</text>`);
+        const bxStr = bx.toFixed(1);
+        const byStr = by.toFixed(1);
+        bodyPos.push({ bxStr, byStr, slot: Math.round(slotPos) % 12, step: gear.step });
+        bodyCircles[r].setAttribute('cx', bxStr);
+        bodyCircles[r].setAttribute('cy', byStr);
+        bodyCircles[r].setAttribute('stroke', body.color);
+        bodyCircles[r].style.display = '';
+        bodyTexts[r].setAttribute('x', bxStr);
+        bodyTexts[r].setAttribute('y', (by + 4).toFixed(1));
+        bodyTexts[r].setAttribute('fill', body.color);
+        if (bodyTexts[r].textContent !== body.symbol) bodyTexts[r].textContent = body.symbol;
+        bodyTexts[r].style.display = '';
+      } else {
+        bodyCircles[r].style.display = 'none';
+        bodyTexts[r].style.display = 'none';
       }
     }
-    // Highlight live Dynamic Transit Syzygy / Trine / Opposition beams between rings on different gears
+    let beamIdx = 0;
     for (let i = 0; i < bodyPos.length; i++) {
       for (let j = i + 1; j < bodyPos.length; j++) {
         if (bodyPos[i].step === bodyPos[j].step) continue;
         const diff = Math.abs(bodyPos[i].slot - bodyPos[j].slot);
         const d = Math.min(diff, 12 - diff);
-        if (d === 0 || d === 4 || d === 6) {
+        if ((d === 0 || d === 4 || d === 6) && beamIdx < beams.length) {
+          const ln = beams[beamIdx++];
           const stroke = d === 0 ? '#fbbf24' : d === 4 ? '#38bdf8' : '#c084fc';
-          parts.push(`<line x1="${bodyPos[i].bx.toFixed(1)}" y1="${bodyPos[i].by.toFixed(1)}" x2="${bodyPos[j].bx.toFixed(1)}" y2="${bodyPos[j].by.toFixed(1)}" stroke="${stroke}" stroke-opacity="0.55" stroke-width="1.6" stroke-dasharray="${d === 0 ? '' : '4 3'}"/>`);
+          ln.setAttribute('x1', bodyPos[i].bxStr);
+          ln.setAttribute('y1', bodyPos[i].byStr);
+          ln.setAttribute('x2', bodyPos[j].bxStr);
+          ln.setAttribute('y2', bodyPos[j].byStr);
+          ln.setAttribute('stroke', stroke);
+          if (d === 0) ln.removeAttribute('stroke-dasharray');
+          else ln.setAttribute('stroke-dasharray', '4 3');
+          ln.style.display = '';
         }
       }
     }
-    parts.push(`<circle cx="${cx}" cy="${cy}" r="8" fill="#fbbf24" fill-opacity="0.85"/>`);
-    svg.innerHTML = parts.join('');
+    for (; beamIdx < beams.length; beamIdx++) {
+      beams[beamIdx].style.display = 'none';
+    }
   }
 
   // Ring Controls (persistent DOM — never overwritten on tick!)
@@ -2350,9 +2454,21 @@ export function renderU3Stats(state) {
     ['Construct ATK / HP Mult', `${fmt(state, mults.atkMult)}× / ${fmt(state, mults.hpMult)}×`],
     ['Echo Multiplier', `${fmt(state, mults.echoMult)}×`],
   ];
-  $('stats-grid').innerHTML = items
-    .map(([k, v]) => `<div class="stat-box"><div class="muted">${k}</div><strong>${v}</strong></div>`)
-    .join('');
+  if (!u3Dom.statsBuilt || u3Dom.statValNodes.length !== items.length) {
+    const host = $('stats-grid');
+    host.innerHTML = '';
+    u3Dom.statValNodes = items.map(([k]) => {
+      const box = document.createElement('div');
+      box.className = 'stat-box';
+      box.innerHTML = `<div class="muted">${k}</div><strong></strong>`;
+      host.appendChild(box);
+      return box.querySelector('strong');
+    });
+    u3Dom.statsBuilt = true;
+  }
+  items.forEach(([, v], i) => {
+    if (u3Dom.statValNodes[i].textContent !== v) u3Dom.statValNodes[i].textContent = v;
+  });
 
   const legacyCard = $('u1-legacy-card');
   if (legacyCard && state.u2Legacy) {

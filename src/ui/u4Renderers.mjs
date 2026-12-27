@@ -197,6 +197,10 @@ const u4Dom = {
   vaultBlessingsBuilt: false,
   vaultBlessingNodes: {},
   lastVaultSvgSig: '',
+  statsBuilt: false,
+  statValNodes: [],
+  lastSbBoxSig: '',
+  lastSbBannerSig: '',
   lastLogSig: '',
   lastCbSig: '',
   lastAutoPerkPctSynced: null,
@@ -231,6 +235,10 @@ export function resetU4DomCache() {
   u4Dom.vaultPaletteBuilt = false;
   u4Dom.vaultBlessingsBuilt = false;
   u4Dom.lastVaultSvgSig = '';
+  u4Dom.statsBuilt = false;
+  u4Dom.statValNodes = [];
+  u4Dom.lastSbBoxSig = '';
+  u4Dom.lastSbBannerSig = '';
   u4Dom.lastLogSig = '';
   u4Dom.lastCbSig = '';
   u4Dom.lastAutoPerkPctSynced = null;
@@ -608,14 +616,18 @@ export function renderU4Forge(state, buyMode = '1') {
   const nextSb = U4_SUPER_BOSSES.find((sb) => !u4.superBossesCleared?.[sb.id]);
   const sbBox = $('u4-next-sb-box');
   if (sbBox) {
-    if (nextSb) {
-      const sbArchStr = (nextSb.archetypes || []).map((id) => {
-        const a = U4_BOSS_ARCHETYPES.find((x) => x.id === id);
-        return a ? `${a.name} (${a.tag})` : id;
-      }).join(' + ');
-      sbBox.innerHTML = `<strong>Next Super-Boss — Zone ${nextSb.zone}: ${nextSb.name}</strong><br/><span class="muted">${sbArchStr} · ${nextSb.hpMult}× HP / ${nextSb.atkMult}× ATK</span><br/><span style="color:#6ee7b7;">Reward: ${nextSb.rewardDesc}</span>`;
-    } else {
-      sbBox.innerHTML = `<strong>⟐ All 12 Citadel Super-Bosses Defeated!</strong><br/><span class="muted">You have conquered The Axiom Crown (Z240) and unlocked Endless Citadel Mode.</span>`;
+    const sbBoxSig = nextSb ? nextSb.id : 'all_cleared';
+    if (sbBoxSig !== u4Dom.lastSbBoxSig) {
+      u4Dom.lastSbBoxSig = sbBoxSig;
+      if (nextSb) {
+        const sbArchStr = (nextSb.archetypes || []).map((id) => {
+          const a = U4_BOSS_ARCHETYPES.find((x) => x.id === id);
+          return a ? `${a.name} (${a.tag})` : id;
+        }).join(' + ');
+        sbBox.innerHTML = `<strong>Next Super-Boss — Zone ${nextSb.zone}: ${nextSb.name}</strong><br/><span class="muted">${sbArchStr} · ${nextSb.hpMult}× HP / ${nextSb.atkMult}× ATK</span><br/><span style="color:#6ee7b7;">Reward: ${nextSb.rewardDesc}</span>`;
+      } else {
+        sbBox.innerHTML = `<strong>⟐ All 12 Citadel Super-Bosses Defeated!</strong><br/><span class="muted">You have conquered The Axiom Crown (Z240) and unlocked Endless Citadel Mode.</span>`;
+      }
     }
   }
 }
@@ -680,14 +692,22 @@ export function renderU4Rift(state) {
     if (zoneSb) {
       const traits = formatSbTraits(zoneSb);
       sbBanner.classList.toggle('active-sb', eStats.isBoss);
-      sbBanner.innerHTML = `<div class="u3-sb-text"><strong>⟐ SUPER-BOSS ZONE ${zoneSb.zone} (${gSize}×${gSize}): ${zoneSb.name}</strong> · ${traits} <span style="color:#6ee7b7;">(${zoneSb.rewardDesc})</span></div>`;
+      const bannerSig = `sb:${zoneSb.zone}:${gSize}`;
+      if (bannerSig !== u4Dom.lastSbBannerSig) {
+        u4Dom.lastSbBannerSig = bannerSig;
+        sbBanner.innerHTML = `<div class="u3-sb-text"><strong>⟐ SUPER-BOSS ZONE ${zoneSb.zone} (${gSize}×${gSize}): ${zoneSb.name}</strong> · ${traits} <span style="color:#6ee7b7;">(${zoneSb.rewardDesc})</span></div>`;
+      }
       setTip(sbBanner, `⟐ Super-Boss Zone ${zoneSb.zone}: ${zoneSb.name}`, traits, `Reward: ${zoneSb.rewardDesc}`);
     } else {
       const nextSb = U4_SUPER_BOSSES.find((s) => s.zone > u4.rift.zone);
       sbBanner.classList.remove('active-sb');
-      sbBanner.innerHTML = nextSb
-        ? `<div class="u3-sb-text">Next Super-Boss in <strong>${nextSb.zone - u4.rift.zone} zones</strong>: <strong>Z${nextSb.zone} ${nextSb.name}</strong> — <span class="muted">${nextSb.rewardDesc}</span></div>`
-        : `<div class="u3-sb-text"><strong>⟐ Beyond the Axiom Crown</strong> — Endless Citadel scaling active!</div>`;
+      const bannerSig = nextSb ? `next:${nextSb.zone}:${u4.rift.zone}` : 'endless';
+      if (bannerSig !== u4Dom.lastSbBannerSig) {
+        u4Dom.lastSbBannerSig = bannerSig;
+        sbBanner.innerHTML = nextSb
+          ? `<div class="u3-sb-text">Next Super-Boss in <strong>${nextSb.zone - u4.rift.zone} zones</strong>: <strong>Z${nextSb.zone} ${nextSb.name}</strong> — <span class="muted">${nextSb.rewardDesc}</span></div>`
+          : `<div class="u3-sb-text"><strong>⟐ Beyond the Axiom Crown</strong> — Endless Citadel scaling active!</div>`;
+      }
       if (nextSb) {
         setTip(sbBanner, `Upcoming Super-Boss — Zone ${nextSb.zone}: ${nextSb.name}`, formatSbTraits(nextSb), `Reward: ${nextSb.rewardDesc}`);
       } else {
@@ -2756,9 +2776,21 @@ export function renderU4Stats(state) {
     ['Lifetime Axiom Aether', fmt(state, u4.totalAetherAll)],
   ];
 
-  $('stats-grid').innerHTML = items
-    .map(([l, v]) => `<div class="stat-box"><div class="label">${l}</div><div class="val">${v}</div></div>`)
-    .join('');
+  if (!u4Dom.statsBuilt || u4Dom.statValNodes.length !== items.length) {
+    const host = $('stats-grid');
+    host.innerHTML = '';
+    u4Dom.statValNodes = items.map(([l]) => {
+      const box = document.createElement('div');
+      box.className = 'stat-box';
+      box.innerHTML = `<div class="label">${l}</div><div class="val"></div>`;
+      host.appendChild(box);
+      return box.querySelector('.val');
+    });
+    u4Dom.statsBuilt = true;
+  }
+  items.forEach(([, v], i) => {
+    if (u4Dom.statValNodes[i].textContent !== v) u4Dom.statValNodes[i].textContent = v;
+  });
 
   const curNot = state.settings?.notation || 'standard';
   const statsNotGroup = $('stats-notation-group');

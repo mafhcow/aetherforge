@@ -159,10 +159,20 @@ function isStraightKind(id) {
  * - Multiple incoming streams into the same pipe SUM before applying that pipe's multiplier & auras.
  * - `sinkEffectMult` amplifies Sink output bonuses ONLY (never adds pipe flow!).
  */
+let _lastManifoldKey = '';
+let _lastManifoldResult = null;
+
 export function evaluateU4Manifold(u4, sinkEffectMult = 1.0) {
   const rad = getU4ManifoldRadius(u4);
   const cells = u4?.manifold?.cells || [];
   const disabled = u4?.challenges?.active === 'c_silent_manifold';
+
+  let key = `${rad}|${disabled ? 1 : 0}|${sinkEffectMult}`;
+  for (let i = 0; i < U4_MANIFOLD_CELLS; i++) {
+    const c = cells[i];
+    if (c && c.id) key += `|${i}:${c.id}:${c.rot || 0}`;
+  }
+  if (key === _lastManifoldKey && _lastManifoldResult) return _lastManifoldResult;
 
   // 1. Precompute Aura bonuses per cell (Resonance Node orthogonal +25%, Diagonal Harmonizer diagonal +20%)
   const auraMult = new Float64Array(U4_MANIFOLD_CELLS).fill(1.0);
@@ -437,7 +447,7 @@ export function evaluateU4Manifold(u4, sinkEffectMult = 1.0) {
   }
 
   const aegisRatio = sinks.aegis_sink?.fillRatio || 0;
-  return {
+  const result = {
     radius: rad,
     dim: rad * 2 + 1,
     disabled,
@@ -466,6 +476,9 @@ export function evaluateU4Manifold(u4, sinkEffectMult = 1.0) {
     rowMult: 1 + (sinks.bounty_sink?.bonus || 0),
     armamentMult: 1 + (sinks.armament_sink?.bonus || 0),
   };
+  _lastManifoldKey = key;
+  _lastManifoldResult = result;
+  return result;
 }
 
 export function placeU4ManifoldPipe(state, idx, pipeId, rot = 0) {

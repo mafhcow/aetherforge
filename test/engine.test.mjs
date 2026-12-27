@@ -4108,3 +4108,74 @@ test('Part 4 Spatial Minigames: Flux Manifold (13x13 DAG + Bridge + Inventory), 
   assert.ok(gCode.startsWith('AFG4:'));
   assert.equal(importU4GridBlueprint(s, gCode).ok, true);
 });
+
+test('U4 Wiki Blueprint Quality Gate: 0 off-rim anchors, 0 row-0 inverters, 0 dead nodes, 0 meltdowns, and exact AFG4 sync', () => {
+  const LINK_DEPENDENT = new Set([
+    'perimeter_anchor',
+    'diagonal_lens',
+    'parity_conduit',
+    'knight_relay',
+    'row_harmonizer',
+    'thermal_inverter',
+  ]);
+  const u4Grids = [];
+  for (const topic of WIKI_TOPICS) {
+    for (const sec of topic.sections || []) {
+      for (const bp of sec.circuits || sec.blueprints || []) {
+        if (bp.universe === 4 && Array.isArray(bp.cells) && bp.dim) u4Grids.push(bp);
+      }
+    }
+  }
+  assert.ok(u4Grids.length >= 12, `Expected >= 12 U4 wiki grid blueprints, found ${u4Grids.length}`);
+
+  for (const bp of u4Grids) {
+    const dim = bp.dim;
+    assert.equal(bp.cells.length, dim * dim, `${bp.id}: cells.length mismatch`);
+    assert.equal(
+      bp.blueprint,
+      `AFG4:${dim}:${bp.cells.map((c) => c || '').join(',')}`,
+      `${bp.id}: blueprint string out of sync with cells array`
+    );
+
+    const perks = {
+      grid_expand_5_u4: dim >= 5 ? 1 : 0,
+      grid_expand_6_u4: dim >= 6 ? 1 : 0,
+      grid_expand_7_u4: dim >= 7 ? 1 : 0,
+    };
+    const u4 = {
+      perks,
+      rift: { maxZoneAll: 240 },
+      warden: { level: bp.wardenLevel || 30 },
+      grid: { cells: bp.cells },
+    };
+    const ev = evaluateU4Grid(u4, { manifoldSinkSum: 4.0, vaultScore: 250 });
+    assert.equal(ev.isMeltdown, false, `${bp.id}: must not Meltdown (netHeat=${ev.netHeat})`);
+
+    const activeFrom = new Set(ev.links.map((l) => l.from));
+    const counts = {};
+    for (let i = 0; i < dim * dim; i++) {
+      const id = bp.cells[i];
+      if (!id) continue;
+      const def = U4_CONFIG.U4_GRID_NODES[id];
+      assert.ok(def, `${bp.id}: unknown node "${id}"`);
+      counts[id] = (counts[id] || 0) + 1;
+      assert.ok(counts[id] <= def.maxCopies, `${bp.id}: "${id}" exceeds maxCopies (${counts[id]} > ${def.maxCopies})`);
+
+      const r = Math.floor(i / dim);
+      const c = i % dim;
+      if (id === 'perimeter_anchor') {
+        assert.ok(
+          r === 0 || r === dim - 1 || c === 0 || c === dim - 1,
+          `${bp.id}: perimeter_anchor at interior cell (${r},${c})`
+        );
+      }
+      if (id === 'thermal_inverter') {
+        assert.ok(r > 0, `${bp.id}: thermal_inverter on row 0 at (${r},${c})`);
+      }
+      if (LINK_DEPENDENT.has(id)) {
+        assert.ok(activeFrom.has(i), `${bp.id}: dead ${id} with 0 outgoing links at (${r},${c})`);
+      }
+    }
+  }
+});
+

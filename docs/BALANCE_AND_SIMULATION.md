@@ -134,20 +134,48 @@ Unlocked via a one-way **Sovereign Gate** after clearing Shattered Continuum Zon
 
 Accessible freely from Day 1 via the 4-Continuum Switcher (`I · First`, `II · Shattered`, `III · Sovereign`, `IV · Axiom`), **The Axiom Citadel** (Phases XXVII–XXXIV, Zones 1–240) is built on a **strict linear multiplier economy** (`1 + k × lv`, zero wall-breakers, `1.60/s` attack speed cap, `50%` Overkill Zone Ceiling, Challenge-only Overkill Cells max `5`, zero Anomaly Breach / zero Zone Skipping, `Peak Aether < 1e45 << 1e100`) verified across all 6 check-in cadences (`node sim/u4_sim.mjs`, 0 `NaN`/`Infinity`):
 
-| Phase | Name | Active 5m | Active 30m | **Std (2h)** | 5m MeanRun | Std MeanRun |
-| :--- | :--- | ---: | ---: | ---: | ---: | ---: |
-| **Phase XXVII** | **The Axiom Threshold** (Z1–25) | `1.37 d` | `1.19 d` | `3.58 d` | `127m` | `12.75h` |
-| **Phase XXVIII** | **The Tessellation Vault** (Z26–55) | `0.59 d` | `3.60 d` | `9.00 d` | `128m` | `14.69h` |
-| **Phase XXIX** | **Harmonic Conduits** (Z56–85) | `5.45 d` | `9.71 d` | `24.67 d` | `104m` | `11.88h` |
-| **Phase XXX** | **The Lethal Bastion** (Z86–120) | `14.41 d` | `17.25 d` | `27.67 d` | `142m` | `8.97h` |
-| **Phase XXXI** | **Manifold Nexus** (Z121–155) | `13.78 d` | `19.69 d` | `30.58 d` | `181m` | `11.68h` |
-| **Phase XXXII** | **Grand Tessellation** (Z156–190) | `13.73 d` | `16.91 d` | `25.17 d` | `136m` | `9.83h` |
-| **Phase XXXIII** | **Citadel Ascendant** (Z191–220) | `5.09 d` | `8.40 d` | `18.08 d` | `118m` | `11.37h` |
-| **Phase XXXIV** | **The Axiom Crown** (Z221–240) | `6.60 d` | `8.15 d` | `16.00 d` | `125m` | `14.00h` |
-| **TOTAL** | **Zone 240 Completion** | **`61.02 d`** | **`84.90 d`** | **`154.75 d`** | `> 100m` | — |
+| Phase | Name | Active 5m | Active 10m | Active 15m | Active 30m | **Std (2h)** | Idle (4h) | 5m MeanRun | Std MeanRun |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Phase XXVII** | **The Axiom Threshold** (Z1–25) | `0.38 d` | `0.33 d` | `0.46 d` | `1.17 d` | **`2.67 d`** | `13.00 d` | `78m (6)` | `11.50h (8)` |
+| **Phase XXVIII** | **The Tessellation Vault** (Z26–55) | `1.88 d` | `3.55 d` | `5.21 d` | `5.02 d` | **`17.75 d`** | `59.83 d` | `107m (41)` | `20.40h (25)` |
+| **Phase XXIX** | **Harmonic Conduits** (Z56–85) | `10.16 d` | `10.75 d` | `10.67 d` | `15.81 d` | **`27.33 d`** | `17.34 d` | `91m (160)` | `8.36h (73)` |
+| **Phase XXX** | **The Lethal Bastion** (Z86–120) | `22.98 d` | `22.94 d` | `24.20 d` | `31.58 d` | **`59.92 d`** | `100.00 d` | `108m (289)` | `7.17h (189)` |
+| **Phase XXXI** | **Manifold Nexus** (Z121–155) | `3.31 d` | `3.53 d` | `3.41 d` | `3.98 d` | **`8.08 d`** | `11.66 d` | `152m (42)` | `9.23h (26)` |
+| **Phase XXXII** | **Grand Tessellation** (Z156–190) | `10.42 d` | `10.61 d` | `10.56 d` | `13.59 d` | **`27.17 d`** | `40.84 d` | `117m (112)` | `8.17h (71)` |
+| **Phase XXXIII** | **Citadel Ascendant** (Z191–220) | `1.93 d` | `1.93 d` | `2.08 d` | `2.91 d` | **`5.91 d`** | `8.83 d` | `105m (28)` | `6.95h (21)` |
+| **Phase XXXIV** | **The Axiom Crown** (Z221–240) | `2.92 d` | `3.17 d` | `3.02 d` | `3.07 d` | **`7.84 d`** | `10.67 d` | `118m (47)` | `9.57h (23)` |
+| **TOTAL** | **Zone 240 Completion** | **`53.98 d`** | **`56.81 d`** | **`59.61 d`** | **`77.13 d`** | **`156.67 d`** | **`262.17 d`** | `730 Realigns` | `441 Realigns` |
 
-- **All 6 Profiles Strictly Monotonic (`0` Anomalies, `5/5` Challenges, Vault Stage 4, All 4 Sim Gates PASS)**: `74.15d (5m) < 82.18d (10m) < 85.20d (15m) < 109.44d (30m) < 224.58d (Std 2h) < 366.83d (Idle 4h)` (`Peak Aether 8.82e38 – 4.65e45 << 1e100`) with coprime Row-Clear Reward stride `(zone * 7 + row * 4) % 9` (6 distinct rewards per `6×6` zone / 8 distinct per `8×8` Super-Boss zone, rotating Axiom Caches).
+- **All 6 Profiles Strictly Monotonic (`0` Anomalies, `5/5` Challenges, Vault Stage 4, All 4 Sim Gates PASS)**: `53.98d (5m) < 56.81d (10m) < 59.61d (15m) < 77.13d (30m) < 156.67d (Std 2h) < 262.17d (Idle 4h)` (`Peak Aether 1.89e39 – 3.82e46 << 1e100`) using upgraded constraint-aware `solveU4Grid` (`10×1,000` SA + 1-cell & 2-cell swap polish, shared `GLOBAL_GRID_CACHE`) and coprime Row-Clear Reward stride `(zone * 7 + row * 4) % 9`.
 - **Zone-Scaled Boss & Super-Boss HP Ramps**: Regular Bosses scale `bossHpZoneGrowth = 1.0185` past Z25 (`5.5× → ~283×` base; total vs Cell-1 Mob: Z21 `11.3×`, Z101 `51.9×`, Z201 `285.7×`, Z239 `651.5×`) and Super-Bosses scale `superBossHpZoneGrowth = 1.0312` past Z40 (`12× → ~8,392×` base; total vs Cell-1 Mob: Z20 `34.0×`, Z100 `244.0×`, Z200 `5,901×`, Z240 `21,609×`), keeping late-game Bosses genuine multi-hit lethal fights without nerfing `boss_lance`, `boss_tactics`, or `barrier_breaker`.
 - **Deep Spatial Puzzle Solver Benchmarks (`sim/u4_solvers.mjs`)**:
   - **Tessellation Vault (`BigInt` Branch-and-Bound LNS)**: Stage 1 `19/21 (90.5%)`, Stage 2 `32/32 (100.0%)`, Stage 3 `45/45 (100.0%)`, Stage 4 `57–59/60 (95.0–98.3%)`.
   - **Flux Manifold (`13×13` Strictly Directional Single-South-Exit Zero-Leak Lattice)**: Central Source `(6,6)` emits `F_0 = 1.0` strictly South into `(7,6)`, with 19 strictly directional gentle-compounding pipes (`×1.05–×1.25`, `inPorts` → `outPorts`, evaluated via Kahn's topological sort with cycle blocking & open-port leakage), 10 sparse pillars, and 10 Sinks scattered across NW/NE/SW/SE quadrants (calibrated caps `0.9 → 1.0 → 1.4 → 2.0 → 2.8`); Ring 2–6 zero-leak Shared-Spine + Split-Merge solutions pack **`13 → 23 → 60 → 94 → 132` pipes** (`65.0% → 57.5% → 88.2% → 90.4% → 89.2%` board density, `0` inventory violations, `0` dangling/leaked ports, `0` cycles, **`83.4% → 54.0% → 86.6% → 93.3% → 95.9%` avg fill** with zero runaway over-cap, `+961%` Sink bonus on `13×13`).
+
+---
+
+## Optimization Rigor & Mandatory Manual Wiki Audit Standard (NON-NEGOTIABLE)
+
+To prevent weak or defective puzzle solutions from silently distorting balance simulations or shipping in the Codex Wiki, **all current and future spatial optimization work** (Grids, Flux Manifolds, Tessellation Vaults, Prism Conduits, Stellar Astrolabes, and future minigames) MUST follow these rules:
+
+### 1. Solver Engineering Standards
+1. **Enforce Hard Structural Constraints Up Front**: Never permit structurally invalid placements in seeding, SA moves, or polish (e.g., off-rim `perimeter_anchor`, row-0 `thermal_inverter`, out-of-ring Manifold pipes, overlapping/locked Vault plates, co-moving Astrolabe gears).
+2. **Penalize Dead / Zero-Contribution Elements & Break Ties Cleanly**:
+   - Every link-dependent amplifier/inverter with `0` outgoing links, every dangling pipe port, and every zero-contribution piece MUST carry a strict score penalty (`-1e-3`) so polish removes or relocates it rather than leaving zero-delta leftovers on the board.
+   - Add small secondary stat tie-breakers (`1e-4` scale) so spare slots boost useful secondary multipliers without distorting the primary objective.
+3. **Multi-Cell Moves + Two-Stage Deterministic Polish**:
+   - Never rely on 1-cell SA alone. Include 2-cell swaps, 2-cell simultaneous mutations (essential for traversing exact-heat `H=0` Temperate manifolds), exhaustive 1-cell coordinate-descent polish, and exhaustive 2-cell swap polish.
+4. **Never Starve Sim Budgets — Use Cross-Profile Memoization**:
+   - Do not cut simulator solver budgets down to toy values (e.g. `2×220`) to save runtime. Instead, memoize solves across profiles (`GLOBAL_GRID_CACHE`, `GLOBAL_MANIFOLD_CACHE`) and run production-grade budgets (`>= 10` restarts × `>= 1,000` steps) so simulated balance reflects strong player layouts.
+5. **1:1 Engine Context Parity**:
+   - Pass the exact same inputs into solver evaluations as `compute*Multipliers()` uses (e.g. `baseSinkBonusSum`, not `totalSinkBonusSum`).
+
+### 2. Mandatory Manual Agent Audit for ALL Final Wiki Solutions
+**NEVER paste raw solver output directly into `src/wiki/wikiData.mjs`.** Every final Wiki blueprint (Grid, Manifold, Vault, Conduit, Astrolabe, etc.) MUST be **manually audited by the agent** before shipping:
+
+1. **2D Board / Topology Inspection**: Print the full 2D grid/board and visually inspect every positional piece (rim-only nodes on rim, inverters south of a real target, pipes forming a clean directed flow with zero cycles/leaks, polyominoes snugly packed onto sockets).
+2. **Zero-Defect Verification**: Confirm `0` dead link-dependent nodes, `0` locked nodes/pieces for the blueprint's target zone/phase, `0` copy-cap/inventory violations, `0` Meltdowns, `0` Manifold cycles or open-port leaks, and `0` Astrolabe Eclipses.
+3. **Production-Engine Stat Sync**: Run the final blueprint string through the real production evaluator (`evaluateU*Grid`, `evaluateU4Manifold`, `evaluateU4Vault`, etc.) and verify that the Wiki's `note` text matches the exact computed multipliers and that `blueprint` matches `cells` 1:1.
+4. **Local-Optimality Sanity Check**: Confirm no obvious 1-cell move or 1-swap improves the board (e.g., relocating an unused amplifier to an open rim slot).
+5. **Automated Test Gate (`test/engine.test.mjs`)**: Run `npm run test:all` and ensure the automated Wiki Blueprint Quality Gate passes with `0` defects.
+

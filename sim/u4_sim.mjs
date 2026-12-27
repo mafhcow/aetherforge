@@ -49,8 +49,9 @@ import {
 } from '../src/engine/u4Vault.mjs';
 import { solveU4Vault, solveU4Manifold, solveU4Grid } from './u4_solvers.mjs';
 
-// Shared deterministic memo cache across profiles (same ring + inventory => identical optimal layout!)
+// Shared deterministic memo caches across profiles (same unlock state => identical optimal layout!)
 const GLOBAL_MANIFOLD_CACHE = new Map();
+const GLOBAL_GRID_CACHE = new Map();
 
 function syncU4Solvers(state, cache) {
   const u4 = state.u4;
@@ -85,23 +86,25 @@ function syncU4Solvers(state, cache) {
     cache.manifoldSig = mSig;
   }
 
-  // 3. Axiom Circuit Grid (re-solve when dim or unlocked node count changes)
+  // 3. Axiom Circuit Grid (re-solve when dim, unlocked nodes, or Warden Lv.20 meltdown cap changes)
   const dim = getU4GridDimension(u4);
-  const gSig = `${dim}:${u4.grid.unlockedNodes.length}`;
+  const w20 = (u4.warden?.level || 0) >= 20 ? 1 : 0;
+  const gSig = `${dim}:${u4.grid.unlockedNodes.length}:${w20}`;
   if (gSig !== cache.gridSig) {
     const mults = computeU4Multipliers(state);
-    const ctx = { manifoldSinkSum: mults.manifold.totalSinkBonusSum, vaultScore: mults.vault.totalScore };
-    const pushRes = solveU4Grid(u4, 'push', ctx, { deep: false, restarts: 2, steps: 220 });
-    u4.grid.cells = pushRes.cells.slice();
-    saveU4GridLoadout(state, 'push');
+    const ctx = { manifoldSinkSum: mults.manifold.baseSinkBonusSum, vaultScore: mults.vault.totalScore };
+    const ctxKey = `${gSig}:${Math.round(ctx.manifoldSinkSum)}:${Math.round(ctx.vaultScore / 50)}`;
 
-    const harvRes = solveU4Grid(u4, 'harvest', ctx, { deep: false, restarts: 2, steps: 220 });
-    u4.grid.cells = harvRes.cells.slice();
-    saveU4GridLoadout(state, 'harvest');
-
-    const farmRes = solveU4Grid(u4, 'farm', ctx, { deep: false, restarts: 2, steps: 220 });
-    u4.grid.cells = farmRes.cells.slice();
-    saveU4GridLoadout(state, 'farm');
+    for (const mode of ['push', 'harvest', 'farm']) {
+      const key = `${mode}:${ctxKey}`;
+      let res = GLOBAL_GRID_CACHE.get(key);
+      if (!res) {
+        res = solveU4Grid(u4, mode, ctx, { deep: true, restarts: 10, steps: 1000 });
+        GLOBAL_GRID_CACHE.set(key, res);
+      }
+      u4.grid.cells = res.cells.slice();
+      saveU4GridLoadout(state, mode);
+    }
 
     loadU4GridLoadout(state, u4.grid.activeLoadout || 'push');
     cache.gridSig = gSig;

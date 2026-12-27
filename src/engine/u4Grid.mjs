@@ -48,12 +48,21 @@ export function remapU4GridCells(cells, oldDim, newDim) {
  * Evaluates the Axiom Circuit Grid deterministically.
  * `ctx` optionally supplies `{ manifoldSinkSum, vaultScore }` for cross-system nodes.
  */
+let _lastGridKey = '';
+let _lastGridResult = null;
+
 export function evaluateU4Grid(u4, ctx = null) {
   const dim = getU4GridDimension(u4);
   const totalCells = dim * dim;
   const cells = u4?.grid?.cells || [];
   const wardenLv = u4?.warden?.level || 0;
   const meltdownLimit = U4_BALANCE.meltdownBase + (wardenLv >= 20 ? U4_BALANCE.meltdownWardenBonus : 0);
+
+  let key = `${dim}|${meltdownLimit}|${ctx?.manifoldSinkSum || 0}|${ctx?.vaultScore || 0}`;
+  for (let i = 0; i < totalCells; i++) {
+    if (cells[i]) key += `|${i}:${cells[i]}`;
+  }
+  if (key === _lastGridKey && _lastGridResult) return _lastGridResult;
 
   // 1. Per-cell effective heat (Thermal Inverter flips heat sign of the node directly north of it!)
   const cellHeats = Array(totalCells).fill(0);
@@ -275,7 +284,7 @@ export function evaluateU4Grid(u4, ctx = null) {
 
   const penalty = isMeltdown ? U4_BALANCE.meltdownPenalty : 1.0;
 
-  return {
+  const result = {
     dim,
     netHeat,
     meltdownLimit,
@@ -291,6 +300,9 @@ export function evaluateU4Grid(u4, ctx = null) {
     shardMult: Math.max(0.25, (1 + shardAdd) * penalty),
     rowRewardMult: Math.max(0.25, (1 + rowAdd) * penalty),
   };
+  _lastGridKey = key;
+  _lastGridResult = result;
+  return result;
 }
 
 export function placeU4GridNode(state, cellIdx, nodeId) {

@@ -156,8 +156,12 @@ export function showToast(message, tone = 'info') {
   item.className = `af-toast ${tone}`;
   item.textContent = message;
   host.appendChild(item);
+  while (host.children.length > 6) {
+    host.firstElementChild?.remove();
+  }
 
   setTimeout(() => {
+    if (!item.isConnected) return;
     item.classList.add('fade-out');
     setTimeout(() => item.remove(), 260);
   }, 3200);

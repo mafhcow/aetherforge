@@ -205,6 +205,7 @@ const u2Dom = {
   lastAutoPrismPctSynced: null,
   lastAutoPearlPctSynced: null,
   lastSynergySig: '',
+  lastChassisActiveSig: '',
 };
 
 export function resetU2DomCaches() {
@@ -228,6 +229,7 @@ export function resetU2DomCaches() {
   u2Dom.lastAutoPrismPctSynced = null;
   u2Dom.lastAutoPearlPctSynced = null;
   u2Dom.lastSynergySig = '';
+  u2Dom.lastChassisActiveSig = '';
 }
 
 export function invalidateU2GridSynergy() {
@@ -1118,7 +1120,11 @@ export function renderU2Rift(state) {
     `Formula: ${masteryBase.toFixed(2)}^(maxZoneRun / 5) multiplicative Construct ATK & HP${u2.reckoning.upgrades.singularity_mastery ? ' (upgraded by Singularity Mastery!)' : ' (upgraded to 1.10 by Singularity Mastery)'}.`,
     `Z${u2.rift.maxZoneRun} → ${masteryBase.toFixed(2)}^(${(u2.rift.maxZoneRun / 5).toFixed(2)}) = ${fmt(state, masteryBonus, 2)}× Construct Power`
   );
-  $('u2-chassis-active').innerHTML = `<strong>Active Chassis: ${curChassis.name}</strong> · Total Armaments: <strong>${totArm}</strong><br/><span class="muted">${curChassis.desc}</span>`;
+  const chassisSig = `${curChassis.id}:${totArm}`;
+  if (chassisSig !== u2Dom.lastChassisActiveSig) {
+    u2Dom.lastChassisActiveSig = chassisSig;
+    $('u2-chassis-active').innerHTML = `<strong>Active Chassis: ${curChassis.name}</strong> · Total Armaments: <strong>${totArm}</strong><br/><span class="muted">${curChassis.desc}</span>`;
+  }
   for (const ch of U2_CHASSIS_EVOLUTIONS) {
     const refs = u2Dom.chassisNodes[ch.id];
     const active = curChassis.mark >= ch.mark;

@@ -1366,8 +1366,8 @@ export function solveU4Manifold(u4, opts = {}) {
 
 export function solveU4Grid(u4, mode = 'push', ctx = null, opts = {}) {
   const deep = Boolean(opts.deep);
-  const restarts = opts.restarts || (deep ? 6 : 3);
-  const steps = opts.steps || (deep ? 900 : 320);
+  const restarts = opts.restarts || (deep ? 12 : 4);
+  const steps = opts.steps || (deep ? 1500 : 450);
   const rng = makeRng(opts.seed || (mode === 'push' ? 101 : mode === 'harvest' ? 202 : 303));
 
   const dim = getU4GridDimension(u4);
@@ -1377,19 +1377,72 @@ export function solveU4Grid(u4, mode = 'push', ctx = null, opts = {}) {
     .filter((n) => maxZone >= n.unlockZone)
     .map((n) => n.id);
 
+  // Structural placement constraints: never put perimeter_anchor off-rim or thermal_inverter on row 0
+  const isRimCell = new Uint8Array(totalCells);
+  for (let i = 0; i < totalCells; i++) {
+    const r = Math.floor(i / dim);
+    const c = i % dim;
+    if (r === 0 || r === dim - 1 || c === 0 || c === dim - 1) isRimCell[i] = 1;
+  }
+  const isValidCellForNode = (id, idx) => {
+    if (!id) return true;
+    if (id === 'perimeter_anchor') return isRimCell[idx] === 1;
+    if (id === 'thermal_inverter') return idx >= dim; // row > 0 so there is a cell directly north
+    return true;
+  };
+
+  // Precompute valid candidate list per cell for fast seeding/mutation/polish
+  const validCandsByCell = Array.from({ length: totalCells }, (_, idx) =>
+    unlockedIds.filter((id) => isValidCellForNode(id, idx))
+  );
+
+  // Amplifier / special nodes that must produce at least one outgoing link to be non-dead
+  const LINK_DEPENDENT = new Set([
+    'perimeter_anchor',
+    'diagonal_lens',
+    'parity_conduit',
+    'knight_relay',
+    'row_harmonizer',
+    'thermal_inverter',
+  ]);
+
   const scoreGrid = (cells) => {
     const tmp = { ...u4, grid: { ...u4.grid, cells } };
     const g = evaluateU4Grid(tmp, ctx);
     if (g.isMeltdown) return -1e6 - g.netHeat * 100;
+
+    let primary;
+    let tieBreak = 0;
     if (mode === 'push') {
-      return g.atkMult * Math.pow(g.hpMult, 0.70) * Math.pow(g.forgeMult, 0.12);
-    }
-    if (mode === 'harvest') {
+      primary = g.atkMult * Math.pow(g.hpMult, 0.70) * Math.pow(g.forgeMult, 0.12);
+      tieBreak = 1e-4 * Math.log(Math.max(1, g.dustMult));
+    } else if (mode === 'harvest') {
       const heatPen = g.netHeat === 0 ? 1.0 : Math.max(0.25, 1.0 - Math.abs(g.netHeat) * 0.08);
-      return g.shardMult * Math.pow(g.rowRewardMult, 0.35) * Math.pow(g.atkMult, 0.20) * heatPen;
+      primary = g.shardMult * Math.pow(g.rowRewardMult, 0.35) * Math.pow(g.atkMult, 0.20) * heatPen;
+      tieBreak =
+        1e-4 *
+        (Math.log(Math.max(1, g.dustMult)) +
+          0.5 * Math.log(Math.max(1, g.forgeMult)) +
+          0.25 * Math.log(Math.max(1, g.hpMult)));
+    } else {
+      // Cryo Idle-Farm
+      primary = g.dustMult * Math.pow(g.forgeMult, 0.45) * Math.pow(g.hpMult, 0.25);
+      tieBreak = 1e-4 * Math.log(Math.max(1, g.atkMult));
     }
-    // Cryo Idle-Farm
-    return g.dustMult * Math.pow(g.forgeMult, 0.45) * Math.pow(g.hpMult, 0.25);
+
+    // Penalize dead link-dependent nodes so polish always removes or relocates them
+    let deadNodes = 0;
+    const activeFrom = new Uint8Array(totalCells);
+    for (let k = 0; k < g.links.length; k++) {
+      const fr = g.links[k].from;
+      if (fr >= 0 && fr < totalCells) activeFrom[fr] = 1;
+    }
+    for (let i = 0; i < totalCells; i++) {
+      const id = cells[i];
+      if (id && LINK_DEPENDENT.has(id) && !activeFrom[i]) deadNodes++;
+    }
+
+    return primary + tieBreak - deadNodes * 1e-3;
   };
 
   let bestCells = Array(U4_MAX_GRID_CELLS).fill(null);
@@ -1398,9 +1451,11 @@ export function solveU4Grid(u4, mode = 'push', ctx = null, opts = {}) {
   for (let rs = 0; rs < restarts; rs++) {
     const cells = Array(U4_MAX_GRID_CELLS).fill(null);
     const counts = {};
-    // Random valid seed
+    // Random valid seed respecting rim/row constraints
     for (let i = 0; i < totalCells; i++) {
-      const id = unlockedIds[Math.floor(rng() * unlockedIds.length)];
+      const cands = validCandsByCell[i];
+      if (cands.length === 0) continue;
+      const id = cands[Math.floor(rng() * cands.length)];
       if ((counts[id] || 0) < U4_GRID_NODES[id].maxCopies) {
         cells[i] = id;
         counts[id] = (counts[id] || 0) + 1;
@@ -1409,24 +1464,69 @@ export function solveU4Grid(u4, mode = 'push', ctx = null, opts = {}) {
 
     let curScore = scoreGrid(cells);
     for (let st = 0; st < steps; st++) {
-      const temp = Math.max(0.01, 1.5 * (1 - st / steps));
-      if (rng() < 0.35) {
-        // 2-cell swap
+      const temp = Math.max(0.008, 1.5 * (1 - st / steps));
+      const roll = rng();
+      if (roll < 0.40) {
+        // 2-cell swap (respecting structural placement constraints)
         const a = Math.floor(rng() * totalCells);
         const b = Math.floor(rng() * totalCells);
         if (a === b || cells[a] === cells[b]) continue;
-        const t = cells[a]; cells[a] = cells[b]; cells[b] = t;
+        if (!isValidCellForNode(cells[a], b) || !isValidCellForNode(cells[b], a)) continue;
+        const t = cells[a];
+        cells[a] = cells[b];
+        cells[b] = t;
         const ns = scoreGrid(cells);
         if (ns >= curScore || rng() < Math.exp((ns - curScore) / temp)) {
           curScore = ns;
         } else {
-          cells[b] = cells[a]; cells[a] = t;
+          cells[b] = cells[a];
+          cells[a] = t;
+        }
+      } else if (roll < 0.58) {
+        // 2-cell simultaneous mutation (helps jump between H=0 Temperate configurations)
+        const a = Math.floor(rng() * totalCells);
+        const b = Math.floor(rng() * totalCells);
+        if (a === b) continue;
+        const prevA = cells[a];
+        const prevB = cells[b];
+        const candsA = validCandsByCell[a];
+        const candsB = validCandsByCell[b];
+        const candA = rng() < 0.08 ? null : candsA[Math.floor(rng() * candsA.length)];
+        const candB = rng() < 0.08 ? null : candsB[Math.floor(rng() * candsB.length)];
+        if (candA === prevA && candB === prevB) continue;
+
+        if (prevA) counts[prevA]--;
+        if (prevB) counts[prevB]--;
+        const needA = candA ? 1 + (candB === candA ? 1 : 0) : 0;
+        const needB = candB && candB !== candA ? 1 : 0;
+        const okA = !candA || (counts[candA] || 0) + needA <= U4_GRID_NODES[candA].maxCopies;
+        const okB = !candB || candB === candA || (counts[candB] || 0) + needB <= U4_GRID_NODES[candB].maxCopies;
+        if (!okA || !okB) {
+          if (prevA) counts[prevA]++;
+          if (prevB) counts[prevB]++;
+          continue;
+        }
+        if (candA) counts[candA] = (counts[candA] || 0) + 1;
+        if (candB) counts[candB] = (counts[candB] || 0) + 1;
+        cells[a] = candA;
+        cells[b] = candB;
+        const ns = scoreGrid(cells);
+        if (ns >= curScore || rng() < Math.exp((ns - curScore) / temp)) {
+          curScore = ns;
+        } else {
+          cells[a] = prevA;
+          cells[b] = prevB;
+          if (candA) counts[candA]--;
+          if (candB) counts[candB]--;
+          if (prevA) counts[prevA]++;
+          if (prevB) counts[prevB]++;
         }
       } else {
         // 1-cell mutation (including empty null)
         const idx = Math.floor(rng() * totalCells);
         const prev = cells[idx];
-        const cand = rng() < 0.08 ? null : unlockedIds[Math.floor(rng() * unlockedIds.length)];
+        const cands = validCandsByCell[idx];
+        const cand = rng() < 0.08 ? null : cands[Math.floor(rng() * cands.length)];
         if (cand === prev) continue;
         if (cand && (counts[cand] || 0) >= U4_GRID_NODES[cand].maxCopies) continue;
         if (prev) counts[prev]--;
@@ -1443,31 +1543,70 @@ export function solveU4Grid(u4, mode = 'push', ctx = null, opts = {}) {
       }
     }
 
-    // Deterministic Coordinate-Descent Polish
-    let improved = true;
-    let passes = 0;
-    while (improved && passes < 3) {
-      improved = false;
-      passes++;
-      for (let i = 0; i < totalCells; i++) {
-        const prev = cells[i];
-        let bestLocal = prev;
-        let bestLocalSc = curScore;
-        if (prev) counts[prev]--;
-        for (const cand of [null, ...unlockedIds]) {
-          if (cand && (counts[cand] || 0) >= U4_GRID_NODES[cand].maxCopies) continue;
-          cells[i] = cand;
-          const sc = scoreGrid(cells);
-          if (sc > bestLocalSc + 1e-9) {
-            bestLocalSc = sc;
-            bestLocal = cand;
-            improved = true;
+    // Deterministic Polish: 1-cell coordinate descent + 2-cell swap polish
+    const run1CellPolish = (maxPasses) => {
+      let improved = true;
+      let passes = 0;
+      while (improved && passes < maxPasses) {
+        improved = false;
+        passes++;
+        for (let i = 0; i < totalCells; i++) {
+          const prev = cells[i];
+          let bestLocal = prev;
+          let bestLocalSc = curScore;
+          if (prev) counts[prev]--;
+          const cands = validCandsByCell[i];
+          for (let ci = -1; ci < cands.length; ci++) {
+            const cand = ci === -1 ? null : cands[ci];
+            if (cand && (counts[cand] || 0) >= U4_GRID_NODES[cand].maxCopies) continue;
+            cells[i] = cand;
+            const sc = scoreGrid(cells);
+            if (sc > bestLocalSc + 1e-9) {
+              bestLocalSc = sc;
+              bestLocal = cand;
+              improved = true;
+            }
+          }
+          cells[i] = bestLocal;
+          if (bestLocal) counts[bestLocal] = (counts[bestLocal] || 0) + 1;
+          curScore = bestLocalSc;
+        }
+      }
+    };
+
+    const run2CellSwapPolish = (maxPasses) => {
+      let anySwap = false;
+      let improved = true;
+      let passes = 0;
+      while (improved && passes < maxPasses) {
+        improved = false;
+        passes++;
+        for (let a = 0; a < totalCells; a++) {
+          for (let b = a + 1; b < totalCells; b++) {
+            const ca = cells[a];
+            const cb = cells[b];
+            if (ca === cb) continue;
+            if (!isValidCellForNode(ca, b) || !isValidCellForNode(cb, a)) continue;
+            cells[a] = cb;
+            cells[b] = ca;
+            const sc = scoreGrid(cells);
+            if (sc > curScore + 1e-9) {
+              curScore = sc;
+              improved = true;
+              anySwap = true;
+            } else {
+              cells[a] = ca;
+              cells[b] = cb;
+            }
           }
         }
-        cells[i] = bestLocal;
-        if (bestLocal) counts[bestLocal] = (counts[bestLocal] || 0) + 1;
-        curScore = bestLocalSc;
       }
+      return anySwap;
+    };
+
+    run1CellPolish(3);
+    if (run2CellSwapPolish(2)) {
+      run1CellPolish(2);
     }
 
     if (curScore > bestScore) {
