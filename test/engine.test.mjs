@@ -4309,10 +4309,16 @@ test('U4 Smart Perk recommender (buy vs save, hard caps), persistent Show Maxed/
   fresh.u4.perks.auto_forge_u4 = 1;
   fresh.u4.perks.auto_armaments_u4 = 1;
   fresh.u4.perks.auto_chassis_u4 = 1;
-  const recSave = getU4SmartPerkRecommendation(fresh, null, { actionIntervalMin: 30, includeAutoVault: true });
+  const recSave = getU4SmartPerkRecommendation(fresh, null, { actionIntervalMin: 30, includeAutoVault: true, topN: 5 });
   assert.equal(recSave.saving, true);
   assert.equal(recSave.saveId, 'grid_expand_5_u4');
   assert.equal(recSave.buyId, null);
+  assert.equal(recSave.ranked.length, 5);
+  assert.equal(recSave.ranked[0].id, 'grid_expand_5_u4');
+  assert.equal(recSave.ranked[0].rank, 1);
+  for (let i = 1; i < recSave.ranked.length; i++) {
+    assert.ok(recSave.ranked[i - 1].roi >= recSave.ranked[i].roi);
+  }
 
   // 4. Post-Z120 enemy scaling stays strictly monotonic across all band boundaries (Z120 -> Z155 -> Z190 -> Z220 -> Z240)
   const zones = [100, 120, 121, 155, 156, 190, 191, 220, 221, 240];
@@ -4325,6 +4331,27 @@ test('U4 Smart Perk recommender (buy vs save, hard caps), persistent Show Maxed/
     prevHp = es.maxHp;
     prevAtk = es.attack;
   }
+
+  // 5. Smart Auto-Perks & Smart Auto-Vault inside tickU4:
+  //    - Auto-Perks holds Shards when saving for Circuit Matrix 5x5 instead of buying cheaper Seeded Forge
+  fresh.u4.perks.auto_perks_u4 = 1;
+  fresh.u4.automation.autoPerks = true;
+  fresh.u4.automation.autoPerkMaxPct = 100;
+  const shardsBefore = fresh.u4.realignment.shards;
+  tickU4(fresh, 1);
+  assert.equal(fresh.u4.perks.starting_aether || 0, 0, 'Smart Auto-Perks should hold Shards instead of buying cheaper Seeded Forge');
+  assert.equal(fresh.u4.realignment.shards, shardsBefore);
+
+  //    - Auto-Vault buys highest-ROI Vault Mint (90 Essence) instead of cheaper Vault Kiln (55 Essence)
+  const vState = createInitialState();
+  switchContinuum(vState, 4);
+  vState.u4.rift.maxZoneAll = 35;
+  vState.u4.perks.auto_vault_u4 = 1;
+  vState.u4.automation.autoVault = true;
+  vState.u4.vault.essence = 100;
+  tickU4(vState, 1);
+  assert.equal(vState.u4.vault.blessings.vb_shards, 1, 'Smart Auto-Vault should buy Vault Mint (90) over cheaper Vault Kiln (55)');
+  assert.equal(vState.u4.vault.blessings.vb_forge, 0);
 });
 
 

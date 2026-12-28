@@ -254,8 +254,8 @@ const U4_AUTO_SPECS = [
   { key: 'autoDeploy', label: 'Auto-Deploy', perk: 'auto_forge_u4', desc: 'Automatically deploys Citadel Constructs.' },
   { key: 'autoArmaments', label: 'Auto-Armaments', perk: 'auto_armaments_u4', desc: 'Automatically upgrades Axiom Armaments using your chosen priority.' },
   { key: 'autoChassis', label: 'Auto-Chassis', perk: 'auto_chassis_u4', desc: 'Automatically evolves Construct Chassis when affordable.' },
-  { key: 'autoPerks', label: 'Auto-Perks', perk: 'auto_perks_u4', desc: 'Automatically purchases cheapest visible Axiom Perks within your % Shard budget.' },
-  { key: 'autoVault', label: 'Auto-Vault', perk: 'auto_vault_u4', desc: 'Automatically purchases cheapest affordable Vault Blessings.' },
+  { key: 'autoPerks', label: 'Auto-Perks', perk: 'auto_perks_u4', desc: 'Automatically buys Axiom Perks by smart ROI within your % Shard budget (holds Shards for higher-ROI perks).' },
+  { key: 'autoVault', label: 'Auto-Vault', perk: 'auto_vault_u4', desc: 'Automatically buys Vault Blessings by smart ROI (holds Essence for higher-ROI blessings & unlocked Vault Stage expansions).' },
 ];
 
 export function renderU4Header(state, ctx = {}) {
@@ -2694,7 +2694,7 @@ export function renderU4Realignment(state, showMaxed = true, smartPerks = false)
     setTip(
       smartBtn,
       'Smart Perk Hints',
-      'Highlights the highest-ROI next Axiom Perk to buy right now (green) or save Shards toward (amber), accounting for independent buckets, Shard compounding, Flux Manifold→Grid/Armament/Vault leverage, and hard caps.',
+      'Highlights the Top 5 highest-ROI Axiom Perks (#1 primary, #2–#5 alternatives) to buy now (green) or save Shards toward (amber), accounting for independent buckets, Shard compounding, Flux Manifold→Grid/Armament/Vault leverage, and hard caps.',
       smartPerks ? 'Status: ON (saved across refresh)' : 'Status: OFF (default)'
     );
   }
@@ -2765,8 +2765,9 @@ export function renderU4Realignment(state, showMaxed = true, smartPerks = false)
       : `All ${U4_PERKS.length} Axiom Perks discovered!`;
 
   const smartRec = smartPerks
-    ? getU4SmartPerkRecommendation(state, mults, { actionIntervalMin: 30, includeAutoVault: true })
+    ? getU4SmartPerkRecommendation(state, mults, { actionIntervalMin: 30, includeAutoVault: true, topN: 5 })
     : null;
+  const rankedById = smartRec ? new Map(smartRec.ranked.map((r) => [r.id, r])) : null;
 
   for (const pk of U4_PERKS) {
     const refs = u4Dom.perkNodes[pk.id];
@@ -2786,18 +2787,24 @@ export function renderU4Realignment(state, showMaxed = true, smartPerks = false)
       refs.btnMax.textContent = mInfo.count > 0 ? `Max (+${mInfo.count})` : 'Max';
     }
 
-    const isBuyRec = Boolean(smartRec && !maxed && smartRec.buyId === pk.id);
-    const isSaveRec = Boolean(smartRec && !maxed && smartRec.saveId === pk.id);
-    refs.row.classList.toggle('perk-rec-buy', isBuyRec);
-    refs.row.classList.toggle('perk-rec-save', isSaveRec && !isBuyRec);
+    const rec = !maxed && rankedById ? rankedById.get(pk.id) : null;
+    const isPrimary = Boolean(rec && rec.rank === 1);
+    const isAlt = Boolean(rec && rec.rank > 1);
+    refs.row.classList.toggle('perk-rec-buy', Boolean(isPrimary && rec.affordable));
+    refs.row.classList.toggle('perk-rec-save', Boolean(isPrimary && !rec.affordable));
+    refs.row.classList.toggle('perk-rec-buy-alt', Boolean(isAlt && rec.affordable));
+    refs.row.classList.toggle('perk-rec-save-alt', Boolean(isAlt && !rec.affordable));
     if (refs.recBadge) {
-      if (isBuyRec) {
-        refs.recBadge.textContent = smartRec.trivialBuy ? '★ Quick Buy' : '★ Recommended';
-        refs.recBadge.className = 'perk-rec-badge buy';
-      } else if (isSaveRec) {
-        const pct = cost > 0 ? Math.min(99, Math.floor((u4.realignment.shards / cost) * 100)) : 0;
-        refs.recBadge.textContent = pct > 0 ? `★ Save (${pct}%)` : '★ Save Target';
-        refs.recBadge.className = 'perk-rec-badge save';
+      if (rec) {
+        if (rec.affordable) {
+          refs.recBadge.textContent = rec.rank === 1 ? '★ #1 Recommended' : `#${rec.rank} Buy`;
+          refs.recBadge.className = `perk-rec-badge buy${rec.rank > 1 ? ' alt' : ''}`;
+        } else {
+          const pct = cost > 0 ? Math.min(99, Math.floor((u4.realignment.shards / cost) * 100)) : 0;
+          const pctStr = pct > 0 ? ` (${pct}%)` : '';
+          refs.recBadge.textContent = rec.rank === 1 ? `★ #1 Save${pctStr}` : `#${rec.rank} Save${pctStr}`;
+          refs.recBadge.className = `perk-rec-badge save${rec.rank > 1 ? ' alt' : ''}`;
+        }
       } else {
         refs.recBadge.textContent = '';
         refs.recBadge.className = 'perk-rec-badge hidden';

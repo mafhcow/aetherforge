@@ -4989,16 +4989,27 @@ body.universe-4 {
 }
 
 .upgrade-row.perk-rec-buy {
-  border-color: rgba(52, 211, 153, 0.72);
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(15, 23, 42, 0.55));
-  box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.25), 0 0 14px rgba(16, 185, 129, 0.14);
+  border-color: rgba(52, 211, 153, 0.78);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(15, 23, 42, 0.55));
+  box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.28), 0 0 14px rgba(16, 185, 129, 0.16);
 }
 
 .upgrade-row.perk-rec-save {
-  border-color: rgba(251, 191, 36, 0.72);
+  border-color: rgba(251, 191, 36, 0.78);
   border-style: dashed;
-  background: linear-gradient(135deg, rgba(245, 158, 11, 0.10), rgba(15, 23, 42, 0.55));
-  box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.20);
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.12), rgba(15, 23, 42, 0.55));
+  box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.24);
+}
+
+.upgrade-row.perk-rec-buy-alt {
+  border-color: rgba(52, 211, 153, 0.36);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.05), rgba(15, 23, 42, 0.55));
+}
+
+.upgrade-row.perk-rec-save-alt {
+  border-color: rgba(251, 191, 36, 0.36);
+  border-style: dashed;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.045), rgba(15, 23, 42, 0.55));
 }
 
 .perk-rec-badge {
@@ -5015,13 +5026,18 @@ body.universe-4 {
 .perk-rec-badge.buy {
   color: #6ee7b7;
   background: rgba(16, 185, 129, 0.18);
-  border: 1px solid rgba(52, 211, 153, 0.5);
+  border: 1px solid rgba(52, 211, 153, 0.52);
 }
 
 .perk-rec-badge.save {
   color: #fde68a;
   background: rgba(245, 158, 11, 0.18);
-  border: 1px solid rgba(251, 191, 36, 0.5);
+  border: 1px solid rgba(251, 191, 36, 0.52);
+}
+
+.perk-rec-badge.alt {
+  opacity: 0.78;
+  font-weight: 600;
 }
 
 @media (max-width: 540px) {

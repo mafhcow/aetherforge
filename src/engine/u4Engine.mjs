@@ -27,6 +27,7 @@ import {
   U4_WARDEN_TRAITS,
   U4_PERKS,
   U4_CHALLENGES,
+  U4_VAULT_STAGES,
   U4_VAULT_BLESSINGS,
 } from './u4Config.mjs';
 import {
@@ -1534,38 +1535,19 @@ function stepU4Automation(state) {
     if (u4.grid.activeLoadout !== target) loadU4GridLoadout(state, target);
   }
   if ((p.auto_perks_u4 || 0) > 0 && auto.autoPerks) {
-    const cap = u4.realignment.shards * ((auto.autoPerkMaxPct || 100) / 100);
-    const visible = getVisibleU4Perks(state);
     for (let g = 0; g < 10; g++) {
-      let bestId = null;
-      let bestCost = Infinity;
-      for (const pk of visible) {
-        const lv = u4.perks[pk.id] || 0;
-        if (lv >= pk.maxLevel) continue;
-        const cost = getU4PerkCost(pk.id, lv);
-        if (cost <= cap && cost <= u4.realignment.shards && cost < bestCost) {
-          bestCost = cost;
-          bestId = pk.id;
-        }
-      }
-      if (!bestId || !buyU4Perk(state, bestId)) break;
+      const cap = u4.realignment.shards * ((auto.autoPerkMaxPct || 100) / 100);
+      const rec = getU4SmartPerkRecommendation(state, null, { actionIntervalMin: 30, includeAutoVault: true });
+      if (!rec.buyId) break;
+      const lv = u4.perks[rec.buyId] || 0;
+      const cost = getU4PerkCost(rec.buyId, lv);
+      if (cost > cap || !buyU4Perk(state, rec.buyId)) break;
     }
   }
   if ((p.auto_vault_u4 || 0) > 0 && auto.autoVault && isU4VaultUnlocked(state)) {
-    const capLv = getU4VaultBlessingCap(u4);
     for (let g = 0; g < 10; g++) {
-      let bestId = null;
-      let bestCost = Infinity;
-      for (const b of U4_VAULT_BLESSINGS) {
-        const lv = u4.vault.blessings[b.id] || 0;
-        if (lv >= capLv) continue;
-        const cost = getU4VaultBlessingCost(b.id, lv);
-        if (u4.vault.essence >= cost && cost < bestCost) {
-          bestCost = cost;
-          bestId = b.id;
-        }
-      }
-      if (!bestId || !buyU4VaultBlessing(state, bestId)) break;
+      const rec = getU4SmartVaultRecommendation(state);
+      if (!rec.buyId || !buyU4VaultBlessing(state, rec.buyId)) break;
     }
   }
 }
@@ -1793,8 +1775,10 @@ export function getU4SmartPerkRecommendation(state, mults = null, opts = {}) {
   );
 
   const visible = getVisibleU4Perks(state);
+  const topN = Math.max(1, Number(opts.topN) || 5);
   let bestAff = null;
   let bestTarget = null;
+  const candidates = [];
 
   for (const pk of visible) {
     const lv = u4.perks[pk.id] || 0;
@@ -1803,19 +1787,98 @@ export function getU4SmartPerkRecommendation(state, mults = null, opts = {}) {
     const val = evalU4PerkMarginalValue(state, pk, lv, m, opts);
     if (val <= 0) continue;
     const roi = val / cost;
+    const affordable = cost <= shards;
 
-    if (cost <= shards) {
-      if (!bestAff || roi > bestAff.roi) bestAff = { id: pk.id, cost, val, roi };
+    if (affordable) {
+      const entry = { id: pk.id, cost, val, roi, affordable: true };
+      candidates.push(entry);
+      if (!bestAff || roi > bestAff.roi) bestAff = entry;
     } else if (w.saveHorizon > 0 && cost <= maxSaveCost) {
-      if (!bestTarget || roi > bestTarget.roi) bestTarget = { id: pk.id, cost, val, roi };
+      const entry = { id: pk.id, cost, val, roi, affordable: false };
+      candidates.push(entry);
+      if (!bestTarget || roi > bestTarget.roi) bestTarget = entry;
     }
   }
+
+  candidates.sort((a, b) => b.roi - a.roi);
+  const ranked = candidates.slice(0, topN).map((c, idx) => ({ ...c, rank: idx + 1 }));
 
   const saving = Boolean(bestTarget && (!bestAff || bestTarget.roi > bestAff.roi * w.saveRatio));
   const trivialBuy = Boolean(saving && bestAff && bestAff.cost <= bestTarget.cost * w.saveTrivialPct);
   const buyId = (!saving || trivialBuy) && bestAff ? bestAff.id : null;
   const saveId = saving && bestTarget ? bestTarget.id : null;
 
-  return { buyId, saveId, bestAff, saveTarget: bestTarget, saving, trivialBuy };
+  return { buyId, saveId, bestAff, saveTarget: bestTarget, saving, trivialBuy, ranked };
+}
+
+export function getU4SmartVaultRecommendation(state, mults = null, opts = {}) {
+  const u4 = state?.u4;
+  if (!u4 || !isU4VaultUnlocked(state)) {
+    return { buyId: null, saveId: null, savingForStage: false, bestAff: null, saveTarget: null, saving: false };
+  }
+  const w = opts.weights ? { ...U4_SMART_PERK_WEIGHTS, ...opts.weights } : U4_SMART_PERK_WEIGHTS;
+  const m = mults || computeU4Multipliers(state);
+  const essence = u4.vault.essence || 0;
+  const essencePerHr = m.vault?.essencePerHr || 0;
+  const rowW = (m.rowRewardMult || 1) < 4.0 ? 0.38 : 0.14;
+  const capLv = getU4VaultBlessingCap(u4);
+  const masteryMult = 1 + (u4.perks?.vault_mastery || 0) * 0.22;
+  const dLog = (curLv, r) => Math.log(1 + r / (1 + curLv * r));
+
+  const nextStage = U4_VAULT_STAGES.find((s) => s.stage === (u4.vault.stage || 1) + 1);
+  const savingForStage = Boolean(
+    nextStage &&
+    (u4.rift.maxZoneAll || 1) >= nextStage.unlockZone &&
+    essence < nextStage.costEssence
+  );
+
+  const maxSaveEssence = Math.max(essence * (w.saveHorizon + 0.5), essencePerHr * 6.0, 200);
+  let bestAff = null;
+  let bestTarget = null;
+
+  for (const b of U4_VAULT_BLESSINGS) {
+    const lv = u4.vault.blessings[b.id] || 0;
+    if (lv >= capLv) continue;
+    const cost = getU4VaultBlessingCost(b.id, lv);
+    const rEff = b.perLv * masteryMult;
+    const dl = dLog(lv, rEff);
+    let val = 0;
+    if (b.id === 'vb_atk') val = w.atk * dl;
+    else if (b.id === 'vb_hp') val = w.hp * dl;
+    else if (b.id === 'vb_forge') val = w.forge * dl;
+    else if (b.id === 'vb_shards') val = w.shard * dl;
+    else if (b.id === 'vb_dust') val = w.dust * dl;
+    else if (b.id === 'vb_row') val = rowW * dl;
+    if (val <= 0) continue;
+
+    const roi = val / cost;
+    if (cost <= essence) {
+      if (!bestAff || roi > bestAff.roi) bestAff = { id: b.id, cost, val, roi };
+    } else if (w.saveHorizon > 0 && cost <= maxSaveEssence) {
+      if (!bestTarget || roi > bestTarget.roi) bestTarget = { id: b.id, cost, val, roi };
+    }
+  }
+
+  if (!bestAff) {
+    return {
+      buyId: null,
+      saveId: bestTarget ? bestTarget.id : null,
+      savingForStage,
+      bestAff: null,
+      saveTarget: bestTarget,
+      saving: Boolean(savingForStage || bestTarget),
+    };
+  }
+
+  if (savingForStage && bestAff.cost > nextStage.costEssence * w.saveTrivialPct) {
+    return { buyId: null, saveId: null, savingForStage: true, bestAff, saveTarget: bestTarget, saving: true };
+  }
+
+  const savingForBlessing = Boolean(bestTarget && bestTarget.roi > bestAff.roi * w.saveRatio);
+  const trivialBuy = Boolean(savingForBlessing && bestAff.cost <= bestTarget.cost * w.saveTrivialPct);
+  const buyId = (!savingForBlessing || trivialBuy) ? bestAff.id : null;
+  const saveId = savingForBlessing && bestTarget ? bestTarget.id : null;
+
+  return { buyId, saveId, savingForStage, bestAff, saveTarget: bestTarget, saving: savingForBlessing };
 }
 

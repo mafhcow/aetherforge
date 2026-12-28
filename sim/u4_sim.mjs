@@ -27,6 +27,7 @@ import {
   buyU4Perk,
   U4_SMART_PERK_WEIGHTS,
   getU4SmartPerkRecommendation,
+  getU4SmartVaultRecommendation,
   canAxiomRealign,
   doAxiomRealignment,
   startU4Challenge,
@@ -117,63 +118,11 @@ function syncU4Solvers(state, cache) {
 const DEFAULT_PERK_WEIGHTS = U4_SMART_PERK_WEIGHTS;
 
 function buySmartU4VaultBlessings(state, w = DEFAULT_PERK_WEIGHTS) {
-  const u4 = state.u4;
   if (!isU4VaultUnlocked(state)) return;
-
   while (canExpandU4VaultStage(state)) expandU4VaultStage(state);
-
-  const nextStage = U4_VAULT_STAGES.find((s) => s.stage === (u4.vault.stage || 1) + 1);
-  const savingForStage =
-    nextStage &&
-    (u4.rift.maxZoneAll || 1) >= nextStage.unlockZone &&
-    u4.vault.essence < nextStage.costEssence;
-
-  const capLv = getU4VaultBlessingCap(u4);
-  const masteryMult = 1 + (u4.perks?.vault_mastery || 0) * 0.22;
-  const dLog = (curLv, r) => Math.log(1 + r / (1 + curLv * r));
-
   for (let g = 0; g < 25; g++) {
-    const essence = u4.vault.essence;
-    const mults = computeU4Multipliers(state);
-    const essencePerHr = mults.vault?.essencePerHr || 0;
-    const rowW = (mults.rowRewardMult || 1) < 4.0 ? 0.38 : 0.14;
-    const maxSaveEssence = Math.max(essence * (w.saveHorizon + 0.5), essencePerHr * 6.0, 200);
-
-    let bestAff = null;
-    let bestTarget = null;
-
-    for (const b of U4_VAULT_BLESSINGS) {
-      const lv = u4.vault.blessings[b.id] || 0;
-      if (lv >= capLv) continue;
-      const cost = getU4VaultBlessingCost(b.id, lv);
-      const rEff = b.perLv * masteryMult;
-      const dl = dLog(lv, rEff);
-      let val = 0;
-      if (b.id === 'vb_atk') val = w.atk * dl;
-      else if (b.id === 'vb_hp') val = w.hp * dl;
-      else if (b.id === 'vb_forge') val = w.forge * dl;
-      else if (b.id === 'vb_shards') val = w.shard * dl;
-      else if (b.id === 'vb_dust') val = w.dust * dl;
-      else if (b.id === 'vb_row') val = rowW * dl;
-      if (val <= 0) continue;
-
-      const roi = val / cost;
-      if (cost <= essence) {
-        if (!bestAff || roi > bestAff.roi) bestAff = { id: b.id, cost, val, roi };
-      } else if (w.saveHorizon > 0 && cost <= maxSaveEssence) {
-        if (!bestTarget || roi > bestTarget.roi) bestTarget = { id: b.id, cost, val, roi };
-      }
-    }
-
-    if (!bestAff) break;
-
-    if (savingForStage && bestAff.cost > nextStage.costEssence * w.saveTrivialPct) break;
-
-    if (bestTarget && bestTarget.roi > bestAff.roi * w.saveRatio) {
-      if (bestAff.cost > bestTarget.cost * w.saveTrivialPct) break;
-    }
-
-    if (!buyU4VaultBlessing(state, bestAff.id)) break;
+    const rec = getU4SmartVaultRecommendation(state, null, { weights: w });
+    if (!rec.buyId || !buyU4VaultBlessing(state, rec.buyId)) break;
   }
 }
 

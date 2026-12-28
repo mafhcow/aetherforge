@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.2.1] - 2026-12-27
+
+### Changed
+- **Top 5 Ranked Smart Perk Hints (`src/engine/u4Engine.mjs`, `src/ui/u4Renderers.mjs`, `styles.css`)**: Upgraded Smart Hints to highlight the Top 5 highest-ROI Axiom Perks (`#1` primary emerald/amber glow + `#2–#5` subtle alternative badges) so players always have clear alternatives if they choose to skip `#1`.
+- **Smart ROI Auto-Perks & Auto-Vault (`src/engine/u4Engine.mjs`, `src/engine/u4Config.mjs`, `src/ui/u4Renderers.mjs`, `sim/u4_sim.mjs`)**: Upgraded `Auto-Axiom Perks` and `Auto-Vault Blessings` to use the shared smart ROI + lookahead-saving recommenders instead of naive cheapest-buy — holding Shards for higher-ROI perks (within your `%` budget) and holding Vault Essence for higher-ROI blessings or zone-unlocked Vault Stage expansions, with updated perk and header pill tooltips.
+
 ## [4.2.0] - 2026-12-27
 
 ### Added
