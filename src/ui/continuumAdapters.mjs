@@ -447,7 +447,7 @@ export const CONTINUUM_ADAPTERS = Object.freeze({
       else renderU4Rift(state);
     },
     renderGrid: (state, selectedNodeId, hoveredGridCell) => renderU4Grid(state, selectedNodeId, hoveredGridCell),
-    renderPrestige: (state, ctx = {}) => renderU4Realignment(state, Boolean(ctx.u4ShowMaxedPerks)),
+    renderPrestige: (state, ctx = {}) => renderU4Realignment(state, Boolean(ctx.u4ShowMaxedPerks), Boolean(ctx.u4SmartPerks)),
     renderStats: (state) => renderU4Stats(state),
     renderCombatBreakdown: (state) => renderU4CombatBreakdown(state),
     resetDomCache: () => resetU4DomCache(),

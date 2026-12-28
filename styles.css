@@ -4988,6 +4988,42 @@ body.universe-4 {
   border-style: dashed;
 }
 
+.upgrade-row.perk-rec-buy {
+  border-color: rgba(52, 211, 153, 0.72);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(15, 23, 42, 0.55));
+  box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.25), 0 0 14px rgba(16, 185, 129, 0.14);
+}
+
+.upgrade-row.perk-rec-save {
+  border-color: rgba(251, 191, 36, 0.72);
+  border-style: dashed;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.10), rgba(15, 23, 42, 0.55));
+  box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.20);
+}
+
+.perk-rec-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  vertical-align: middle;
+}
+
+.perk-rec-badge.buy {
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.18);
+  border: 1px solid rgba(52, 211, 153, 0.5);
+}
+
+.perk-rec-badge.save {
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.18);
+  border: 1px solid rgba(251, 191, 36, 0.5);
+}
+
 @media (max-width: 540px) {
   .u4-sinks-grid {
     grid-template-columns: 1fr;

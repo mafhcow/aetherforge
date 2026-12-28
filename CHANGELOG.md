@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.2.0] - 2026-12-27
+
+### Added
+- **Axiom Perks Smart Hints Toggle (`src/engine/u4Engine.mjs`, `src/ui/u4Renderers.mjs`, `index.html`, `styles.css`)**: Added an opt-in `Smart Hints: OFF` toggle next to `Show Maxed` on the Axiom Perks panel that highlights the highest-ROI next perk to buy now (`★ Recommended` / `★ Quick Buy`, green) or save Shards toward (`★ Save (XX%)` / `★ Save Target`, amber) using the same marginal log-ROI + lookahead-saving model as the simulator (including exact Flux Manifold→Grid/Armament/Vault compounding and hard-cap awareness).
+- **Persistent Perk Filter Toggles (`src/engine/state.mjs`, `src/ui/app.mjs`, `src/ui/continuumAdapters.mjs`)**: Persisted `Show Maxed` (U3 & U4) and `Smart Hints` (U4, default `OFF`) inside `state.settings` with immediate save on toggle so they retain across page refreshes and save/load cycles.
+
+### Changed
+- **Post-Z120 Axiom Citadel Rebalance (`src/engine/u4Config.mjs`, `src/engine/u4Engine.mjs`)**: Kept Z1–Z120 100% untouched while rebalancing Z121–Z240 enemy scaling (`1.38/1.32` across Z121–220, `1.205/1.165` across Z221–240) and post-Z120 perk costs (`vault_mastery`, `axiom_conduit_amp`, `grid_expand_7_u4`, `sovereign_theorem`, `crown_resonance`, `axiom_apotheosis`) so Phases XXXI–XXXIV replicate Phase XXX's pacing under optimal perk & Vault prioritization (`61.0d` Active 5m, `76.8d` Active 30m, `149.4d` Std 2h, `231.5d` Idle 4h; all 4 sim gates PASS).
+- **Upgraded U4 Simulator (`sim/u4_sim.mjs`)**: Replaced naive cheapest-buy perk and Vault Blessing loops with shared marginal log-ROI + lookahead-saving buyers (including saving Vault Essence for zone-unlocked Vault Stage Expansions).
+
 ## [4.1.2] - 2026-12-27
 
 ### Added

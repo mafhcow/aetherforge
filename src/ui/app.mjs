@@ -188,8 +188,6 @@ let activeTutorialId = null;
 let pendingChallengeId = null;
 let pendingPrestigeLayer = null;
 let lastRenderedUniverse = 1;
-let u3ShowMaxedPerks = true;
-let u4ShowMaxedPerks = true;
 let selectedConduitTile = 'extractor';
 let selectedConduitCell = null;
 let hoveredConduitCell = null;
@@ -650,7 +648,12 @@ function renderAll() {
   } else if (activeTab === 'vault' && isU4()) {
     renderU4Vault(state, selectedVaultPlate, vaultPlateRot, hoveredVaultCell, vaultDrag);
   } else if (activeTab === 'prestige') {
-    adapter.renderPrestige(state, { prestigeSubTab, u3ShowMaxedPerks, u4ShowMaxedPerks });
+    adapter.renderPrestige(state, {
+      prestigeSubTab,
+      u3ShowMaxedPerks: state.settings.u3ShowMaxedPerks !== false,
+      u4ShowMaxedPerks: state.settings.u4ShowMaxedPerks !== false,
+      u4SmartPerks: Boolean(state.settings.u4SmartPerks),
+    });
   } else if (activeTab === 'stats') {
     adapter.renderStats(state);
   }
@@ -1464,7 +1467,13 @@ function bindEvents() {
   $('u4-expedition-warden-grid')?.addEventListener('click', handleU4WardenDisciplineClick);
 
   $('btn-u4-show-maxed')?.addEventListener('click', () => {
-    u4ShowMaxedPerks = !u4ShowMaxedPerks;
+    state.settings.u4ShowMaxedPerks = !(state.settings.u4ShowMaxedPerks !== false);
+    performSave();
+    renderAll();
+  });
+  $('btn-u4-smart-perks')?.addEventListener('click', () => {
+    state.settings.u4SmartPerks = !state.settings.u4SmartPerks;
+    performSave();
     renderAll();
   });
   $('btn-u4-auto-perk-pct-set')?.addEventListener('click', () => {
@@ -1952,7 +1961,8 @@ function bindEvents() {
 
   // Sovereign Perks, Show Maxed, Auto-Perks % & Trials
   $('btn-u3-show-maxed')?.addEventListener('click', () => {
-    u3ShowMaxedPerks = !u3ShowMaxedPerks;
+    state.settings.u3ShowMaxedPerks = !(state.settings.u3ShowMaxedPerks !== false);
+    performSave();
     renderAll();
   });
   $('btn-u3-auto-perk-pct-set')?.addEventListener('click', () => {

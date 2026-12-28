@@ -40,17 +40,23 @@ export const U4_BALANCE = {
   cellsSuperBoss: 64,
 
   // Gentle fixed piecewise exponential zone scaling (zero base-reduction perks!)
-  // Soft Z1-25 intro ramp (60 HP / 5.0 ATK -> exact match at Z25), then Early (Z26-100), Mid (Z101-160), & Endgame (Z161-240)
+  // Soft Z1-25 intro ramp (60 HP / 5.0 ATK -> exact match at Z25), then Z26-100, Z101-120, Z121-155, Z156-190, Z191-220, & Z221-240
   enemyHpBase: 60,
   enemyHpGrowthIntro: 1.4457,  // Z1-25 intro ramp (exact Z25 parity)
   enemyHpZoneGrowth: 1.220,    // Z26-100 fixed band
-  enemyHpGrowthMid: 1.175,     // Z101-160 fixed band
-  enemyHpGrowthLate: 1.415,    // Z161-240 fixed band
+  enemyHpGrowthMid: 1.175,     // Z101-120 fixed band
+  enemyHpGrowthPost120: 1.38,  // Z121-155 fixed band (Phase XXXI)
+  enemyHpGrowthPost155: 1.38,  // Z156-190 fixed band (Phase XXXII)
+  enemyHpGrowthPost190: 1.38,  // Z191-220 fixed band (Phase XXXIII)
+  enemyHpGrowthLate: 1.205,    // Z221-240 fixed band (Phase XXXIV)
   enemyAtkBase: 5.0,
   enemyAtkGrowthIntro: 1.3593, // Z1-25 intro ramp (exact Z25 parity)
   enemyAtkZoneGrowth: 1.190,   // Z26-100 fixed band
-  enemyAtkGrowthMid: 1.15,     // Z101-160 fixed band
-  enemyAtkGrowthLate: 1.365,   // Z161-240 fixed band
+  enemyAtkGrowthMid: 1.15,     // Z101-120 fixed band
+  enemyAtkGrowthPost120: 1.32, // Z121-155 fixed band (Phase XXXI)
+  enemyAtkGrowthPost155: 1.32, // Z156-190 fixed band (Phase XXXII)
+  enemyAtkGrowthPost190: 1.32, // Z191-220 fixed band (Phase XXXIII)
+  enemyAtkGrowthLate: 1.165,   // Z221-240 fixed band (Phase XXXIV)
   bossHpMult: 5.5,
   bossHpZoneGrowth: 1.0185,      // Smooth Z26-240 Boss HP ramp (~5.5x at Z1-25 -> ~283x at Z240)
   bossAtkMult: 1.90,
@@ -421,13 +427,13 @@ export const U4_PERKS = [
 
   // --- Late-Game Buckets (Zones 100–240) ---
   { id: 'citadel_might',      name: 'Citadel Might',       cat: 'combat',     baseCost: 6e7,     costScale: 1.28, maxLevel: 120, perLv: 0.55, unlockReq: { type: 'superBoss', value: 'sb_100' }, desc: 'Independent multiplier: +55% Construct ATK & HP per level.' },
-  { id: 'vault_mastery',      name: 'Vault Mastery',       cat: 'minigame',   baseCost: 1.8e8,   costScale: 1.32, maxLevel: 50,  perLv: 0.22, unlockReq: { type: 'superBoss', value: 'sb_120' }, desc: '+22% Tessellation Vault Essence/hr & Blessing power per level.' },
+  { id: 'vault_mastery',      name: 'Vault Mastery',       cat: 'minigame',   baseCost: 4e8,     costScale: 1.36, maxLevel: 50,  perLv: 0.22, unlockReq: { type: 'superBoss', value: 'sb_120' }, desc: '+22% Tessellation Vault Essence/hr & Blessing power per level.' },
   { id: 'row_bounty_amp',     name: 'Citadel Bounties',    cat: 'economy',    baseCost: 2.2e8,   costScale: 1.30, maxLevel: 50,  perLv: 0.10, unlockReq: { type: 'superBoss', value: 'sb_120' }, desc: 'Independent multiplier: +10% Row-Clear Cache strength per level (scales Caches; Axiom Cache capped at 4x).' },
-  { id: 'axiom_conduit_amp',  name: 'Manifold Mastery',    cat: 'minigame',   baseCost: 8e8,     costScale: 1.34, maxLevel: 35,  perLv: 0.05, unlockReq: { type: 'superBoss', value: 'sb_140' }, desc: 'Independent multiplier: +5% Flux Manifold Sink Effect per level.' },
-  { id: 'grid_expand_7_u4',   name: 'Circuit Matrix 7x7',  cat: 'grid',       baseCost: 1.2e10,  costScale: 1,    maxLevel: 1,   perLv: 1,    unlockReq: { type: 'superBoss', value: 'sb_160' }, desc: 'Expands the Axiom Circuit Grid from 6x6 to 7x7 (preserving placed nodes).' },
-  { id: 'sovereign_theorem',  name: 'Sovereign Theorem',   cat: 'combat',     baseCost: 1e10,    costScale: 1.32, maxLevel: 120, perLv: 0.65, unlockReq: { type: 'superBoss', value: 'sb_160' }, desc: 'Independent multiplier: +65% Construct ATK, HP & Forge per level.' },
-  { id: 'crown_resonance',    name: 'Crown Resonance',     cat: 'prestige',   baseCost: 8e11,    costScale: 1.34, maxLevel: 80,  perLv: 0.15, unlockReq: { type: 'superBoss', value: 'sb_180' }, desc: 'Independent multiplier: +15% Axiom Shards & +45% Construct ATK/HP per level.' },
-  { id: 'axiom_apotheosis',   name: 'Axiom Apotheosis',    cat: 'combat',     baseCost: 1.5e13,  costScale: 1.36, maxLevel: 120, perLv: 0.75, unlockReq: { type: 'superBoss', value: 'sb_200' }, desc: 'Final independent multiplier: +75% Construct ATK, HP, Forge & +12% Shards per level.' },
+  { id: 'axiom_conduit_amp',  name: 'Manifold Mastery',    cat: 'minigame',   baseCost: 2e9,     costScale: 1.38, maxLevel: 35,  perLv: 0.05, unlockReq: { type: 'superBoss', value: 'sb_140' }, desc: 'Independent multiplier: +5% Flux Manifold Sink Effect per level.' },
+  { id: 'grid_expand_7_u4',   name: 'Circuit Matrix 7x7',  cat: 'grid',       baseCost: 3e10,    costScale: 1,    maxLevel: 1,   perLv: 1,    unlockReq: { type: 'superBoss', value: 'sb_160' }, desc: 'Expands the Axiom Circuit Grid from 6x6 to 7x7 (preserving placed nodes).' },
+  { id: 'sovereign_theorem',  name: 'Sovereign Theorem',   cat: 'combat',     baseCost: 3e10,    costScale: 1.36, maxLevel: 120, perLv: 0.65, unlockReq: { type: 'superBoss', value: 'sb_160' }, desc: 'Independent multiplier: +65% Construct ATK, HP & Forge per level.' },
+  { id: 'crown_resonance',    name: 'Crown Resonance',     cat: 'prestige',   baseCost: 4e12,    costScale: 1.40, maxLevel: 80,  perLv: 0.15, unlockReq: { type: 'superBoss', value: 'sb_180' }, desc: 'Independent multiplier: +15% Axiom Shards & +45% Construct ATK/HP per level.' },
+  { id: 'axiom_apotheosis',   name: 'Axiom Apotheosis',    cat: 'combat',     baseCost: 6e13,    costScale: 1.40, maxLevel: 120, perLv: 0.75, unlockReq: { type: 'superBoss', value: 'sb_200' }, desc: 'Final independent multiplier: +75% Construct ATK, HP, Forge & +12% Shards per level.' },
 ];
 
 // ============================================================================

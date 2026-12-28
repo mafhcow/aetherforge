@@ -189,6 +189,7 @@ import {
   buildU4Constructs,
   buyU4Armament,
   buyU4Perk,
+  getU4SmartPerkRecommendation,
   doAxiomRealignment,
   startU4Challenge,
   tickU4,
@@ -4260,5 +4261,71 @@ test('Warden & Sentinel XP Per-Reset Telemetry (U2 any prestige, U3 Ascension, U
   assert.equal(u4.telemetry.pastCycles.xp_u4.length, 1);
   assert.equal(u4.telemetry.pastCycles.xp_u4[0].reward, 9000);
 });
+
+test('U4 Smart Perk recommender (buy vs save, hard caps), persistent Show Maxed/Smart Hints settings, & post-Z120 scaling', () => {
+  // 1. Default settings & save/load round-trip persistence
+  const s = createInitialState();
+  assert.equal(s.settings.u3ShowMaxedPerks, true);
+  assert.equal(s.settings.u4ShowMaxedPerks, true);
+  assert.equal(s.settings.u4SmartPerks, false);
+
+  switchContinuum(s, 4);
+  s.settings.u3ShowMaxedPerks = false;
+  s.settings.u4ShowMaxedPerks = false;
+  s.settings.u4SmartPerks = true;
+  const decoded = decodeSave(encodeSave(s));
+  assert.equal(decoded.settings.u3ShowMaxedPerks, false);
+  assert.equal(decoded.settings.u4ShowMaxedPerks, false);
+  assert.equal(decoded.settings.u4SmartPerks, true);
+
+  // 2. Smart Perk recommender: 0 Shards targets Auto-Forge & Deploy first, then Shard Resonance (2000 Shards)
+  const fresh = createInitialState();
+  switchContinuum(fresh, 4);
+  const rec0 = getU4SmartPerkRecommendation(fresh, null, { actionIntervalMin: 30, includeAutoVault: true });
+  assert.equal(rec0.buyId, null);
+  assert.equal(rec0.saveId, 'auto_forge_u4');
+  fresh.u4.perks.auto_forge_u4 = 1;
+  fresh.u4.perks.war_doctrine = 2;
+  fresh.u4.perks.citadel_fortitude = 2;
+  const rec1 = getU4SmartPerkRecommendation(fresh, null, { actionIntervalMin: 30, includeAutoVault: true });
+  assert.equal(rec1.buyId, null);
+  assert.equal(rec1.saveId, 'shard_resonance');
+
+  // 3. Lookahead saving: with 18.5K Shards and sb_020 cleared, recommends saving for Circuit Matrix 5x5 (30K)
+  fresh.u4.rift.maxZoneAll = 22;
+  fresh.u4.superBossesCleared.sb_020 = true;
+  fresh.u4.realignment.shards = 18500;
+  fresh.u4.perks.axiom_forge_amp = 10;
+  fresh.u4.perks.war_doctrine = 12;
+  fresh.u4.perks.citadel_fortitude = 12;
+  fresh.u4.perks.shard_resonance = 10;
+  fresh.u4.perks.dust_extraction = 10;
+  fresh.u4.perks.row_mastery = 8;
+  fresh.u4.perks.boss_tactics = 5;
+  fresh.u4.perks.ward_discipline = 3;
+  fresh.u4.perks.kinetic_tempo = 2;
+  fresh.u4.perks.warden_mentorship = 4;
+  fresh.u4.perks.vault_attunement = 4;
+  fresh.u4.perks.auto_forge_u4 = 1;
+  fresh.u4.perks.auto_armaments_u4 = 1;
+  fresh.u4.perks.auto_chassis_u4 = 1;
+  const recSave = getU4SmartPerkRecommendation(fresh, null, { actionIntervalMin: 30, includeAutoVault: true });
+  assert.equal(recSave.saving, true);
+  assert.equal(recSave.saveId, 'grid_expand_5_u4');
+  assert.equal(recSave.buyId, null);
+
+  // 4. Post-Z120 enemy scaling stays strictly monotonic across all band boundaries (Z120 -> Z155 -> Z190 -> Z220 -> Z240)
+  const zones = [100, 120, 121, 155, 156, 190, 191, 220, 221, 240];
+  let prevHp = 0;
+  let prevAtk = 0;
+  for (const z of zones) {
+    const es = getU4EnemyStats(fresh, z, 1);
+    assert.ok(es.maxHp > prevHp && Number.isFinite(es.maxHp), `Z${z} HP must strictly increase`);
+    assert.ok(es.attack > prevAtk && Number.isFinite(es.attack), `Z${z} ATK must strictly increase`);
+    prevHp = es.maxHp;
+    prevAtk = es.attack;
+  }
+});
+
 
 

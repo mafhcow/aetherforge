@@ -965,19 +965,28 @@ export function getU4EnemyStats(state, zone = null, cell = null) {
 
   const zIntro = Math.min(24, Math.max(0, z - 1));
   const zEarly = Math.min(75, Math.max(0, z - 25));
-  const zMid = Math.min(60, Math.max(0, z - 100));
-  const zLate = Math.max(0, z - 160);
+  const zMid = Math.min(20, Math.max(0, z - 100));
+  const zPost120 = Math.min(35, Math.max(0, z - 120));
+  const zPost155 = Math.min(35, Math.max(0, z - 155));
+  const zPost190 = Math.min(30, Math.max(0, z - 190));
+  const zLate = Math.max(0, z - 220);
   const baseHp =
     U4_BALANCE.enemyHpBase *
     Math.pow(U4_BALANCE.enemyHpGrowthIntro, zIntro) *
     Math.pow(U4_BALANCE.enemyHpZoneGrowth, zEarly) *
     Math.pow(U4_BALANCE.enemyHpGrowthMid, zMid) *
+    Math.pow(U4_BALANCE.enemyHpGrowthPost120, zPost120) *
+    Math.pow(U4_BALANCE.enemyHpGrowthPost155, zPost155) *
+    Math.pow(U4_BALANCE.enemyHpGrowthPost190, zPost190) *
     Math.pow(U4_BALANCE.enemyHpGrowthLate, zLate);
   const baseAtk =
     U4_BALANCE.enemyAtkBase *
     Math.pow(U4_BALANCE.enemyAtkGrowthIntro, zIntro) *
     Math.pow(U4_BALANCE.enemyAtkZoneGrowth, zEarly) *
     Math.pow(U4_BALANCE.enemyAtkGrowthMid, zMid) *
+    Math.pow(U4_BALANCE.enemyAtkGrowthPost120, zPost120) *
+    Math.pow(U4_BALANCE.enemyAtkGrowthPost155, zPost155) *
+    Math.pow(U4_BALANCE.enemyAtkGrowthPost190, zPost190) *
     Math.pow(U4_BALANCE.enemyAtkGrowthLate, zLate);
 
   // Combine archetype(s) for Super-Bosses (2–3 lethal mechanics) or single Boss
@@ -1644,3 +1653,169 @@ export function applyU4OfflineProgress(state, now = Date.now()) {
     shardsBanked: Math.max(0, state.u4.realignment.bankedShards - shardsBefore),
   };
 }
+
+// ============================================================================
+// 8. SMART AXIOM PERK ROI EVALUATOR & LOOKAHEAD-SAVING RECOMMENDER
+//    (Shared single source of truth for both in-game Smart Hints & sim/u4_sim.mjs)
+// ============================================================================
+
+export const U4_SMART_PERK_WEIGHTS = {
+  atk: 1.00,
+  hp: 0.85,
+  shard: 3.50,
+  dust: 0.55,
+  forge: 0.30,
+  boss: 0.55,
+  barrier: 0.45,
+  xpPre50: 0.50,
+  xpPost50: 0.12,
+  gridShare: 0.85,
+  armShare: 0.80,
+  vaultRate: 0.45,
+  saveHorizon: 4.5,
+  saveRatio: 1.10,
+  saveTrivialPct: 0.05,
+};
+
+export function evalU4PerkMarginalValue(state, pk, lv, mults, opts = {}) {
+  const u4 = state?.u4;
+  if (!u4 || !pk) return 0;
+  const w = opts.weights ? { ...U4_SMART_PERK_WEIGHTS, ...opts.weights } : U4_SMART_PERK_WEIGHTS;
+  const actionIntervalMin = Number(opts.actionIntervalMin) || 30;
+  const dLog = (curLv, r) => Math.log(1 + r / (1 + curLv * r));
+
+  const W_ATK = w.atk;
+  const W_HP = w.hp;
+  const W_SHARD = w.shard;
+  const W_DUST = w.dust;
+  const W_FORGE = w.forge;
+  const W_BOSS = w.boss;
+  const W_BARRIER = w.barrier;
+  const W_XP = (u4.warden?.level || 0) < 50 ? w.xpPre50 : w.xpPost50;
+  const gridAmpWeight = (W_ATK + W_HP + W_SHARD) * w.gridShare + (W_DUST + W_FORGE) * (w.gridShare * 0.78);
+  const armAmpWeight = (W_ATK + W_HP) * w.armShare;
+  const rowW = (mults.rowRewardMult || 1) < 4.0 ? 0.38 : 0.14;
+  const idleAutoFactor = Math.min(2.5, Math.max(0.10, (actionIntervalMin - 5) / 25));
+
+  const manifoldSinkEffectGain = (eps) => {
+    const sk = mults.manifold?.sinks || {};
+    const dSink = (bonus) => (bonus > 0 ? Math.log(1 + (eps * bonus) / (1 + bonus)) : 0);
+    const asc = sk.ascendant_sink?.bonus || 0;
+    const direct =
+      (W_ATK + W_HP) * dSink((sk.vanguard_sink?.bonus || 0) + asc) +
+      W_SHARD * dSink((sk.axiom_sink?.bonus || 0) + asc) +
+      W_DUST * dSink((sk.dust_sink?.bonus || 0) + asc) +
+      W_FORGE * dSink((sk.forge_sink?.bonus || 0) + asc) +
+      rowW * dSink(sk.bounty_sink?.bonus || 0);
+    const compound =
+      gridAmpWeight * dSink(sk.circuit_sink?.bonus || 0) +
+      armAmpWeight * dSink(sk.armament_sink?.bonus || 0) +
+      w.vaultRate * dSink(sk.vault_sink?.bonus || 0);
+    return direct + compound;
+  };
+
+  switch (pk.id) {
+    case 'war_doctrine':      return W_ATK * dLog(lv, 0.40);
+    case 'siege_craft':       return W_ATK * dLog(lv, 0.45);
+    case 'citadel_fortitude': return W_HP * dLog(lv, 0.45);
+    case 'bastion_masonry':   return W_HP * dLog(lv, 0.50);
+    case 'citadel_might':     return (W_ATK + W_HP) * dLog(lv, 0.55);
+    case 'sovereign_theorem': return (W_ATK + W_HP + W_FORGE) * dLog(lv, 0.65);
+    case 'crown_resonance':   return W_SHARD * dLog(lv, 0.15) + (W_ATK + W_HP) * dLog(lv, 0.45);
+    case 'axiom_apotheosis':  return (W_ATK + W_HP + W_FORGE) * dLog(lv, 0.75) + W_SHARD * dLog(lv, 0.12);
+    case 'axiom_forge_amp':   return W_FORGE * dLog(lv, 0.35);
+    case 'forge_theorem':     return W_FORGE * dLog(lv, 0.40);
+    case 'shard_resonance':   return W_SHARD * dLog(lv, 0.12);
+    case 'shard_catalyst':    return W_SHARD * dLog(lv, 0.12);
+    case 'dust_extraction':   return W_DUST * dLog(lv, 0.25);
+    case 'boss_tactics':      return W_BOSS * dLog(lv, 0.30);
+    case 'barrier_breaker':   return W_BARRIER * dLog(lv, 0.30);
+    case 'armament_craft':    return armAmpWeight * dLog(lv, 0.20);
+
+    case 'manifold_tuning':   return manifoldSinkEffectGain(0.06 / (1 + lv * 0.06));
+    case 'axiom_conduit_amp': return manifoldSinkEffectGain(0.05 / (1 + lv * 0.05));
+    case 'circuit_harmony':   return gridAmpWeight * dLog(lv, 0.04);
+    case 'vault_mastery':     return (gridAmpWeight * 0.65 + w.vaultRate) * dLog(lv, 0.22);
+    case 'vault_attunement':  return w.vaultRate * dLog(lv, 0.20);
+    case 'warden_mentorship': return W_XP * dLog(lv, 0.25);
+    case 'row_mastery':       return rowW * dLog(lv, 0.08);
+    case 'row_bounty_amp':    return rowW * dLog(lv, 0.10);
+
+    case 'ward_discipline': {
+      const cur = mults.reflectWard || 0;
+      if (cur >= 0.849) return 0;
+      const rem = Math.max(0.15, 1 - cur);
+      const nextRem = Math.max(0.15, 1 - Math.min(0.85, cur + 0.015));
+      return 0.50 * Math.log(rem / nextRem);
+    }
+    case 'kinetic_tempo': {
+      const cur = mults.attackSpeed || 1.0;
+      if (cur >= 1.599) return 0;
+      const next = Math.min(1.60, cur + 0.02);
+      return (W_ATK * 1.15) * Math.log(next / cur);
+    }
+
+    case 'grid_expand_5_u4':  return 2.60;
+    case 'grid_expand_6_u4':  return 2.40;
+    case 'grid_expand_7_u4':  return 2.20;
+
+    case 'auto_forge_u4':     return 0.90 * idleAutoFactor;
+    case 'auto_armaments_u4': return 0.75 * idleAutoFactor;
+    case 'auto_chassis_u4':   return 0.65 * idleAutoFactor;
+    case 'auto_vault_u4':     return opts.includeAutoVault ? 0.55 * idleAutoFactor : 0.01;
+    case 'auto_loadout_u4':   return 0.01;
+    case 'auto_perks_u4':     return 0.01;
+    case 'starting_aether':   return 0.02;
+    default:                  return 0.10 * dLog(lv, pk.perLv || 0.1);
+  }
+}
+
+export function getU4SmartPerkRecommendation(state, mults = null, opts = {}) {
+  const u4 = state?.u4;
+  if (!u4) return { buyId: null, saveId: null, bestAff: null, saveTarget: null, saving: false, trivialBuy: false };
+  const w = opts.weights ? { ...U4_SMART_PERK_WEIGHTS, ...opts.weights } : U4_SMART_PERK_WEIGHTS;
+  const m = mults || computeU4Multipliers(state);
+  const shards = u4.realignment.shards || 0;
+  const banked = u4.realignment.bankedShards || 0;
+
+  let recentRunShards = Number(opts.recentRunShards) || 0;
+  if (recentRunShards <= 0) {
+    const runs = state.telemetry?.u4?.axiom_shards?.runs || [];
+    const lastRunReward = runs.length > 0 ? (runs[runs.length - 1]?.reward || 0) : 0;
+    recentRunShards = Math.max(banked, lastRunReward);
+  }
+
+  const maxSaveCost = Math.max(
+    shards * (w.saveHorizon + 0.5),
+    recentRunShards * w.saveHorizon,
+    banked * w.saveHorizon,
+    2500
+  );
+
+  const visible = getVisibleU4Perks(state);
+  let bestAff = null;
+  let bestTarget = null;
+
+  for (const pk of visible) {
+    const lv = u4.perks[pk.id] || 0;
+    if (lv >= pk.maxLevel) continue;
+    const cost = getU4PerkCost(pk.id, lv);
+    const val = evalU4PerkMarginalValue(state, pk, lv, m, opts);
+    if (val <= 0) continue;
+    const roi = val / cost;
+
+    if (cost <= shards) {
+      if (!bestAff || roi > bestAff.roi) bestAff = { id: pk.id, cost, val, roi };
+    } else if (w.saveHorizon > 0 && cost <= maxSaveCost) {
+      if (!bestTarget || roi > bestTarget.roi) bestTarget = { id: pk.id, cost, val, roi };
+    }
+  }
+
+  const saving = Boolean(bestTarget && (!bestAff || bestTarget.roi > bestAff.roi * w.saveRatio));
+  const trivialBuy = Boolean(saving && bestAff && bestAff.cost <= bestTarget.cost * w.saveTrivialPct);
+  const buyId = (!saving || trivialBuy) && bestAff ? bestAff.id : null;
+  const saveId = saving && bestTarget ? bestTarget.id : null;
+
+  return { buyId, saveId, bestAff, saveTarget: bestTarget, saving, trivialBuy };
+}
+

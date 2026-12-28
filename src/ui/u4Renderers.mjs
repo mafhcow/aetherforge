@@ -69,6 +69,7 @@ import {
   getU4WardenBossXp,
   getVisibleU4Perks,
   getU4PerkCost,
+  getU4SmartPerkRecommendation,
   computeU4Multipliers,
   isU4TierUnlocked,
   getU4TierCost,
@@ -2671,7 +2672,7 @@ function formatU4PerkTipFormula(state, pk, lv, cost, maxed) {
   return `${detail} · ${costStr}`;
 }
 
-export function renderU4Realignment(state, showMaxed = true) {
+export function renderU4Realignment(state, showMaxed = true, smartPerks = false) {
   const u4 = state.u4;
   const mults = computeU4Multipliers(state);
   const ready = canAxiomRealign(state);
@@ -2686,6 +2687,17 @@ export function renderU4Realignment(state, showMaxed = true) {
   $('u4-shards-avail').textContent = `${fmt(state, u4.realignment.shards, 0)} Shards`;
   $('u4-realign-count-badge').textContent = `${u4.realignment.count} ${u4.realignment.count === 1 ? 'Realignment' : 'Realignments'}`;
   $('btn-u4-show-maxed').textContent = `Show Maxed: ${showMaxed ? 'ON' : 'OFF'}`;
+  const smartBtn = $('btn-u4-smart-perks');
+  if (smartBtn) {
+    smartBtn.textContent = `Smart Hints: ${smartPerks ? 'ON' : 'OFF'}`;
+    smartBtn.classList.toggle('accent', smartPerks);
+    setTip(
+      smartBtn,
+      'Smart Perk Hints',
+      'Highlights the highest-ROI next Axiom Perk to buy right now (green) or save Shards toward (amber), accounting for independent buckets, Shard compounding, Flux Manifold→Grid/Armament/Vault leverage, and hard caps.',
+      smartPerks ? 'Status: ON (saved across refresh)' : 'Status: OFF (default)'
+    );
+  }
 
   setTip(
     $('btn-u4-realign'),
@@ -2724,7 +2736,7 @@ export function renderU4Realignment(state, showMaxed = true) {
       const reqStr = formatUnlockReq(pk.unlockReq);
       row.innerHTML = `
         <div>
-          <h4>${pk.name} <span class="muted up-lvl">Lv.0/${pk.maxLevel}</span>${reqStr ? `<span class="u3-perk-req-badge">${reqStr}</span>` : ''}</h4>
+          <h4>${pk.name} <span class="muted up-lvl">Lv.0/${pk.maxLevel}</span>${reqStr ? `<span class="u3-perk-req-badge">${reqStr}</span>` : ''}<span class="perk-rec-badge hidden"></span></h4>
           <p class="muted">${pk.desc}</p>
         </div>
         <div class="upgrade-actions">
@@ -2736,6 +2748,7 @@ export function renderU4Realignment(state, showMaxed = true) {
       u4Dom.perkNodes[pk.id] = {
         row,
         lvl: row.querySelector('.up-lvl'),
+        recBadge: row.querySelector('.perk-rec-badge'),
         btn: row.querySelector('[data-u4-perk]'),
         btnMax: row.querySelector('[data-u4-perk-max]'),
       };
@@ -2750,6 +2763,10 @@ export function renderU4Realignment(state, showMaxed = true) {
     hiddenCount > 0
       ? `Showing ${visibleList.length}/${U4_PERKS.length} discovered Perks (${hiddenCount} more reveal via Zones & Super-Bosses).`
       : `All ${U4_PERKS.length} Axiom Perks discovered!`;
+
+  const smartRec = smartPerks
+    ? getU4SmartPerkRecommendation(state, mults, { actionIntervalMin: 30, includeAutoVault: true })
+    : null;
 
   for (const pk of U4_PERKS) {
     const refs = u4Dom.perkNodes[pk.id];
@@ -2768,6 +2785,25 @@ export function renderU4Realignment(state, showMaxed = true) {
       refs.btnMax.disabled = mInfo.count <= 0;
       refs.btnMax.textContent = mInfo.count > 0 ? `Max (+${mInfo.count})` : 'Max';
     }
+
+    const isBuyRec = Boolean(smartRec && !maxed && smartRec.buyId === pk.id);
+    const isSaveRec = Boolean(smartRec && !maxed && smartRec.saveId === pk.id);
+    refs.row.classList.toggle('perk-rec-buy', isBuyRec);
+    refs.row.classList.toggle('perk-rec-save', isSaveRec && !isBuyRec);
+    if (refs.recBadge) {
+      if (isBuyRec) {
+        refs.recBadge.textContent = smartRec.trivialBuy ? '★ Quick Buy' : '★ Recommended';
+        refs.recBadge.className = 'perk-rec-badge buy';
+      } else if (isSaveRec) {
+        const pct = cost > 0 ? Math.min(99, Math.floor((u4.realignment.shards / cost) * 100)) : 0;
+        refs.recBadge.textContent = pct > 0 ? `★ Save (${pct}%)` : '★ Save Target';
+        refs.recBadge.className = 'perk-rec-badge save';
+      } else {
+        refs.recBadge.textContent = '';
+        refs.recBadge.className = 'perk-rec-badge hidden';
+      }
+    }
+
     setTip(refs.row, `${pk.name} (Lv.${lv}/${pk.maxLevel})`, pk.desc, formatU4PerkTipFormula(state, pk, lv, cost, maxed));
   }
 

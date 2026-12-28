@@ -25,6 +25,8 @@ import {
   getVisibleU4Perks,
   getU4PerkCost,
   buyU4Perk,
+  U4_SMART_PERK_WEIGHTS,
+  getU4SmartPerkRecommendation,
   canAxiomRealign,
   doAxiomRealignment,
   startU4Challenge,
@@ -35,6 +37,7 @@ import {
   U4_PHASES,
   U4_ARMAMENTS,
   U4_CHALLENGES,
+  U4_VAULT_STAGES,
   U4_VAULT_BLESSINGS,
 } from '../src/engine/u4Config.mjs';
 import { getU4GridDimension, saveU4GridLoadout, loadU4GridLoadout } from '../src/engine/u4Grid.mjs';
@@ -111,7 +114,81 @@ function syncU4Solvers(state, cache) {
   }
 }
 
-function botSpendU4(state, isHarvestRun, actionIntervalMin, stalledNow) {
+const DEFAULT_PERK_WEIGHTS = U4_SMART_PERK_WEIGHTS;
+
+function buySmartU4VaultBlessings(state, w = DEFAULT_PERK_WEIGHTS) {
+  const u4 = state.u4;
+  if (!isU4VaultUnlocked(state)) return;
+
+  while (canExpandU4VaultStage(state)) expandU4VaultStage(state);
+
+  const nextStage = U4_VAULT_STAGES.find((s) => s.stage === (u4.vault.stage || 1) + 1);
+  const savingForStage =
+    nextStage &&
+    (u4.rift.maxZoneAll || 1) >= nextStage.unlockZone &&
+    u4.vault.essence < nextStage.costEssence;
+
+  const capLv = getU4VaultBlessingCap(u4);
+  const masteryMult = 1 + (u4.perks?.vault_mastery || 0) * 0.22;
+  const dLog = (curLv, r) => Math.log(1 + r / (1 + curLv * r));
+
+  for (let g = 0; g < 25; g++) {
+    const essence = u4.vault.essence;
+    const mults = computeU4Multipliers(state);
+    const essencePerHr = mults.vault?.essencePerHr || 0;
+    const rowW = (mults.rowRewardMult || 1) < 4.0 ? 0.38 : 0.14;
+    const maxSaveEssence = Math.max(essence * (w.saveHorizon + 0.5), essencePerHr * 6.0, 200);
+
+    let bestAff = null;
+    let bestTarget = null;
+
+    for (const b of U4_VAULT_BLESSINGS) {
+      const lv = u4.vault.blessings[b.id] || 0;
+      if (lv >= capLv) continue;
+      const cost = getU4VaultBlessingCost(b.id, lv);
+      const rEff = b.perLv * masteryMult;
+      const dl = dLog(lv, rEff);
+      let val = 0;
+      if (b.id === 'vb_atk') val = w.atk * dl;
+      else if (b.id === 'vb_hp') val = w.hp * dl;
+      else if (b.id === 'vb_forge') val = w.forge * dl;
+      else if (b.id === 'vb_shards') val = w.shard * dl;
+      else if (b.id === 'vb_dust') val = w.dust * dl;
+      else if (b.id === 'vb_row') val = rowW * dl;
+      if (val <= 0) continue;
+
+      const roi = val / cost;
+      if (cost <= essence) {
+        if (!bestAff || roi > bestAff.roi) bestAff = { id: b.id, cost, val, roi };
+      } else if (w.saveHorizon > 0 && cost <= maxSaveEssence) {
+        if (!bestTarget || roi > bestTarget.roi) bestTarget = { id: b.id, cost, val, roi };
+      }
+    }
+
+    if (!bestAff) break;
+
+    if (savingForStage && bestAff.cost > nextStage.costEssence * w.saveTrivialPct) break;
+
+    if (bestTarget && bestTarget.roi > bestAff.roi * w.saveRatio) {
+      if (bestAff.cost > bestTarget.cost * w.saveTrivialPct) break;
+    }
+
+    if (!buyU4VaultBlessing(state, bestAff.id)) break;
+  }
+}
+
+function buySmartU4Perks(state, actionIntervalMin, recentRunShards, w = DEFAULT_PERK_WEIGHTS) {
+  for (let g = 0; g < 35; g++) {
+    const rec = getU4SmartPerkRecommendation(state, null, {
+      actionIntervalMin,
+      recentRunShards,
+      weights: w,
+    });
+    if (!rec.buyId || !buyU4Perk(state, rec.buyId)) break;
+  }
+}
+
+function botSpendU4(state, isHarvestRun, actionIntervalMin, stalledNow, recentRunShards = 0, perkWeights = DEFAULT_PERK_WEIGHTS) {
   const u4 = state.u4;
   u4.autoArmamentMode = isHarvestRun ? 'shards' : 'balanced';
 
@@ -135,46 +212,11 @@ function botSpendU4(state, isHarvestRun, actionIntervalMin, stalledNow) {
     }
   }
 
-  // Buy Vault Blessings & expansions
-  if (isU4VaultUnlocked(state)) {
-    while (canExpandU4VaultStage(state)) expandU4VaultStage(state);
-    const capLv = getU4VaultBlessingCap(u4);
-    for (let g = 0; g < 20; g++) {
-      let bestId = null;
-      let bestCost = Infinity;
-      for (const b of U4_VAULT_BLESSINGS) {
-        const lv = u4.vault.blessings[b.id] || 0;
-        if (lv >= capLv) continue;
-        const cost = getU4VaultBlessingCost(b.id, lv);
-        if (u4.vault.essence >= cost && cost < bestCost) {
-          bestCost = cost;
-          bestId = b.id;
-        }
-      }
-      if (!bestId || !buyU4VaultBlessing(state, bestId)) break;
-    }
-  }
+  // Smart ROI + lookahead-saving Vault Blessings & stage expansions
+  buySmartU4VaultBlessings(state, perkWeights);
 
-  // Buy visible Axiom Perks (one-time grid/automation perks first, then cheapest scaling perks)
-  const visible = getVisibleU4Perks(state);
-  for (let g = 0; g < 35; g++) {
-    let bestId = null;
-    let bestEff = Infinity;
-    for (const pk of visible) {
-      const lv = u4.perks[pk.id] || 0;
-      if (lv >= pk.maxLevel) continue;
-      const cost = getU4PerkCost(pk.id, lv);
-      if (cost > u4.realignment.shards) continue;
-      // Prioritize one-time unlocks (grid expansion & automation)
-      const weight = pk.maxLevel === 1 ? 0.35 : 1.0;
-      const eff = cost * weight;
-      if (eff < bestEff) {
-        bestEff = eff;
-        bestId = pk.id;
-      }
-    }
-    if (!bestId || !buyU4Perk(state, bestId)) break;
-  }
+  // Smart ROI + lookahead-saving Axiom Perk buyer
+  buySmartU4Perks(state, actionIntervalMin, recentRunShards, perkWeights);
 
   // Trigger Overdrive when pushing walls
   if (!u4.overdrive.active && u4.overdrive.bankSeconds >= 60 && stalledNow) {
@@ -211,10 +253,13 @@ export function runU4Simulation(options = {}) {
   const opts = typeof options === 'number' ? { actionIntervalMin: options } : options;
   const actionIntervalMin = Math.max(5, Number(opts.actionIntervalMin) || 120);
   const maxDays = opts.maxDays || 600;
+  const perkWeights = opts.perkWeights ? { ...DEFAULT_PERK_WEIGHTS, ...opts.perkWeights } : DEFAULT_PERK_WEIGHTS;
 
   const s = createInitialState(1000);
   switchContinuum(s, 4);
   s.u4.aether = 40; // initial manual click start
+  s.u4.automation.autoPerks = false; // Let smart ROI + lookahead-saving perk buyer control Shard spending
+  s.u4.automation.autoVault = false; // Let smart ROI + lookahead-saving Vault buyer control Essence spending
 
   const cache = { vaultSig: '', manifoldSig: '', gridSig: '' };
   syncU4Solvers(s, cache);
@@ -234,6 +279,7 @@ export function runU4Simulation(options = {}) {
   let shardBelowPeakSec = 0;
   let stalledSec = 0;
   let isHarvestRun = false;
+  let recentRunShards = 0;
   const chRetryAfterRealign = {};
 
   const totalSec = maxDays * 86400;
@@ -268,7 +314,7 @@ export function runU4Simulation(options = {}) {
     const slowedDown = lastChunkZones <= 1;
 
     syncU4Solvers(s, cache);
-    botSpendU4(s, isHarvestRun, actionIntervalMin, slowedDown);
+    botSpendU4(s, isHarvestRun, actionIntervalMin, slowedDown, recentRunShards, perkWeights);
 
     // Check Challenge completion / entry when comfortably past goalZone
     if (u4.challenges.active) {
@@ -286,7 +332,7 @@ export function runU4Simulation(options = {}) {
         ) {
           startU4Challenge(s, ch.id);
           syncU4Solvers(s, cache);
-          botSpendU4(s, false, actionIntervalMin, false);
+          botSpendU4(s, false, actionIntervalMin, false, recentRunShards, perkWeights);
           peakShardPerHr = 0;
           shardBelowPeakSec = 0;
           stalledSec = 0;
@@ -317,9 +363,11 @@ export function runU4Simulation(options = {}) {
       const z = u4.rift.maxZoneRun || 1;
       const ph = U4_PHASES.find((p) => z >= p.minZone && z <= p.maxZone) || U4_PHASES[U4_PHASES.length - 1];
       phaseResetHours[ph.phase].push(runHrs);
+      const bankedNow = u4.realignment.bankedShards || 0;
+      recentRunShards = recentRunShards > 0 ? Math.max(bankedNow, recentRunShards * 0.7 + bankedNow * 0.3) : bankedNow;
       doAxiomRealignment(s);
       isHarvestRun = u4.realignment.count % 3 !== 0;
-      botSpendU4(s, isHarvestRun, actionIntervalMin, false);
+      botSpendU4(s, isHarvestRun, actionIntervalMin, false, recentRunShards, perkWeights);
       syncU4Solvers(s, cache);
       peakShardPerHr = 0;
       shardBelowPeakSec = 0;
