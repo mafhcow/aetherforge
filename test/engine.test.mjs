@@ -4354,5 +4354,44 @@ test('U4 Smart Perk recommender (buy vs save, hard caps), persistent Show Maxed/
   assert.equal(vState.u4.vault.blessings.vb_forge, 0);
 });
 
+test('time advancement invariants: backwards clock skew, 7-day offline cap, and medium-gap tick parity across all 4 Continua', () => {
+  // 1. Backwards clock jump (e.g. NTP adjustment) produces 0 elapsed time and no NaN across U1..U4
+  for (const u of [1, 2, 3, 4]) {
+    const s = createInitialState(100_000);
+    if (u > 1) switchContinuum(s, u);
+    s.lastTickAt = 100_000;
+    const report = applyOfflineProgress(s, 50_000); // 50s backwards
+    const elapsed = report.elapsedSec ?? report.elapsed ?? 0;
+    assert.equal(elapsed, 0, `U${u} backwards clock jump should report 0 elapsedSec`);
+    assert.equal(s.lastTickAt, 50_000, `U${u} lastTickAt should sync to current wall clock`);
+  }
 
+  // 2. Forward jump > 7 days caps cleanly at 7 days (604800s) with finite resources
+  const capState = createInitialState(1000);
+  capState.aether = 100;
+  buyTier(capState, 0, 5);
+  capState.lastTickAt = 1000;
+  const capReport = applyOfflineProgress(capState, 1000 + 30 * 86400 * 1000); // 30 days
+  assert.equal(capReport.elapsedSec, 86400 * 7, 'Offline progress must cap at 7 days');
+  assert.ok(Number.isFinite(capState.aether) && capState.aether > 0);
 
+  // 3. Medium-gap single tick(state, 25) matches 25x 1s ticks closely and keeps Overdrive active
+  const live = createInitialState(1000);
+  live.aether = 100;
+  buyTier(live, 0, 5);
+  live.overdrive.bankSeconds = 60;
+  live.overdrive.active = true;
+  const jump = createInitialState(1000);
+  jump.aether = 100;
+  buyTier(jump, 0, 5);
+  jump.overdrive.bankSeconds = 60;
+  jump.overdrive.active = true;
+
+  for (let i = 0; i < 25; i++) tick(live, 1);
+  tick(jump, 25);
+
+  const relDiff = Math.abs(jump.aether - live.aether) / Math.max(1, live.aether);
+  assert.ok(relDiff < 0.05, `25s catch-up tick should stay within 5% of 1s live ticks (relDiff=${relDiff.toFixed(4)})`);
+  assert.equal(jump.overdrive.active, true, 'Short catch-up tick should keep Overdrive active while bank remains');
+  assert.ok(jump.overdrive.bankSeconds < 60 && jump.overdrive.bankSeconds > 30, 'Overdrive bank should drain proportionally');
+});

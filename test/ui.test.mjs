@@ -8,7 +8,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 import { createInitialState } from '../src/engine/state.mjs';
-import { encodeSave } from '../src/engine/save.mjs';
+import { encodeSave, decodeSave } from '../src/engine/save.mjs';
 import { GRID_NODES } from '../src/engine/config.mjs';
 import { enterUniverse2 } from '../src/engine/u2Engine.mjs';
 import { U2_GRID_NODES } from '../src/engine/u2Config.mjs';
@@ -352,7 +352,7 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
   const pageErrors = [];
   const httpErrors = [];
 
-  async function loadSave(saveStr, pagePath = '/') {
+  async function loadSave(saveStr, pagePath = '/', opts = {}) {
     await cdp.send('Emulation.setDeviceMetricsOverride', {
       width: 1280,
       height: 960,
@@ -372,9 +372,11 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
     await cdp.send('Page.navigate', { url: `${baseUrl}${pagePath}` });
     await sleep(900);
     await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
-    await cdp.eval(`
-      document.querySelectorAll('.modal-backdrop:not(.hidden)').forEach((m) => m.classList.add('hidden'));
-    `);
+    if (!opts.keepModals) {
+      await cdp.eval(`
+        document.querySelectorAll('.modal-backdrop:not(.hidden)').forEach((m) => m.classList.add('hidden'));
+      `);
+    }
   }
 
   before(async () => {
@@ -2133,4 +2135,152 @@ describe('Aetherforge Automated Browser UI & Cross-Continuum Parity Suite', { ti
     assert.equal(pageErrors.length, 0, `Page errors: ${pageErrors.join(' | ')}`);
     assert.equal(httpErrors.length, 0, `HTTP 4xx/5xx errors: ${httpErrors.join(' | ')}`);
   });
+
+  it('10. Baseline Time Advancement: Live Foreground Ticking & Boot Offline Progress Modal', async () => {
+    const buildClockSave = (lastTickAt) => {
+      const s = createInitialState(lastTickAt);
+      s.aether = 100;
+      s.tiers[0].amount = 5;
+      s.tiers[0].bought = 5;
+      s.overdrive.bankSeconds = 60;
+      s.overdrive.active = true;
+      s.lastTickAt = lastTickAt;
+      s.seenTutorials = ALL_TUTORIALS;
+      return encodeSave(s);
+    };
+
+    // A. Live foreground ticking advances Aether smoothly (~5/s base, ~10/s with Overdrive)
+    await loadSave(buildClockSave(Date.now()));
+    const readSavedState = async () => {
+      const raw = await cdp.eval(`(() => {
+        document.getElementById('btn-manual-save')?.click();
+        return localStorage.getItem('aetherforge_save_v1') || '';
+      })()`);
+      assert.ok(raw.length > 0, 'Expected localStorage save after clicking Save');
+      return decodeSave(raw);
+    };
+    const beforeLive = await readSavedState();
+    await sleep(350);
+    const afterLive = await readSavedState();
+    assert.ok(afterLive.aether > beforeLive.aether + 1, `Expected foreground ticking to advance Aether (${beforeLive.aether} -> ${afterLive.aether})`);
+
+    // B. Reloading a 5-minute-old save applies offline progress and opens #offline-modal
+    await loadSave(buildClockSave(Date.now() - 300_000), '/', { keepModals: true });
+    const bootOff = await cdp.eval(`(() => {
+      const modal = document.getElementById('offline-modal');
+      const summary = document.getElementById('offline-summary')?.textContent || '';
+      const raw = localStorage.getItem('aetherforge_save_v1') || '';
+      return { modalOpen: Boolean(modal && !modal.classList.contains('hidden')), summary, raw };
+    })()`);
+    assert.equal(bootOff.modalOpen, true, 'Expected #offline-modal to open on boot after 5m offline');
+    assert.match(bootOff.summary, /5m/, `Expected offline summary to mention 5m, got "${bootOff.summary}"`);
+    const bootState = decodeSave(bootOff.raw);
+    assert.ok(bootState.aether >= 1_200, `Expected 5m boot offline progress to grant >= 1,200 Aether, got ${bootState.aether}`);
+
+    assert.equal(consoleErrors.length, 0, `Console errors: ${consoleErrors.join(' | ')}`);
+    assert.equal(pageErrors.length, 0, `Page errors: ${pageErrors.join(' | ')}`);
+    assert.equal(httpErrors.length, 0, `HTTP 4xx/5xx errors: ${httpErrors.join(' | ')}`);
+  });
+
+  it('11. Mobile Background Resume: Short Tab Switch (25s), Phone Lock (10m), pagehide/pageshow & Backwards Clock Skew', async () => {
+    const s = createInitialState(Date.now());
+    s.aether = 100;
+    s.tiers[0].amount = 5;
+    s.tiers[0].bought = 5;
+    s.overdrive.bankSeconds = 60;
+    s.overdrive.active = true;
+    s.lastTickAt = Date.now();
+    s.seenTutorials = ALL_TUTORIALS;
+    await loadSave(encodeSave(s));
+
+    // Install controllable wall clock (Date.now), frozen monotonic clock (performance.now), and document.hidden
+    await cdp.eval(`(() => {
+      const origDateNow = Date.now.bind(Date);
+      const origPerfNow = performance.now.bind(performance);
+      window.__clockOffsetMs = 0;
+      window.__freezePerf = false;
+      window.__frozenPerfVal = origPerfNow();
+      window.__mockHidden = false;
+      Date.now = () => origDateNow() + window.__clockOffsetMs;
+      performance.now = () => (window.__freezePerf ? window.__frozenPerfVal : origPerfNow());
+      window.__setHidden = (hidden) => {
+        window.__mockHidden = hidden;
+        if (hidden) {
+          window.__frozenPerfVal = origPerfNow();
+          window.__freezePerf = true;
+        } else {
+          window.__freezePerf = false;
+        }
+        document.dispatchEvent(new Event('visibilitychange'));
+      };
+      Object.defineProperty(document, 'hidden', {
+        configurable: true,
+        get: () => window.__mockHidden,
+      });
+    })()`);
+
+    const readState = async (clickSave = true) => {
+      const raw = await cdp.eval(`(() => {
+        ${clickSave ? "document.getElementById('btn-manual-save')?.click();" : ''}
+        return localStorage.getItem('aetherforge_save_v1') || '';
+      })()`);
+      return decodeSave(raw);
+    };
+
+    // A. Short 25s background tab switch (performance.now frozen, Date.now +25s)
+    // With 5 T1 (~10/s under Overdrive), 25s yields ~250 Aether (vs ~10 if clamped to 1s).
+    await cdp.eval(`window.__setHidden(true)`);
+    const beforeShort = await readState(false);
+    await cdp.eval(`window.__clockOffsetMs += 25_000; window.__setHidden(false);`);
+    await sleep(100);
+    const shortDom = await cdp.eval(`(() => {
+      const modal = document.getElementById('offline-modal');
+      return { modalOpen: Boolean(modal && !modal.classList.contains('hidden')) };
+    })()`);
+    const afterShort = await readState(true);
+    const shortGain = afterShort.aether - beforeShort.aether;
+    assert.ok(shortGain >= 100, `Expected 25s background tab switch to gain >= 100 Aether (not clamped to 1s), got ${shortGain}`);
+    assert.equal(shortDom.modalOpen, false, 'Short 25s tab switch should NOT open #offline-modal');
+    assert.equal(afterShort.overdrive.active, true, 'Short 25s tab switch should keep Overdrive active');
+
+    // B. Long 10-minute phone lock suspend (performance.now frozen, Date.now +600s)
+    // With 5 T1 (~5/s base), 10m yields ~3,000 Aether and opens #offline-modal.
+    await cdp.eval(`window.__setHidden(true)`);
+    const beforeLong = await readState(false);
+    await cdp.eval(`window.__clockOffsetMs += 600_000; window.__setHidden(false);`);
+    await sleep(100);
+    const longDom = await cdp.eval(`(() => {
+      const modal = document.getElementById('offline-modal');
+      const summary = document.getElementById('offline-summary')?.textContent || '';
+      return { modalOpen: Boolean(modal && !modal.classList.contains('hidden')), summary };
+    })()`);
+    const afterLong = await readState(true);
+    const longGain = afterLong.aether - beforeLong.aether;
+    assert.ok(longGain >= 2_500, `Expected 10m phone lock to gain >= 2,500 Aether, got ${longGain}`);
+    assert.equal(longDom.modalOpen, true, 'Long 10m phone lock should open #offline-modal');
+    assert.match(longDom.summary, /10m/, `Expected offline modal summary to mention 10m, got "${longDom.summary}"`);
+    await cdp.eval(`document.getElementById('btn-ok-offline')?.click()`);
+
+    // C. pagehide save flush + pageshow bfcache restore after 2 minutes (~600 Aether)
+    await cdp.eval(`window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }))`);
+    const beforePageShow = await readState(false);
+    await cdp.eval(`window.__clockOffsetMs += 120_000; window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));`);
+    await sleep(100);
+    const afterPageShow = await readState(true);
+    const pageShowGain = afterPageShow.aether - beforePageShow.aether;
+    assert.ok(pageShowGain >= 500, `Expected 2m pageshow restore to gain >= 500 Aether, got ${pageShowGain}`);
+    await cdp.eval(`document.getElementById('btn-ok-offline')?.click()`);
+
+    // D. Backwards NTP clock jump (-30s) must never produce NaN or reduce Aether
+    const beforeBack = await readState(true);
+    await cdp.eval(`window.__clockOffsetMs -= 30_000`);
+    await sleep(150);
+    const afterBack = await readState(true);
+    assert.ok(Number.isFinite(afterBack.aether) && afterBack.aether >= beforeBack.aether, `Backwards clock jump corrupted Aether (${beforeBack.aether} -> ${afterBack.aether})`);
+
+    assert.equal(consoleErrors.length, 0, `Console errors: ${consoleErrors.join(' | ')}`);
+    assert.equal(pageErrors.length, 0, `Page errors: ${pageErrors.join(' | ')}`);
+    assert.equal(httpErrors.length, 0, `HTTP 4xx/5xx errors: ${httpErrors.join(' | ')}`);
+  });
 });
+

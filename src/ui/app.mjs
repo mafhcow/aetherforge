@@ -309,6 +309,39 @@ function syncUniverseTheme() {
   }
 }
 
+const RESUME_OFFLINE_MODAL_SEC = 60;
+
+function advanceToNow({ showModal = true } = {}) {
+  if (!state) return { elapsedSec: 0, usedOffline: false };
+  const nowMs = Date.now();
+  const prevMs = Number.isFinite(state.lastTickAt) ? state.lastTickAt : nowMs;
+  const elapsedMs = nowMs - prevMs;
+  if (elapsedMs <= 0) {
+    // Sync lastTickAt on backwards clock adjustments (e.g. NTP) so ticking resumes cleanly
+    state.lastTickAt = nowMs;
+    return { elapsedSec: 0, usedOffline: false };
+  }
+
+  const elapsedSec = elapsedMs / 1000;
+  const firstLogBefore = state.log[0]?.text;
+
+  if (elapsedSec >= RESUME_OFFLINE_MODAL_SEC) {
+    const offline = applyOfflineProgress(state, nowMs);
+    const offSec = offline.elapsedSec ?? offline.elapsed ?? 0;
+    if (showModal && !document.hidden && offSec >= RESUME_OFFLINE_MODAL_SEC) {
+      showOfflineModal(offline);
+    }
+    return { elapsedSec: offSec, usedOffline: true };
+  }
+
+  state.lastTickAt = nowMs;
+  tick(state, elapsedSec);
+  if (!document.hidden && state.log[0]?.text && state.log[0].text !== firstLogBefore) {
+    showToast(state.log[0].text, 'success');
+  }
+  return { elapsedSec, usedOffline: false };
+}
+
 function boot() {
   const loaded = loadFromCookies();
   if (loaded.state) {
@@ -329,34 +362,41 @@ function boot() {
   renderAll();
   performSave();
 
-  let lastFrame = performance.now();
   setInterval(() => {
-    const now = performance.now();
-    const dt = Math.min(1.0, Math.max(0.01, (now - lastFrame) / 1000));
-    lastFrame = now;
-    state.lastTickAt = Date.now();
-    const firstLogBefore = state.log[0]?.text;
-    tick(state, dt);
-    if (!document.hidden) {
-      if (state.log[0]?.text && state.log[0].text !== firstLogBefore) {
-        showToast(state.log[0].text, 'success');
-      }
-      checkTutorialTriggers();
-      renderAll();
-    }
+    if (document.hidden) return;
+    advanceToNow({ showModal: true });
+    checkTutorialTriggers();
+    renderAll();
 
     if (Date.now() - lastSaveAttemptAt >= (state.settings.autosaveSec || 10) * 1000) {
       performSave();
     }
   }, 50);
 
-  window.addEventListener('beforeunload', () => performSave());
+  const handleHide = () => {
+    advanceToNow({ showModal: false });
+    performSave();
+  };
+
+  const handleResume = () => {
+    if (document.hidden) return;
+    const res = advanceToNow({ showModal: true });
+    checkTutorialTriggers();
+    renderAll();
+    if (res.elapsedSec >= 1) {
+      performSave();
+    }
+  };
+
+  window.addEventListener('beforeunload', handleHide);
+  window.addEventListener('pagehide', handleHide);
+  window.addEventListener('pageshow', handleResume);
+  window.addEventListener('focus', handleResume);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
-      performSave();
+      handleHide();
     } else {
-      checkTutorialTriggers();
-      renderAll();
+      handleResume();
     }
   });
 }
@@ -370,7 +410,9 @@ function getCurrentPhaseNumber(s) {
 function performSave(options = {}) {
   const nowMs = Date.now();
   lastSaveAttemptAt = nowMs;
-  state.lastTickAt = nowMs;
+  if (!Number.isFinite(state.lastTickAt)) {
+    state.lastTickAt = nowMs;
+  }
   const res = saveToCookies(state, options);
   if (res.clash) {
     const wasClashing = Boolean(saveClash);
@@ -760,6 +802,7 @@ function bindEvents() {
     const loaded = loadFromCookies();
     if (loaded.state) {
       state = loaded.state;
+      state.lastTickAt = Date.now();
       saveClash = null;
       lastSaveAt = Date.now();
       lastSaveStorage = loaded.storage;
@@ -2964,6 +3007,7 @@ function bindEvents() {
     const raw = $('save-textarea').value.trim();
     try {
       state = decodeSave(raw);
+      state.lastTickAt = Date.now();
       tutorialQueue = [];
       activeTutorialId = null;
       performSave({ force: true });
