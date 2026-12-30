@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.3.0] - 2026-12-30
+
 ### Fixed
 - **Mobile Background & Screen-Off Time Advancement (`src/ui/app.mjs`, `test/engine.test.mjs`, `test/ui.test.mjs`)**: Replaced the `1.0s`-clamped `performance.now()` tick loop with wall-clock `Date.now()` catch-up (`advanceToNow()`) synced to `state.lastTickAt`, paused background interval ticking while `document.hidden`, and wired `visibilitychange`, `pagehide`, `pageshow`, and `focus` handlers so switching tabs or locking a phone advances time accurately (seamless `tick()` catch-up under `60s` without interrupting Overdrive, and full `applyOfflineProgress()` + welcome-back modal at `>= 60s`), with backwards clock-skew protection and automated engine/browser tests.
 
