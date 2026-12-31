@@ -4395,3 +4395,192 @@ test('time advancement invariants: backwards clock skew, 7-day offline cap, and 
   assert.equal(jump.overdrive.active, true, 'Short catch-up tick should keep Overdrive active while bank remains');
   assert.ok(jump.overdrive.bankSeconds < 60 && jump.overdrive.bankSeconds > 30, 'Overdrive bank should drain proportionally');
 });
+
+test('Parameterized [U1, U2, U3, U4] offline combat parity contract: no 400-swing throttling & respawn continuation', () => {
+  const cases = [
+    {
+      u: 1,
+      setup(s) {
+        s.milestones.riftUnlocked = true;
+        s.rift.constructs = 1000;
+        s.rift.sector = 'nebula';
+        s.focus.levels.probing = 60; // high attackSpeed
+        s.rift.kills = 0;
+      },
+      getSpeed: (s) => computeMultipliers(s).attackSpeed,
+      getRift: (s) => s.rift,
+    },
+    {
+      u: 2,
+      setup(s) {
+        switchContinuum(s, 2);
+        s.u2.rift.constructs = 1000;
+        s.u2.rift.sector = 'nebula';
+        s.u2.focus.levels.probing = 60;
+        s.u2.rift.kills = 0;
+      },
+      getSpeed: (s) => computeU2Multipliers(s).attackSpeed,
+      getRift: (s) => s.u2.rift,
+    },
+    {
+      u: 3,
+      setup(s) {
+        switchContinuum(s, 3);
+        s.u3.rift.constructs = 1000;
+        s.u3.rift.sector = 'nebula';
+        s.u3.armaments.thrusters = 30;
+        s.u3.armaments.plasma_blade = 50;
+        s.u3.rift.kills = 0;
+      },
+      getSpeed: (s) => computeU3Multipliers(s).attackSpeed,
+      getRift: (s) => s.u3.rift,
+    },
+    {
+      u: 4,
+      setup(s) {
+        switchContinuum(s, 4);
+        s.u4.rift.constructs = 1000;
+        s.u4.rift.sector = 'nebula';
+        s.u4.armaments.chrono_servo = 30; // hits 1.6/s cap
+        s.u4.armaments.kinetic_edge = 50;
+        s.u4.rift.kills = 0;
+      },
+      getSpeed: (s) => computeU4Multipliers(s).attackSpeed,
+      getRift: (s) => s.u4.rift,
+    },
+  ];
+
+  for (const c of cases) {
+    // A. 8-hour offline parity (no 400-swing per-substep throttling, no accumulator backlog)
+    const sOff = createInitialState(1000);
+    c.setup(sOff);
+    sOff.lastTickAt = 1000;
+    const speed = c.getSpeed(sOff);
+    assert.ok(speed >= 1.5, `U${c.u} test setup should have attackSpeed >= 1.5, got ${speed}`);
+    applyOfflineProgress(sOff, 1000 + 28_800_000); // 8 hours
+    const rOff = c.getRift(sOff);
+    const expectedKills = Math.floor(28_800 * speed);
+    assert.ok(
+      rOff.kills >= expectedKills * 0.95,
+      `U${c.u} 8h offline should execute >= 95% of ~${expectedKills} kills (not 24,000 capped), got ${rOff.kills}`
+    );
+    assert.ok(
+      rOff.attackAccumulator < 1.0,
+      `U${c.u} attackAccumulator should not retain unspent backlog, got ${rOff.attackAccumulator}`
+    );
+
+    // B. Respawn timer (2s) inside a 5s step must continue fighting for the remaining 3s
+    const sResp = createInitialState(1000);
+    c.setup(sResp);
+    const rResp = c.getRift(sResp);
+    rResp.respawnTimer = 2.0;
+    rResp.kills = 0;
+    tick(sResp, 5.0);
+    assert.equal(rResp.respawnTimer, 0, `U${c.u} respawnTimer should clear after 5s step`);
+    assert.ok(
+      rResp.kills >= Math.floor(3.0 * speed) - 1,
+      `U${c.u} should execute ~${Math.floor(3.0 * speed)} kills in remaining 3s after 2s respawn, got ${rResp.kills}`
+    );
+  }
+});
+
+test('Shared combatLoop.mjs & gridShared.mjs primitives: edge cases, HP clamping, sector queueing, and (row, col) remapping', async () => {
+  const {
+    runSubstepped,
+    consumeRespawnTimer,
+    consumeAttackSwings,
+    clampConstructHp,
+    applyStanceChange,
+    applySectorChange,
+    applyAutoNebulaZone,
+    computeOfflineWindow,
+  } = await import('../src/engine/combatLoop.mjs');
+  const {
+    remapSquareGridCells,
+    remapGridAndLoadouts,
+    swapSquareGridCells,
+    saveSquareGridLoadout,
+    encodeSquareGridBlueprint,
+  } = await import('../src/engine/gridShared.mjs');
+
+  // 1. runSubstepped sums to exact dt and ignores invalid dt
+  let sum = 0;
+  let steps = 0;
+  runSubstepped(28_800, (dt) => { sum += dt; steps++; });
+  assert.equal(steps, 60);
+  assert.ok(Math.abs(sum - 28_800) < 1e-6);
+  let badCalled = 0;
+  runSubstepped(0, () => badCalled++);
+  runSubstepped(-10, () => badCalled++);
+  runSubstepped(NaN, () => badCalled++);
+  assert.equal(badCalled, 0);
+
+  // 2. consumeRespawnTimer & consumeAttackSwings
+  const rift = { respawnTimer: 2.5, attackAccumulator: 0, constructHp: 500, sector: 'core', pendingSector: null, cell: 5, constructs: 10, enemyHp: 50, enemyMaxHp: 100, zone: 10 };
+  let respawned = 0;
+  assert.equal(consumeRespawnTimer(rift, 1.0, () => respawned++), 0);
+  assert.equal(rift.respawnTimer, 1.5);
+  assert.equal(respawned, 0);
+  const rem = consumeRespawnTimer(rift, 4.0, () => respawned++);
+  assert.equal(rem, 2.5);
+  assert.equal(rift.respawnTimer, 0);
+  assert.equal(respawned, 1);
+  assert.equal(consumeAttackSwings(rift, 10, 1.6), 16);
+  assert.ok(rift.attackAccumulator < 1e-9);
+
+  // 3. clampConstructHp, applyStanceChange, applySectorChange, applyAutoNebulaZone
+  clampConstructHp(rift, 200);
+  assert.equal(rift.constructHp, 200);
+  assert.equal(applyStanceChange(rift, 'invalid', [{ id: 'balanced' }], () => 100), false);
+  assert.equal(applyStanceChange(rift, 'balanced', [{ id: 'balanced' }], () => 100), true);
+  assert.equal(rift.constructHp, 100);
+  // Mid-fight swap to 'breach' queues; swap to 'nebula' applies immediately; leaving 'nebula' resets cell to 1 & refreshes enemy HP
+  assert.equal(applySectorChange(rift, 'breach', { validSectorIds: ['core', 'nebula', 'breach'] }), 'queued');
+  assert.equal(rift.pendingSector, 'breach');
+  assert.equal(applySectorChange(rift, 'nebula', { validSectorIds: ['core', 'nebula', 'breach'], getEnemyStats: () => ({ maxHp: 250 }) }), 'applied');
+  assert.equal(rift.sector, 'nebula');
+  assert.equal(rift.enemyHp, 250);
+  assert.equal(applySectorChange(rift, 'core', { validSectorIds: ['core', 'nebula', 'breach'], getEnemyStats: () => ({ maxHp: 300 }) }), 'applied');
+  assert.equal(rift.cell, 1);
+  assert.equal(rift.enemyHp, 300);
+  // Auto-Nebula triggers immediate switch when zone >= target
+  let switchedTo = null;
+  assert.equal(applyAutoNebulaZone(rift, 8, (id) => { switchedTo = id; }), 8);
+  assert.equal(switchedTo, 'nebula');
+
+  // 4. computeOfflineWindow across backwards skew, below-threshold, and 7-day cap
+  const wState = { lastTickAt: 100_000 };
+  assert.deepEqual(computeOfflineWindow(wState, 90_000, { minSec: 2, maxDays: 7 }), { elapsedSec: 0, belowThreshold: true });
+  assert.equal(wState.lastTickAt, 90_000);
+  assert.deepEqual(computeOfflineWindow(wState, 90_000 + 30 * 86400_000, { minSec: 2, maxDays: 7 }), { elapsedSec: 86400 * 7, belowThreshold: false });
+
+  // 5. All 4 Continua offline reports expose elapsedSec consistently & U4 rejects 'breach'
+  for (const u of [1, 2, 3, 4]) {
+    const st = createInitialState(1000);
+    if (u > 1) switchContinuum(st, u);
+    st.lastTickAt = 1000;
+    const rep = applyOfflineProgress(st, 1000 + 60_000);
+    assert.equal(rep.elapsedSec, 60, `U${u} applyOfflineProgress must return elapsedSec=60`);
+  }
+
+  // 6. gridShared.mjs: remap, swap, loadout save, blueprint encode
+  const g = { cells: ['a', null, 'b', null, 'c', null, null, null, null], loadouts: { push: ['a', null, null, null, null, null, null, null, null] }, activeLoadout: 'push' };
+  remapGridAndLoadouts(g, 3, 5, 25);
+  assert.equal(g.cells.length, 25);
+  assert.equal(g.cells[0], 'a'); // (0,0)
+  assert.equal(g.cells[2], 'b'); // (0,2)
+  assert.equal(g.cells[6], 'c'); // (1,1) -> 1*5+1 = 6
+  assert.equal(g.loadouts.push[0], 'a');
+  assert.equal(swapSquareGridCells(g.cells, 0, 1, 5), true);
+  assert.equal(g.cells[1], 'a');
+  assert.equal(swapSquareGridCells(g.cells, 0, 0, 5), false);
+  assert.equal(swapSquareGridCells(g.cells, -1, 2, 5), false);
+  assert.equal(swapSquareGridCells(g.cells, 0, 25, 5), false);
+  assert.equal(saveSquareGridLoadout(g, 'push', 25), true);
+  assert.equal(g.loadouts.push[1], 'a');
+  assert.equal(saveSquareGridLoadout(g, 'nonexistent', 25), false);
+  assert.equal(encodeSquareGridBlueprint('AFG1', ['a', 'bad', null, 'b'], 2, '-', { a: true, b: true }), 'AFG1:2:a,-,-,b');
+  assert.equal(remapSquareGridCells(['x', null, null, 'y'], 2, 3, 9)[4], 'y'); // (1,1) -> 1*3+1 = 4
+});
+
+

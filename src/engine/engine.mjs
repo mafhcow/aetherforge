@@ -13,6 +13,8 @@ import {
   ETERNITY_UPGRADES,
 } from './config.mjs';
 import { createInitialState } from './state.mjs';
+import { runSubstepped, computeOfflineWindow } from './combatLoop.mjs';
+import { swapSquareGridCells, saveSquareGridLoadout } from './gridShared.mjs';
 import {
   countPlacedNode,
   getGridDimension,
@@ -1042,19 +1044,9 @@ export function tick(state, dtSeconds) {
     return;
   }
 
-  if (dtSeconds <= 5.0) {
-    tickSingleStep(state, dtSeconds);
-    return;
-  }
-
-  const maxSteps = dtSeconds <= 1800 ? 5 : dtSeconds <= 3600 ? 10 : 50;
-  const stepSize = Math.max(5.0, dtSeconds / maxSteps);
-  let remaining = dtSeconds;
-  while (remaining > 0) {
-    const dt = Math.min(stepSize, remaining);
-    tickSingleStep(state, dt);
-    remaining -= dt;
-  }
+  runSubstepped(dtSeconds, (dt) => tickSingleStep(state, dt), {
+    getMaxSteps: (s) => (s <= 1800 ? 5 : s <= 3600 ? 10 : 50),
+  });
 }
 
 export function applyOfflineProgress(state, now = Date.now()) {
@@ -1067,14 +1059,10 @@ export function applyOfflineProgress(state, now = Date.now()) {
   if (state?.universe === 2) {
     return applyU2OfflineProgress(state, now);
   }
-  const elapsedSec = Math.max(0, (now - (state.lastTickAt || now)) / 1000);
-  state.lastTickAt = now;
-  if (elapsedSec < 2) {
+  const { elapsedSec: capped, belowThreshold } = computeOfflineWindow(state, now, { minSec: 2, maxDays: 7 });
+  if (belowThreshold) {
     return { elapsedSec: 0, aetherGained: 0, zonesGained: 0, overdriveGained: 0 };
   }
-
-  // Support up to 7 days of continuous offline progress for long-form idle play!
-  const capped = Math.min(elapsedSec, 86400 * 7);
   const beforeAether = state.aether;
   const beforeZone = state.rift.maxZoneRun;
   const beforeBank = state.overdrive.bankSeconds;
@@ -1216,29 +1204,11 @@ export function clearGrid(state) {
 
 export function swapGridCells(state, fromIdx, toIdx) {
   if (!state.milestones.gridUnlocked) return false;
-  const maxCells = getGridDimension(state) ** 2;
-  if (
-    !Number.isInteger(fromIdx) ||
-    !Number.isInteger(toIdx) ||
-    fromIdx === toIdx ||
-    fromIdx < 0 ||
-    fromIdx >= maxCells ||
-    toIdx < 0 ||
-    toIdx >= maxCells
-  ) {
-    return false;
-  }
-  const tmp = state.grid.cells[fromIdx];
-  state.grid.cells[fromIdx] = state.grid.cells[toIdx];
-  state.grid.cells[toIdx] = tmp;
-  return true;
+  return swapSquareGridCells(state.grid.cells, fromIdx, toIdx, getGridDimension(state));
 }
 
 export function saveGridLoadout(state, name) {
-  if (!state.grid.loadouts || !(name in state.grid.loadouts)) return false;
-  state.grid.loadouts[name] = state.grid.cells.slice(0, 36);
-  state.grid.activeLoadout = name;
-  return true;
+  return saveSquareGridLoadout(state.grid, name, 36);
 }
 
 export function loadGridLoadout(state, name) {

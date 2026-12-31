@@ -10,6 +10,16 @@
 
 import { FOCUS_CHANNELS, RIFT_STANCES, RIFT_SECTORS } from './config.mjs';
 import {
+  runSubstepped,
+  consumeRespawnTimer,
+  applyStanceChange,
+  applySectorChange,
+  applyAutoNebulaZone,
+  computeOfflineWindow,
+} from './combatLoop.mjs';
+
+const U2_VALID_SECTOR_IDS = RIFT_SECTORS.map((s) => s.id);
+import {
   U2_PHASES,
   U2_BALANCE,
   U2_FORGE_TIERS,
@@ -1114,51 +1124,26 @@ export function buildU2Constructs(state, count = 1) {
 
 export function setU2Stance(state, stanceId) {
   const u2 = state?.u2;
-  if (!u2 || !RIFT_STANCES.some((s) => s.id === stanceId)) return false;
-  u2.rift.stance = stanceId;
-  const stats = getU2ConstructStats(state);
-  u2.rift.constructHp = Math.min(u2.rift.constructHp, stats.maxHp);
-  return true;
+  if (!u2) return false;
+  return applyStanceChange(u2.rift, stanceId, RIFT_STANCES, () => getU2ConstructStats(state).maxHp);
 }
 
 export function setU2Sector(state, sectorId) {
   const u2 = state?.u2;
-  if (!u2 || !RIFT_SECTORS.some((s) => s.id === sectorId)) return false;
-  if (u2.rift.sector === sectorId) {
-    u2.rift.pendingSector = null;
-    return 'applied';
-  }
-  const canSwitchNow =
-    sectorId === 'nebula' ||
-    u2.rift.sector === 'nebula' ||
-    u2.rift.constructs <= 0 ||
-    u2.rift.respawnTimer > 0 ||
-    (u2.rift.cell === 1 && u2.rift.enemyHp >= u2.rift.enemyMaxHp - 1e-6);
-  if (canSwitchNow) {
-    const leavingNebula = u2.rift.sector === 'nebula' && sectorId !== 'nebula';
-    u2.rift.sector = sectorId;
-    u2.rift.pendingSector = null;
-    u2.rift.bossHitStreak = 0;
-    if (leavingNebula) u2.rift.cell = 1;
-    const eStats = getU2EnemyStats(state);
-    u2.rift.enemyMaxHp = eStats.maxHp;
-    u2.rift.enemyHp = eStats.maxHp;
-    return 'applied';
-  }
-  u2.rift.pendingSector = sectorId;
-  return 'queued';
+  if (!u2) return false;
+  return applySectorChange(u2.rift, sectorId, {
+    validSectorIds: U2_VALID_SECTOR_IDS,
+    getEnemyStats: () => getU2EnemyStats(state),
+    onApplyImmediate: () => {
+      u2.rift.bossHitStreak = 0;
+    },
+  });
 }
 
 export function setU2AutoNebulaZone(state, zone) {
   const u2 = state?.u2;
   if (!u2) return 0;
-  const num = Math.floor(Number(zone) || 0);
-  const val = Number.isFinite(num) && num >= 1 ? num : 0;
-  u2.rift.autoNebulaZone = val;
-  if (val > 0 && u2.rift.zone >= val && u2.rift.sector !== 'nebula') {
-    setU2Sector(state, 'nebula');
-  }
-  return val;
+  return applyAutoNebulaZone(u2.rift, zone, (id) => setU2Sector(state, id));
 }
 
 export function getU2RelicUpgradeCost(level) {
@@ -1201,13 +1186,7 @@ export function stepU2Rift(state, dt, mults) {
     u2.rift.constructHp = cStats.maxHp;
   }
 
-  if (u2.rift.respawnTimer > 0) {
-    if (dt < u2.rift.respawnTimer) {
-      u2.rift.respawnTimer -= dt;
-      return;
-    }
-    dt -= u2.rift.respawnTimer;
-    u2.rift.respawnTimer = 0;
+  dt = consumeRespawnTimer(u2.rift, dt, () => {
     if (u2.rift.pendingSector) {
       u2.rift.sector = u2.rift.pendingSector;
       u2.rift.pendingSector = null;
@@ -1217,8 +1196,8 @@ export function stepU2Rift(state, dt, mults) {
     const resetE = getU2EnemyStats(state);
     u2.rift.enemyMaxHp = resetE.maxHp;
     u2.rift.enemyHp = resetE.maxHp;
-    if (dt <= 0) return;
-  }
+  });
+  if (dt <= 0) return;
 
   // Mk.III Dreadnought Reactive Barrier: 4% Max HP/s passive regen during combat
   if (mults.mk3RegenPct > 0 && u2.rift.constructHp > 0) {
@@ -2038,29 +2017,17 @@ function tickU2SingleStep(state, rawDt) {
 
 export function tickU2(state, dtSeconds) {
   if (!state?.u2 || !Number.isFinite(dtSeconds) || dtSeconds <= 0) return;
-  if (dtSeconds <= 5.0) {
-    tickU2SingleStep(state, dtSeconds);
-    return;
-  }
-  const maxSteps = dtSeconds <= 1800 ? 8 : dtSeconds <= 28800 ? 32 : 64;
-  const stepSize = Math.max(5.0, dtSeconds / maxSteps);
-  let remaining = dtSeconds;
-  while (remaining > 0) {
-    const dt = Math.min(stepSize, remaining);
-    tickU2SingleStep(state, dt);
-    remaining -= dt;
-  }
+  runSubstepped(dtSeconds, (dt) => tickU2SingleStep(state, dt), {
+    getMaxSteps: (s) => (s <= 1800 ? 8 : s <= 28800 ? 32 : 64),
+  });
 }
 
 export function applyU2OfflineProgress(state, now = Date.now()) {
   const u2 = state?.u2;
-  const elapsedSec = Math.max(0, (now - (state.lastTickAt || now)) / 1000);
-  state.lastTickAt = now;
-  if (!u2 || elapsedSec < 2) {
+  const { elapsedSec: capped, belowThreshold } = computeOfflineWindow(state, now, { minSec: 2, maxDays: 7 });
+  if (!u2 || belowThreshold) {
     return { elapsedSec: 0, aetherGained: 0, zonesGained: 0, overdriveGained: 0 };
   }
-
-  const capped = Math.min(elapsedSec, 86400 * 7);
   const beforeAether = u2.aether;
   const beforeZone = u2.rift.maxZoneRun;
   const beforeBank = u2.overdrive.bankSeconds;

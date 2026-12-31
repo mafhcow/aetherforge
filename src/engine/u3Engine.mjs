@@ -7,6 +7,17 @@
  */
 
 import { RIFT_STANCES, RIFT_SECTORS } from './config.mjs';
+import {
+  runSubstepped,
+  consumeRespawnTimer,
+  consumeAttackSwings,
+  applyStanceChange,
+  applySectorChange,
+  applyAutoNebulaZone,
+  computeOfflineWindow,
+} from './combatLoop.mjs';
+
+const U3_VALID_SECTOR_IDS = RIFT_SECTORS.map((s) => s.id);
 import { addLog } from './prestige.mjs';
 import { recordZoneClear, recordPrestigeRun, resetRunTelemetry, tickTelemetryCycles } from './telemetry.mjs';
 import {
@@ -866,51 +877,26 @@ export function setU3WardenDiscipline(state, disciplineId) {
 
 export function setU3Stance(state, stanceId) {
   const u3 = state?.u3;
-  if (!u3 || !RIFT_STANCES.some((s) => s.id === stanceId)) return false;
-  u3.rift.stance = stanceId;
-  const cStats = getU3ConstructStats(state);
-  if (u3.rift.constructHp > cStats.maxHp) u3.rift.constructHp = cStats.maxHp;
-  return true;
+  if (!u3) return false;
+  return applyStanceChange(u3.rift, stanceId, RIFT_STANCES, () => getU3ConstructStats(state).maxHp);
 }
 
 export function setU3Sector(state, sectorId) {
   const u3 = state?.u3;
-  if (!u3 || !RIFT_SECTORS.some((s) => s.id === sectorId)) return false;
-  if (u3.rift.sector === sectorId) {
-    u3.rift.pendingSector = null;
-    return 'applied';
-  }
-  const canSwitchNow =
-    sectorId === 'nebula' ||
-    u3.rift.sector === 'nebula' ||
-    u3.rift.constructs <= 0 ||
-    u3.rift.respawnTimer > 0 ||
-    (u3.rift.cell === 1 && u3.rift.enemyHp >= u3.rift.enemyMaxHp - 1e-6);
-  if (canSwitchNow) {
-    const leavingNebula = u3.rift.sector === 'nebula' && sectorId !== 'nebula';
-    u3.rift.sector = sectorId;
-    u3.rift.pendingSector = null;
-    u3.rift.bossHitStreak = 0;
-    if (leavingNebula) u3.rift.cell = 1;
-    const eStats = getU3EnemyStats(state);
-    u3.rift.enemyMaxHp = eStats.maxHp;
-    u3.rift.enemyHp = eStats.maxHp;
-    return 'applied';
-  }
-  u3.rift.pendingSector = sectorId;
-  return 'queued';
+  if (!u3) return false;
+  return applySectorChange(u3.rift, sectorId, {
+    validSectorIds: U3_VALID_SECTOR_IDS,
+    getEnemyStats: () => getU3EnemyStats(state),
+    onApplyImmediate: () => {
+      u3.rift.bossHitStreak = 0;
+    },
+  });
 }
 
 export function setU3AutoNebulaZone(state, zone) {
   const u3 = state?.u3;
   if (!u3) return 0;
-  const num = Math.floor(Number(zone) || 0);
-  const val = Number.isFinite(num) && num >= 1 ? num : 0;
-  u3.rift.autoNebulaZone = val;
-  if (val > 0 && u3.rift.zone >= val && u3.rift.sector !== 'nebula') {
-    setU3Sector(state, 'nebula');
-  }
-  return val;
+  return applyAutoNebulaZone(u3.rift, zone, (id) => setU3Sector(state, id));
 }
 
 export function setU3AutoArmamentMode(state, mode) {
@@ -1185,20 +1171,17 @@ function stepU3Combat(state, dt, mults) {
   if (u3.rift.constructs <= 0) return;
 
   const cStats = getU3ConstructStats(state, mults);
-  if (u3.rift.respawnTimer > 0) {
-    u3.rift.respawnTimer = Math.max(0, u3.rift.respawnTimer - dt);
-    if (u3.rift.respawnTimer <= 0) {
-      u3.rift.constructHp = cStats.maxHp;
-      if (u3.rift.pendingSector) {
-        u3.rift.sector = u3.rift.pendingSector;
-        u3.rift.pendingSector = null;
-      }
-      const es = getU3EnemyStats(state);
-      u3.rift.enemyMaxHp = es.maxHp;
-      u3.rift.enemyHp = es.maxHp;
+  dt = consumeRespawnTimer(u3.rift, dt, () => {
+    u3.rift.constructHp = cStats.maxHp;
+    if (u3.rift.pendingSector) {
+      u3.rift.sector = u3.rift.pendingSector;
+      u3.rift.pendingSector = null;
     }
-    return;
-  }
+    const es = getU3EnemyStats(state);
+    u3.rift.enemyMaxHp = es.maxHp;
+    u3.rift.enemyHp = es.maxHp;
+  });
+  if (dt <= 0) return;
 
   if (u3.rift.constructHp <= 0) u3.rift.constructHp = cStats.maxHp;
   if (u3.rift.constructHp > cStats.maxHp) u3.rift.constructHp = cStats.maxHp;
@@ -1214,9 +1197,7 @@ function stepU3Combat(state, dt, mults) {
   }
 
   const sector = RIFT_SECTORS.find((s) => s.id === u3.rift.sector) || RIFT_SECTORS[0];
-  u3.rift.attackAccumulator += dt * mults.attackSpeed;
-  const swings = Math.min(400, Math.floor(u3.rift.attackAccumulator));
-  u3.rift.attackAccumulator -= swings;
+  const swings = consumeAttackSwings(u3.rift, dt, mults.attackSpeed);
 
   const expectedCritFactor = 1 + mults.critChance * (mults.critMult - 1);
 
@@ -1629,26 +1610,13 @@ function tickU3SingleStep(state, rawDt) {
 
 export function tickU3(state, dtSeconds) {
   if (!state?.u3 || !Number.isFinite(dtSeconds) || dtSeconds <= 0) return;
-  if (dtSeconds <= 5.0) {
-    tickU3SingleStep(state, dtSeconds);
-    return;
-  }
-  const maxSteps = dtSeconds <= 1800 ? 10 : dtSeconds <= 3600 ? 20 : 60;
-  const stepSize = Math.max(5.0, dtSeconds / maxSteps);
-  let remaining = dtSeconds;
-  while (remaining > 0) {
-    const dt = Math.min(stepSize, remaining);
-    tickU3SingleStep(state, dt);
-    remaining -= dt;
-  }
+  runSubstepped(dtSeconds, (dt) => tickU3SingleStep(state, dt));
 }
 
 export function applyU3OfflineProgress(state, now = Date.now()) {
-  if (!state?.u3) return { elapsed: 0 };
-  const last = state.lastTickAt || now;
-  const elapsed = Math.max(0, Math.min(86400 * 7, (now - last) / 1000));
-  state.lastTickAt = now;
-  if (elapsed < 1) return { elapsed: 0 };
+  if (!state?.u3) return { elapsed: 0, elapsedSec: 0 };
+  const { elapsedSec: elapsed, belowThreshold } = computeOfflineWindow(state, now, { minSec: 1, maxDays: 7 });
+  if (belowThreshold) return { elapsed: 0, elapsedSec: 0 };
 
   const aetherBefore = bn(state.u3.aether);
   const dustBefore = state.u3.dust;
@@ -1661,6 +1629,7 @@ export function applyU3OfflineProgress(state, now = Date.now()) {
 
   return {
     elapsed,
+    elapsedSec: elapsed,
     aetherGained: bnMax(BN_ZERO, bnSub(state.u3.aether, aetherBefore)),
     dustGained: Math.max(0, state.u3.dust - dustBefore),
     lumensGained: Math.max(0, state.u3.conduit.lumens - lumensBefore),

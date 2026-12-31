@@ -5,6 +5,12 @@
  */
 
 import { U3_BALANCE, U3_GRID_NODES } from './u3Config.mjs';
+import {
+  remapSquareGridCells,
+  swapSquareGridCells,
+  saveSquareGridLoadout,
+  encodeSquareGridBlueprint,
+} from './gridShared.mjs';
 
 export const U3_MAX_GRID_DIM = 7;
 export const U3_MAX_GRID_CELLS = U3_MAX_GRID_DIM * U3_MAX_GRID_DIM; // 49
@@ -28,15 +34,7 @@ export function getU3NodeMaxCopies(u3, nodeId) {
 }
 
 export function remapU3GridCells(cells, oldDim, newDim) {
-  const out = Array(U3_MAX_GRID_CELLS).fill(null);
-  if (!Array.isArray(cells)) return out;
-  const copyDim = Math.min(oldDim, newDim);
-  for (let r = 0; r < copyDim; r++) {
-    for (let c = 0; c < copyDim; c++) {
-      out[r * newDim + c] = cells[r * oldDim + c] || null;
-    }
-  }
-  return out;
+  return remapSquareGridCells(cells, oldDim, newDim, U3_MAX_GRID_CELLS);
 }
 
 function getOrthoNeighbors(idx, dim) {
@@ -436,22 +434,7 @@ export function placeU3GridNode(state, cellIndex, nodeId) {
 export function swapU3GridCells(state, fromIdx, toIdx) {
   const u3 = state?.u3;
   if (!u3) return false;
-  const maxCells = getU3GridDimension(u3) ** 2;
-  if (
-    !Number.isInteger(fromIdx) ||
-    !Number.isInteger(toIdx) ||
-    fromIdx === toIdx ||
-    fromIdx < 0 ||
-    fromIdx >= maxCells ||
-    toIdx < 0 ||
-    toIdx >= maxCells
-  ) {
-    return false;
-  }
-  const tmp = u3.grid.cells[fromIdx];
-  u3.grid.cells[fromIdx] = u3.grid.cells[toIdx];
-  u3.grid.cells[toIdx] = tmp;
-  return true;
+  return swapSquareGridCells(u3.grid.cells, fromIdx, toIdx, getU3GridDimension(u3));
 }
 
 export function clearU3Grid(state) {
@@ -460,11 +443,7 @@ export function clearU3Grid(state) {
 }
 
 export function saveU3GridLoadout(state, name) {
-  const u3 = state?.u3;
-  if (!u3?.grid?.loadouts || !(name in u3.grid.loadouts)) return false;
-  u3.grid.loadouts[name] = u3.grid.cells.slice(0, U3_MAX_GRID_CELLS);
-  u3.grid.activeLoadout = name;
-  return true;
+  return saveSquareGridLoadout(state?.u3?.grid, name, U3_MAX_GRID_CELLS);
 }
 
 export function loadU3GridLoadout(state, name) {
@@ -481,9 +460,7 @@ export function loadU3GridLoadout(state, name) {
 export function encodeU3GridBlueprint(state) {
   const u3 = state?.u3;
   if (!u3?.grid) return 'AFG3:4:';
-  const dim = getU3GridDimension(u3);
-  const cells = u3.grid.cells.slice(0, dim * dim).map((c) => c || '');
-  return `AFG3:${dim}:${cells.join(',')}`;
+  return encodeSquareGridBlueprint('AFG3', u3.grid.cells, getU3GridDimension(u3), '');
 }
 
 export function importU3GridBlueprint(state, code) {

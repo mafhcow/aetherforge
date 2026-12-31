@@ -20,6 +20,13 @@ import {
   VOID_HERMIT_ISOLATED_BONUS,
   U2_PARALLEL_CIRCUIT_WEIGHTS,
 } from './u2Config.mjs';
+import {
+  remapSquareGridCells,
+  remapGridAndLoadouts,
+  swapSquareGridCells,
+  saveSquareGridLoadout,
+  encodeSquareGridBlueprint,
+} from './gridShared.mjs';
 
 const U2_MAX_CELLS = 49;
 
@@ -82,15 +89,7 @@ const U2_MIRROR_PRIORITY = [
 ];
 
 export function remapU2GridCells(cells, oldDim, newDim) {
-  const out = Array(U2_MAX_CELLS).fill(null);
-  if (!Array.isArray(cells) || oldDim <= 0 || newDim <= 0) return out;
-  const copyDim = Math.min(oldDim, newDim);
-  for (let r = 0; r < copyDim; r++) {
-    for (let c = 0; c < copyDim; c++) {
-      out[r * newDim + c] = cells[r * oldDim + c] ?? null;
-    }
-  }
-  return out;
+  return remapSquareGridCells(cells, oldDim, newDim, U2_MAX_CELLS);
 }
 
 export function getRawU2GridDimension(u2) {
@@ -111,15 +110,7 @@ export function getU2GridDimension(stateOrU2) {
 
 export function remapU2StateGrid(stateOrU2, oldDim, newDim) {
   const u2 = stateOrU2?.u2 ? stateOrU2.u2 : stateOrU2;
-  if (!u2?.grid || oldDim === newDim || oldDim <= 0 || newDim <= 0) return;
-  u2.grid.cells = remapU2GridCells(u2.grid.cells, oldDim, newDim);
-  if (u2.grid.loadouts) {
-    for (const key of Object.keys(u2.grid.loadouts)) {
-      if (Array.isArray(u2.grid.loadouts[key])) {
-        u2.grid.loadouts[key] = remapU2GridCells(u2.grid.loadouts[key], oldDim, newDim);
-      }
-    }
-  }
+  remapGridAndLoadouts(u2?.grid, oldDim, newDim, U2_MAX_CELLS);
 }
 
 export function countPlacedU2Node(stateOrU2, nodeId) {
@@ -166,22 +157,7 @@ export function placeU2GridNode(stateOrU2, cellIndex, nodeId) {
 export function swapU2GridCells(stateOrU2, fromIdx, toIdx) {
   const u2 = stateOrU2?.u2 ? stateOrU2.u2 : stateOrU2;
   if (!u2?.grid) return false;
-  const maxCells = getU2GridDimension(u2) ** 2;
-  if (
-    !Number.isInteger(fromIdx) ||
-    !Number.isInteger(toIdx) ||
-    fromIdx === toIdx ||
-    fromIdx < 0 ||
-    fromIdx >= maxCells ||
-    toIdx < 0 ||
-    toIdx >= maxCells
-  ) {
-    return false;
-  }
-  const tmp = u2.grid.cells[fromIdx];
-  u2.grid.cells[fromIdx] = u2.grid.cells[toIdx];
-  u2.grid.cells[toIdx] = tmp;
-  return true;
+  return swapSquareGridCells(u2.grid.cells, fromIdx, toIdx, getU2GridDimension(u2));
 }
 
 export function clearU2Grid(stateOrU2) {
@@ -192,14 +168,7 @@ export function clearU2Grid(stateOrU2) {
 
 export function saveU2GridLoadout(stateOrU2, name) {
   const u2 = stateOrU2?.u2 ? stateOrU2.u2 : stateOrU2;
-  if (!u2?.grid?.loadouts || !(name in u2.grid.loadouts)) return false;
-  const out = Array(U2_MAX_CELLS).fill(null);
-  for (let i = 0; i < Math.min(U2_MAX_CELLS, u2.grid.cells.length); i++) {
-    out[i] = u2.grid.cells[i];
-  }
-  u2.grid.loadouts[name] = out;
-  u2.grid.activeLoadout = name;
-  return true;
+  return saveSquareGridLoadout(u2?.grid, name, U2_MAX_CELLS);
 }
 
 export function loadU2GridLoadout(stateOrU2, name) {
@@ -576,13 +545,7 @@ export function evaluateU2Grid(stateOrU2, globalGridMult = 1.0) {
 
 export function encodeU2GridBlueprint(cells, dim = 3) {
   const d = [3, 4, 5, 6, 7].includes(dim) ? dim : 3;
-  const total = d * d;
-  const tokens = new Array(total);
-  for (let i = 0; i < total; i++) {
-    const id = Array.isArray(cells) ? cells[i] : null;
-    tokens[i] = id && U2_GRID_NODES[id] ? id : '-';
-  }
-  return `AFG2:${d}:${tokens.join(',')}`;
+  return encodeSquareGridBlueprint('AFG2', cells, d, '-', U2_GRID_NODES);
 }
 
 export function importU2GridBlueprint(stateOrU2, rawCode) {

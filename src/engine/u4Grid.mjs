@@ -5,6 +5,12 @@
  */
 
 import { U4_BALANCE, U4_GRID_NODES } from './u4Config.mjs';
+import {
+  remapSquareGridCells,
+  swapSquareGridCells,
+  saveSquareGridLoadout,
+  encodeSquareGridBlueprint,
+} from './gridShared.mjs';
 
 export const U4_MAX_GRID_CELLS = 49;
 
@@ -33,15 +39,7 @@ export function countPlacedU4Node(u4, nodeId) {
 }
 
 export function remapU4GridCells(cells, oldDim, newDim) {
-  const out = Array(U4_MAX_GRID_CELLS).fill(null);
-  if (!Array.isArray(cells)) return out;
-  const limit = Math.min(oldDim, newDim);
-  for (let r = 0; r < limit; r++) {
-    for (let c = 0; c < limit; c++) {
-      out[r * newDim + c] = cells[r * oldDim + c] || null;
-    }
-  }
-  return out;
+  return remapSquareGridCells(cells, oldDim, newDim, U4_MAX_GRID_CELLS);
 }
 
 /**
@@ -327,23 +325,7 @@ export function placeU4GridNode(state, cellIdx, nodeId) {
 export function swapU4GridCells(state, idxA, idxB) {
   const u4 = state?.u4;
   if (!u4) return false;
-  const dim = getU4GridDimension(u4);
-  const maxCells = dim * dim;
-  if (
-    !Number.isInteger(idxA) ||
-    !Number.isInteger(idxB) ||
-    idxA === idxB ||
-    idxA < 0 ||
-    idxB < 0 ||
-    idxA >= maxCells ||
-    idxB >= maxCells
-  ) {
-    return false;
-  }
-  const tmp = u4.grid.cells[idxA];
-  u4.grid.cells[idxA] = u4.grid.cells[idxB];
-  u4.grid.cells[idxB] = tmp;
-  return true;
+  return swapSquareGridCells(u4.grid.cells, idxA, idxB, getU4GridDimension(u4));
 }
 
 export function clearU4Grid(state) {
@@ -353,11 +335,7 @@ export function clearU4Grid(state) {
 }
 
 export function saveU4GridLoadout(state, name) {
-  const u4 = state?.u4;
-  if (!u4?.grid?.loadouts || !(name in u4.grid.loadouts)) return false;
-  u4.grid.loadouts[name] = u4.grid.cells.slice(0, U4_MAX_GRID_CELLS);
-  u4.grid.activeLoadout = name;
-  return true;
+  return saveSquareGridLoadout(state?.u4?.grid, name, U4_MAX_GRID_CELLS);
 }
 
 export function loadU4GridLoadout(state, name) {
@@ -383,9 +361,7 @@ export function loadU4GridLoadout(state, name) {
 }
 
 export function encodeU4GridBlueprint(u4) {
-  const dim = getU4GridDimension(u4);
-  const slice = (u4?.grid?.cells || []).slice(0, dim * dim).map((c) => c || '');
-  return `AFG4:${dim}:${slice.join(',')}`;
+  return encodeSquareGridBlueprint('AFG4', u4?.grid?.cells, getU4GridDimension(u4), '');
 }
 
 export function importU4GridBlueprint(state, code) {

@@ -11,6 +11,17 @@
  */
 
 import { RIFT_STANCES, RIFT_SECTORS } from './config.mjs';
+import {
+  runSubstepped,
+  consumeRespawnTimer,
+  consumeAttackSwings,
+  applyStanceChange,
+  applySectorChange,
+  applyAutoNebulaZone,
+  computeOfflineWindow,
+} from './combatLoop.mjs';
+
+const U4_VALID_SECTOR_IDS = ['core', 'nebula'];
 import { addLog } from './prestige.mjs';
 import { recordZoneClear, recordPrestigeRun, tickTelemetryCycles } from './telemetry.mjs';
 import {
@@ -868,56 +879,29 @@ export function setU4WardenDiscipline(state, disciplineId) {
 
 export function setU4Stance(state, stanceId) {
   const u4 = state?.u4;
-  if (!u4 || !RIFT_STANCES.some((s) => s.id === stanceId)) return false;
-  u4.rift.stance = stanceId;
-  const cStats = getU4ConstructStats(state);
-  if (u4.rift.constructHp > cStats.maxHp) u4.rift.constructHp = cStats.maxHp;
-  return true;
+  if (!u4) return false;
+  return applyStanceChange(u4.rift, stanceId, RIFT_STANCES, () => getU4ConstructStats(state).maxHp);
 }
 
 export function setU4Sector(state, sectorId) {
   const u4 = state?.u4;
   // Part 4 strictly forbids Anomaly Breach — only 'core' and 'nebula' exist!
-  if (!u4 || (sectorId !== 'core' && sectorId !== 'nebula')) return false;
-  if (u4.rift.sector === sectorId) {
-    u4.rift.pendingSector = null;
-    return 'applied';
-  }
-  const canSwitchNow =
-    sectorId === 'nebula' ||
-    u4.rift.sector === 'nebula' ||
-    u4.rift.constructs <= 0 ||
-    u4.rift.respawnTimer > 0 ||
-    (u4.rift.cell === 1 && u4.rift.enemyHp >= u4.rift.enemyMaxHp - 1e-6);
-  if (canSwitchNow) {
-    const leavingNebula = u4.rift.sector === 'nebula' && sectorId !== 'nebula';
-    u4.rift.sector = sectorId;
-    u4.rift.pendingSector = null;
-    u4.rift.bossHitStreak = 0;
-    u4.rift.enemyBarrier = 0;
-    if (leavingNebula) {
-      u4.rift.cell = 1;
-      u4.rift.overkilledCells = [];
-    }
-    const eStats = getU4EnemyStats(state);
-    u4.rift.enemyMaxHp = eStats.maxHp;
-    u4.rift.enemyHp = eStats.maxHp;
-    return 'applied';
-  }
-  u4.rift.pendingSector = sectorId;
-  return 'queued';
+  if (!u4) return false;
+  return applySectorChange(u4.rift, sectorId, {
+    validSectorIds: U4_VALID_SECTOR_IDS,
+    getEnemyStats: () => getU4EnemyStats(state),
+    onApplyImmediate: ({ leavingNebula }) => {
+      u4.rift.bossHitStreak = 0;
+      u4.rift.enemyBarrier = 0;
+      if (leavingNebula) u4.rift.overkilledCells = [];
+    },
+  });
 }
 
 export function setU4AutoNebulaZone(state, zone) {
   const u4 = state?.u4;
   if (!u4) return 0;
-  const num = Math.floor(Number(zone) || 0);
-  const val = Number.isFinite(num) && num >= 1 ? num : 0;
-  u4.rift.autoNebulaZone = val;
-  if (val > 0 && u4.rift.zone >= val && u4.rift.sector !== 'nebula') {
-    setU4Sector(state, 'nebula');
-  }
-  return val;
+  return applyAutoNebulaZone(u4.rift, zone, (id) => setU4Sector(state, id));
 }
 
 export function toggleU4Overdrive(state) {
@@ -1248,21 +1232,18 @@ function stepU4Combat(state, dt, mults) {
   if (u4.rift.constructs <= 0) return;
 
   const cStats = getU4ConstructStats(state, mults);
-  if (u4.rift.respawnTimer > 0) {
-    u4.rift.respawnTimer = Math.max(0, u4.rift.respawnTimer - dt);
-    if (u4.rift.respawnTimer <= 0) {
-      u4.rift.constructHp = cStats.maxHp;
-      if (u4.rift.pendingSector) {
-        u4.rift.sector = u4.rift.pendingSector;
-        u4.rift.pendingSector = null;
-      }
-      const es = getU4EnemyStats(state);
-      u4.rift.enemyMaxHp = es.maxHp;
-      u4.rift.enemyHp = es.maxHp;
-      u4.rift.enemyBarrier = 0;
+  dt = consumeRespawnTimer(u4.rift, dt, () => {
+    u4.rift.constructHp = cStats.maxHp;
+    if (u4.rift.pendingSector) {
+      u4.rift.sector = u4.rift.pendingSector;
+      u4.rift.pendingSector = null;
     }
-    return;
-  }
+    const es = getU4EnemyStats(state);
+    u4.rift.enemyMaxHp = es.maxHp;
+    u4.rift.enemyHp = es.maxHp;
+    u4.rift.enemyBarrier = 0;
+  });
+  if (dt <= 0) return;
 
   if (u4.rift.constructHp <= 0) u4.rift.constructHp = cStats.maxHp;
   if (u4.rift.constructHp > cStats.maxHp) u4.rift.constructHp = cStats.maxHp;
@@ -1277,9 +1258,7 @@ function stepU4Combat(state, dt, mults) {
   }
 
   const sector = RIFT_SECTORS.find((s) => s.id === u4.rift.sector) || RIFT_SECTORS[0];
-  u4.rift.attackAccumulator += dt * mults.attackSpeed;
-  const swings = Math.min(400, Math.floor(u4.rift.attackAccumulator));
-  u4.rift.attackAccumulator -= swings;
+  const swings = consumeAttackSwings(u4.rift, dt, mults.attackSpeed);
 
   const expectedCritFactor = 1 + mults.critChance * (mults.critMult - 1);
 
@@ -1597,26 +1576,13 @@ function tickU4SingleStep(state, rawDt) {
 
 export function tickU4(state, dtSeconds) {
   if (!state?.u4 || !Number.isFinite(dtSeconds) || dtSeconds <= 0) return;
-  if (dtSeconds <= 5.0) {
-    tickU4SingleStep(state, dtSeconds);
-    return;
-  }
-  const maxSteps = dtSeconds <= 1800 ? 10 : dtSeconds <= 3600 ? 20 : 60;
-  const stepSize = Math.max(5.0, dtSeconds / maxSteps);
-  let remaining = dtSeconds;
-  while (remaining > 0) {
-    const dt = Math.min(stepSize, remaining);
-    tickU4SingleStep(state, dt);
-    remaining -= dt;
-  }
+  runSubstepped(dtSeconds, (dt) => tickU4SingleStep(state, dt));
 }
 
 export function applyU4OfflineProgress(state, now = Date.now()) {
-  if (!state?.u4) return { elapsed: 0 };
-  const last = state.lastTickAt || now;
-  const elapsed = Math.max(0, Math.min(86400 * 7, (now - last) / 1000));
-  state.lastTickAt = now;
-  if (elapsed < 1) return { elapsed: 0 };
+  if (!state?.u4) return { elapsed: 0, elapsedSec: 0 };
+  const { elapsedSec: elapsed, belowThreshold } = computeOfflineWindow(state, now, { minSec: 1, maxDays: 7 });
+  if (belowThreshold) return { elapsed: 0, elapsedSec: 0 };
 
   const aetherBefore = state.u4.aether;
   const dustBefore = state.u4.dust;
@@ -1628,6 +1594,7 @@ export function applyU4OfflineProgress(state, now = Date.now()) {
 
   return {
     elapsed,
+    elapsedSec: elapsed,
     aetherGained: Math.max(0, state.u4.aether - aetherBefore),
     dustGained: Math.max(0, state.u4.dust - dustBefore),
     essenceGained: Math.max(0, state.u4.vault.essence - essenceBefore),

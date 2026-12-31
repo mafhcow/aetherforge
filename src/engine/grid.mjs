@@ -10,6 +10,11 @@
  */
 
 import { GRID_NODES } from './config.mjs';
+import {
+  remapSquareGridCells,
+  remapGridAndLoadouts,
+  encodeSquareGridBlueprint,
+} from './gridShared.mjs';
 
 export function getGridDimension(state) {
   if ((state.transcendence?.upgrades?.grid_expand_6 || 0) > 0) return 6;
@@ -24,30 +29,14 @@ export function getGridDimension(state) {
  * newly added right columns / bottom rows with null.
  */
 export function remapGridCells(cells, oldDim, newDim) {
-  const out = Array(36).fill(null);
-  if (!Array.isArray(cells) || oldDim <= 0 || newDim <= 0) return out;
-  const copyDim = Math.min(oldDim, newDim);
-  for (let r = 0; r < copyDim; r++) {
-    for (let c = 0; c < copyDim; c++) {
-      out[r * newDim + c] = cells[r * oldDim + c] ?? null;
-    }
-  }
-  return out;
+  return remapSquareGridCells(cells, oldDim, newDim, 36);
 }
 
 /**
  * Remaps active grid cells and all saved loadouts when the Resonance Grid expands.
  */
 export function remapStateGrid(state, oldDim, newDim) {
-  if (!state?.grid || oldDim === newDim || oldDim <= 0 || newDim <= 0) return;
-  state.grid.cells = remapGridCells(state.grid.cells, oldDim, newDim);
-  if (state.grid.loadouts) {
-    for (const key of Object.keys(state.grid.loadouts)) {
-      if (Array.isArray(state.grid.loadouts[key])) {
-        state.grid.loadouts[key] = remapGridCells(state.grid.loadouts[key], oldDim, newDim);
-      }
-    }
-  }
+  remapGridAndLoadouts(state?.grid, oldDim, newDim, 36);
 }
 
 export function getThermalCap(dim) {
@@ -472,13 +461,7 @@ export function evaluateGrid(state, globalGridMult = 1.0) {
  */
 export function encodeGridBlueprint(cells, dim = 3) {
   const d = [3, 4, 5, 6].includes(dim) ? dim : 3;
-  const total = d * d;
-  const tokens = new Array(total);
-  for (let i = 0; i < total; i++) {
-    const id = Array.isArray(cells) ? cells[i] : null;
-    tokens[i] = id && GRID_NODES[id] ? id : '-';
-  }
-  return `AFG1:${d}:${tokens.join(',')}`;
+  return encodeSquareGridBlueprint('AFG1', cells, d, '-', GRID_NODES);
 }
 
 /**

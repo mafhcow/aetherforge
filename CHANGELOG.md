@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.3.1] - 2026-12-30
+
+### Fixed
+- **Shared Cross-Continuum Combat & Grid Primitives (`src/engine/combatLoop.mjs`, `src/engine/gridShared.mjs`, `engine.mjs`, `rift.mjs`, `grid.mjs`, `u2–u4`, `index.html`, `wiki.html`, `test/engine.test.mjs`)**: Extracted shared `runSubstepped()`, `consumeRespawnTimer()`, `consumeAttackSwings()`, `clampConstructHp()`, `applyStanceChange()`, `applySectorChange()`, `applyAutoNebulaZone()`, and `computeOfflineWindow()` into `combatLoop.mjs`, plus square-grid remapping, swapping, loadout saving, and blueprint encoding into `gridShared.mjs` across all 4 Continua — fixing U3/U4's `400`-swing offline throttling and respawn early-return bugs, normalizing `elapsedSec` across all offline reports, and adding parameterized `[U1, U2, U3, U4]` parity & unit tests.
+
 ## [4.3.0] - 2026-12-30
 
 ### Fixed

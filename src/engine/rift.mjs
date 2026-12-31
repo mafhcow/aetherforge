@@ -5,45 +5,29 @@
 
 import { BALANCE, RIFT_STANCES, RIFT_SECTORS, CHALLENGES } from './config.mjs';
 import { computeMultipliers, getStance } from './multipliers.mjs';
+import {
+  consumeRespawnTimer,
+  OFFLINE_MAX_SWINGS_PER_SUBSTEP,
+  applySectorChange,
+  applyAutoNebulaZone,
+  applyStanceChange,
+} from './combatLoop.mjs';
+
+const VALID_SECTOR_IDS = RIFT_SECTORS.map((s) => s.id);
 
 export function getSector(sectorId) {
   return RIFT_SECTORS.find((s) => s.id === sectorId) || RIFT_SECTORS[0];
 }
 
 export function setSector(state, sectorId) {
-  if (!RIFT_SECTORS.some((s) => s.id === sectorId)) return false;
-  if (state.rift.sector === sectorId) {
-    state.rift.pendingSector = null;
-    return 'applied';
-  }
-  const canSwitchNow =
-    sectorId === 'nebula' ||
-    state.rift.sector === 'nebula' ||
-    state.rift.constructs <= 0 ||
-    state.rift.respawnTimer > 0 ||
-    (state.rift.cell === 1 && state.rift.enemyHp >= state.rift.enemyMaxHp - 1e-6);
-  if (canSwitchNow) {
-    const leavingNebula = state.rift.sector === 'nebula' && sectorId !== 'nebula';
-    state.rift.sector = sectorId;
-    state.rift.pendingSector = null;
-    if (leavingNebula) state.rift.cell = 1;
-    const eStats = getEnemyStats(state);
-    state.rift.enemyMaxHp = eStats.maxHp;
-    state.rift.enemyHp = eStats.maxHp;
-    return 'applied';
-  }
-  state.rift.pendingSector = sectorId;
-  return 'queued';
+  return applySectorChange(state.rift, sectorId, {
+    validSectorIds: VALID_SECTOR_IDS,
+    getEnemyStats: () => getEnemyStats(state),
+  });
 }
 
 export function setAutoNebulaZone(state, zone) {
-  const num = Math.floor(Number(zone) || 0);
-  const val = Number.isFinite(num) && num >= 1 ? num : 0;
-  state.rift.autoNebulaZone = val;
-  if (val > 0 && state.rift.zone >= val && state.rift.sector !== 'nebula') {
-    setSector(state, 'nebula');
-  }
-  return val;
+  return applyAutoNebulaZone(state.rift, zone, (id) => setSector(state, id));
 }
 
 export function getConstructCost(state) {
@@ -173,11 +157,7 @@ export function buildConstructs(state, count = 1) {
 }
 
 export function setStance(state, stanceId) {
-  if (!RIFT_STANCES.some((s) => s.id === stanceId)) return false;
-  state.rift.stance = stanceId;
-  const stats = getConstructStats(state);
-  state.rift.constructHp = Math.min(state.rift.constructHp, stats.maxHp);
-  return true;
+  return applyStanceChange(state.rift, stanceId, RIFT_STANCES, () => getConstructStats(state).maxHp);
 }
 
 export function buyRelicUpgrade(state, type) {
@@ -211,13 +191,7 @@ export function stepRiftCombat(
     state.rift.constructHp = cStats.maxHp;
   }
 
-  if (state.rift.respawnTimer > 0) {
-    if (dt < state.rift.respawnTimer) {
-      state.rift.respawnTimer -= dt;
-      return;
-    }
-    dt -= state.rift.respawnTimer;
-    state.rift.respawnTimer = 0;
+  dt = consumeRespawnTimer(state.rift, dt, () => {
     if (state.rift.pendingSector) {
       state.rift.sector = state.rift.pendingSector;
       state.rift.pendingSector = null;
@@ -226,8 +200,8 @@ export function stepRiftCombat(
     const resetEnemy = getEnemyStats(state);
     state.rift.enemyMaxHp = resetEnemy.maxHp;
     state.rift.enemyHp = resetEnemy.maxHp;
-    if (dt <= 0) return;
-  }
+  });
+  if (dt <= 0) return;
 
   state.rift.attackAccumulator += dt * mults.attackSpeed;
 
@@ -269,7 +243,7 @@ export function stepRiftCombat(
     }
   }
 
-  const maxSwings = Math.min(20000, Math.max(25, Math.ceil(state.rift.attackAccumulator) + 5));
+  const maxSwings = Math.min(OFFLINE_MAX_SWINGS_PER_SUBSTEP, Math.max(25, Math.ceil(state.rift.attackAccumulator) + 5));
   let swings = 0;
   let eStats = getEnemyStats(state);
   if (state.rift.enemyMaxHp !== eStats.maxHp) {
